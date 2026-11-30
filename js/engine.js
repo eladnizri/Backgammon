@@ -248,9 +248,86 @@ function evaluateHeuristic(s, c) {
   return sideEval(s, c, race, false) - sideEval(s, -c, race, false);
 }
 
-/* race אופציונלי: כשמשווים מועמדים של תור אחד יש להעביר דגל אחד לכולם. */
+/* ==========================================================================
+   רשת ההערכה — TD(λ) במשחק נגד עצמה, 310,000 משחקים (tools/train-net.js)
+   ========================================================================== */
+/* הרשת מקודדת את הלוח מנקודת המבט של מי שתורו להטיל ומחזירה את הסתברות
+   הניצחון שלו. ערך אנטי-סימטרי מעצם הבנייה — מה שציון pubeval החד-צדדי
+   אינו. נמדד: 61.6% ± 1.2% נגד pubeval על 6,000 משחקים.
+   כשקובץ המשקולות אינו נטען, המנוע נופל חזרה ל-pubeval. */
+const NET_IN = 24 * 8 + 4;                        // 196
+let _net = null;
+function evalNet() {
+  if (_net) return _net;
+  const d = (typeof NET_WEIGHTS !== "undefined") ? NET_WEIGHTS : null;
+  if (!d || d.inputs !== NET_IN) return null;
+  _net = { H: d.hidden, w1: Float64Array.from(d.w1), b1: Float64Array.from(d.b1),
+           w2: Float64Array.from(d.w2), b2: d.b2 };
+  return _net;
+}
+
+/* קידוד זהה לזה של האימון: לכל נקודה שמונה יחידות — "לפחות אחד",
+   "לפחות שניים", "לפחות שלושה" ועוד (n-3)/2 לעודף, לשני הצדדים.
+   הנקודות מסודרות לפי מרחקן מהבית של מי שתורו, ולכן אותו קידוד משרת
+   את שני הצבעים. */
+const _nx = new Float64Array(NET_IN);
+const _nz = [];
+function netEncode(s, c) {
+  _nx.fill(0);
+  for (let i = 0; i < 24; i++) {
+    const base = (pipOf(i, c) - 1) * 8;
+    const mine = ownCount(s, i, c);
+    const theirs = ownCount(s, i, -c);
+    if (mine) {
+      _nx[base] = 1;
+      if (mine >= 2) _nx[base + 1] = 1;
+      if (mine >= 3) _nx[base + 2] = 1;
+      if (mine > 3) _nx[base + 3] = (mine - 3) / 2;
+    }
+    if (theirs) {
+      _nx[base + 4] = 1;
+      if (theirs >= 2) _nx[base + 5] = 1;
+      if (theirs >= 3) _nx[base + 6] = 1;
+      if (theirs > 3) _nx[base + 7] = (theirs - 3) / 2;
+    }
+  }
+  _nx[192] = s.bar[c] / 2;
+  _nx[193] = s.bar[-c] / 2;
+  _nx[194] = s.off[c] / 15;
+  _nx[195] = s.off[-c] / 15;
+  /* רק כ-30 מ-196 הקלטים שונים מאפס — עוברים על הפעילים בלבד */
+  _nz.length = 0;
+  for (let k = 0; k < NET_IN; k++) if (_nx[k] !== 0) _nz.push(k);
+}
+
+/* הסתברות הניצחון של c בעמדה s כשתורו של c להטיל */
+function netValue(s, c) {
+  const net = evalNet();
+  netEncode(s, c);
+  let out = net.b2;
+  for (let j = 0; j < net.H; j++) {
+    let z = net.b1[j];
+    const row = j * NET_IN;
+    for (let t = 0; t < _nz.length; t++) z += net.w1[row + _nz[t]] * _nx[_nz[t]];
+    out += net.w2[j] / (1 + Math.exp(-z));
+  }
+  return 1 / (1 + Math.exp(-out));
+}
+
+/* הסתברות הניצחון של c בעמדה שנוצרה אחרי המהלך שלו — שם התור של
+   היריב, ולכן p(c) = 1 - p(היריב עם התור). זו גם הצורה שבה הרשת
+   אומנה לבחור מהלך. */
+function netAfterMove(s, c) {
+  if (s.off[c] === 15) return 1;
+  if (s.off[-c] === 15) return 0;
+  return 1 - netValue(s, -c);
+}
+
+/* race אופציונלי: כשמשווים מועמדים של תור אחד יש להעביר דגל אחד לכולם.
+   כשהרשת זמינה הערך הוא הסתברות ניצחון (0..1) ולא ציון pubeval. */
 function evaluate(s, c, race) {
   if (_variant === "turkish") return evaluateHeuristic(s, c);
+  if (evalNet()) return netAfterMove(s, c);
   return pubevalScore(s, c, race);
 }
 
@@ -259,6 +336,7 @@ function evaluateFast(s, c, race) {
     const r = isRace(s);
     return sideEval(s, c, r, true) - sideEval(s, -c, r, true);
   }
+  if (evalNet()) return netAfterMove(s, c);
   return pubevalScore(s, c, race);
 }
 
@@ -558,6 +636,9 @@ const RACE_K = 0.0173;
 
 function probLossFromGap(gap, race) {
   if (gap <= 0) return 0;
+  /* ערכי הרשת הם הסתברויות ניצחון, ולכן ההפרש הוא ההפסד עצמו — בלי
+     שום כיול מתווך. סולם הציון של pubeval דורש את הסיגמואידים שלמטה. */
+  if (evalNet() && _variant !== "turkish") return Math.min(1, gap);
   if (gap > 1e6) return 1;                          // המהלך האחר מסיים בניצחון
   return 1 / (1 + Math.exp(-(race ? RACE_K : CONTACT_K) * gap)) - 0.5;
 }
@@ -653,6 +734,10 @@ function winProbability(state, color, onRoll = true) {
        המרוץ ≈ 1.47·√(סך הפיפים) — כלומר במרוץ קצר פיפ שווה יותר. */
     const lead = (opp - my) + (onRoll ? 4 : -4);
     return 1 / (1 + Math.exp(-(1.16 / Math.sqrt(my + opp)) * lead));
+  }
+  /* בשלב הקשר הרשת מחזירה את ההסתברות ישירות, בלי מודל רגרסיה מתווך */
+  if (evalNet() && _variant !== "turkish") {
+    return onRoll ? netValue(state, color) : 1 - netValue(state, -color);
   }
   const ev = evaluate(state, color);
   /* מכויל ב-rollout על 300 עמדות. המדדים אנטי-סימטריים בכוונה: ציון

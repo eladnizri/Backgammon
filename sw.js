@@ -1,6 +1,6 @@
 /* Service worker — מאפשר לפתוח את המשחק גם בלי אינטרנט.
    בכל עדכון: מעלים את VERSION ב-1 — זה מה שגורם לדפדפן לזהות גרסה חדשה. */
-const VERSION = "1.0.35";
+const VERSION = "1.0.36";
 const CACHE = "shesh-besh-" + VERSION;
 
 const SHELL = [
@@ -8,6 +8,7 @@ const SHELL = [
   "./index.html",
   "./style.css",
   "./js/rules.js",
+  "./js/eval-net.js",
   "./js/engine.js",
   "./js/academy-levels.js",
   "./js/net.js",
