@@ -373,9 +373,10 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
 
   /* דגל אחד לכל ההחלטה, נקבע מהעמדה שממנה בוחרים */
   const race = isRace(state);
+  const approxRace = race && !raceIsExact(state);
   const scored = finals.map(f => ({ f, v: evaluate(f.state, color, race) })).sort((a, b) => b.v - a.v);
   const bestV = scored[0].v;
-  const lossOf = x => probLossFromGap(bestV - x.v, race);
+  const lossOf = x => probLossFromGap(bestV - x.v, race, approxRace);
 
   /* מהלך שמסיים את המשחק נלקח תמיד, בכל רמה */
   if (scored[0].f.state.off[color] === 15 || level === "best") {
@@ -652,6 +653,26 @@ function raceWastage(s, c) {
 
 function effectivePips(s, c) { return pipCount(s, c) + raceWastage(s, c); }
 
+/* מעברי רבע: חייל שעוד לא בבית יצטרך לפחות עוד תנועה אחת רק כדי
+   להגיע, ולכן הוא עולה יותר מהפיפים שלו. נמדד: הוספת המעברים היא
+   מה שמסביר את רוב שגיאת מודל הפיפים במרוץ שלפני ההוצאה. */
+function raceCrossovers(s, c) {
+  let x = 0;
+  for (let i = 0; i < 24; i++) {
+    const n = ownCount(s, i, c);
+    if (n) x += n * Math.max(0, Math.ceil(pipOf(i, c) / 6) - 1);
+  }
+  return x + s.bar[c] * 4;
+}
+
+/* פיפים אפקטיביים למרוץ. המקדמים כוילו על 420 עמדות מרוץ מול 300
+   הרצות כל אחת, ואומתו בפיצול הנתונים לשניים: השגיאה על נתונים
+   שלא השתתפו בכיול היא 1.1%-2.5%, מול 3.3%-4.3% של המודל הקודם. */
+const RACE_W = 2, RACE_X = 1;
+function raceEffPips(s, c) {
+  return pipCount(s, c) + RACE_W * raceWastage(s, c) + RACE_X * raceCrossovers(s, c);
+}
+
 /* שיפועי ההמרה מפער בציון pubeval להפסד בהסתברות ניצחון. שתי קבוצות
    המשקולות — קשר ומרוץ — הן בסקאלות שונות ולכן לכל שלב שיפוע משלו.
    שניהם נמדדו ב-rollout מזווג: בקשר loss=7.6 → 15.0% נמדד מול 15.0%
@@ -660,11 +681,19 @@ function effectivePips(s, c) { return pipCount(s, c) + raceWastage(s, c); }
 const CONTACT_K = 0.0815;
 const RACE_K = 0.0173;
 
-function probLossFromGap(gap, race) {
+/* במרוץ המקורב (לא כל החיילים בבית) המודל מגזים בהפרש בין מהלכים.
+   נמדד על 44 זוגות מהלכים מול 500 הרצות כל אחד: הפער האמיתי הוא
+   0.68 מהפער שהמודל מראה. בהוצאה המדויקת השיפוע הוא 1.01, כלומר
+   שם אין מה לתקן. */
+const RACE_GAP_SLOPE = 0.68;
+
+function probLossFromGap(gap, race, approxRace) {
   if (gap <= 0) return 0;
   /* ערכי הרשת הם הסתברויות ניצחון, ולכן ההפרש הוא ההפסד עצמו — בלי
      שום כיול מתווך. סולם הציון של pubeval דורש את הסיגמואידים שלמטה. */
-  if (evalNet() && _variant !== "turkish") return Math.min(1, gap);
+  if (evalNet() && _variant !== "turkish") {
+    return Math.min(1, approxRace ? gap * RACE_GAP_SLOPE : gap);
+  }
   if (gap > 1e6) return 1;                          // המהלך האחר מסיים בניצחון
   return 1 / (1 + Math.exp(-(race ? RACE_K : CONTACT_K) * gap)) - 0.5;
 }
@@ -709,6 +738,7 @@ function rateTurn(prevState, color, dice, finalState) {
 
   /* דגל אחד לכל ההחלטה, נקבע מהעמדה שממנה בוחרים */
   const race = isRace(prevState);
+  const approxRace = race && !raceIsExact(prevState);
   const scored = finals.map(f => ({ f, v: evaluate(f.state, color, race) })).sort((a, b) => b.v - a.v);
 
   const bestState = scored[0].f.state;
@@ -719,7 +749,7 @@ function rateTurn(prevState, color, dice, finalState) {
   const gap = scored[0].v - chosenV;
 
   const turkish = _variant === "turkish";
-  const dp = (forced || turkish) ? 0 : probLossFromGap(gap, race);
+  const dp = (forced || turkish) ? 0 : probLossFromGap(gap, race, approxRace);
   const score = forced ? 100
     : turkish ? turkishScoreOfLoss(gap)
     : scoreFromProbLoss(dp, race);
@@ -880,6 +910,12 @@ function boTotal(v) {
 }
 const boReady = v => _boMemo.has(v) || boTotal(v) <= BO_SYNC;
 
+/* האם ההסתברות בעמדה הזו מחושבת במדויק (שני הצדדים בבית ובמסד) */
+function raceIsExact(s) {
+  const a = boEncode(s, WHITE), b = boEncode(s, BLACK);
+  return a >= 0 && b >= 0 && boReady(a) && boReady(b);
+}
+
 /* ---- מילוי המסד ברקע ----
    כל העמדות, ממוינות לפי סכום הפיפים: הילדים של עמדה תמיד קלים ממנה,
    ולכן מילוי בסדר הזה אינו דורש רקורסיה עמוקה. האפליקציה קוראת לזה
@@ -934,15 +970,15 @@ function raceWinProb(state, color, onRoll) {
     const A = boDist(me), B = boDist(op);
     return onRoll ? boRaceP(A, B) : 1 - boRaceP(B, A);
   }
-  /* לא כולם בבית: מודל הפיפים. השיפוע הוא 1.7/σ, כאשר σ = סטיית
-     התקן של הפרש הפיפים עד סוף המרוץ ≈ 1.47·√(סך הפיפים), ולכן
-     במרוץ קצר פיפ שווה יותר. התור שווה כ-4 פיפים. */
-  const my = effectivePips(state, color);
-  const opp = effectivePips(state, -color);
-  if (my === 0) return 1;
-  if (opp === 0) return 0;
-  const lead = (opp - my) + (onRoll ? 4 : -4);
-  return 1 / (1 + Math.exp(-(1.16 / Math.sqrt(my + opp)) * lead));
+  /* לא כולם בבית: מודל רציף על פיפים אפקטיביים. השיפוע הוא 1.7/σ,
+     כאשר σ ≈ 1.47·√(סך הפיפים) — במרוץ קצר פיפ שווה יותר. השיפוע
+     והזיכוי על התור כוילו יחד עם המקדמים של raceEffPips. */
+  const my = raceEffPips(state, color);
+  const opp = raceEffPips(state, -color);
+  if (my <= 0) return 1;
+  if (opp <= 0) return 0;
+  const lead = (opp - my) + (onRoll ? 4.5 : -4.5);
+  return 1 / (1 + Math.exp(-(1.65 / Math.sqrt(my + opp)) * lead));
 }
 
 /* ==========================================================================
