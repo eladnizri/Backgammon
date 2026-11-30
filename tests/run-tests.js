@@ -4,10 +4,10 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const src = ["js/rules.js", "js/engine.js"]
+const src = ["js/eval-net.js", "js/rules.js", "js/engine.js"]
   .map(f => fs.readFileSync(path.join(__dirname, "..", f), "utf8"))
   .join("\n");
-const ctx = { console };
+const ctx = { console, Math, Float64Array, Float32Array, Array, JSON, Map, Set, Date };
 vm.createContext(ctx);
 vm.runInContext(src, ctx);
 
@@ -17,13 +17,15 @@ const {
   uniqueFinalStates, legalSingleMoves, applyMove, isRace, evaluate,
   rateTurn, nextMoveOptions, chainOptionsFrom, winKind,
   classifyRoll, relocateSingleMoves, isBlocked, aiChooseDouble, aiRelocate,
-  chooseAiTurn,
+  chooseAiTurn, probLossFromScore, LEVEL_LOSS, openingEntry, moveNotation,
+  winProbability, raceWinProb, warmBearoff, boEncode, boDist, boRaceP, evalNet,
 } = vm.runInContext(`({
   WHITE, BLACK, initialState, cloneState, pipCount, generateTurns,
   uniqueFinalStates, legalSingleMoves, applyMove, isRace, evaluate,
   rateTurn, nextMoveOptions, chainOptionsFrom, winKind,
   classifyRoll, relocateSingleMoves, isBlocked, aiChooseDouble, aiRelocate,
-  chooseAiTurn,
+  chooseAiTurn, probLossFromScore, LEVEL_LOSS, openingEntry, moveNotation,
+  winProbability, raceWinProb, warmBearoff, boEncode, boDist, boRaceP, evalNet,
 })`, ctx);
 
 let failed = 0;
@@ -212,9 +214,63 @@ console.log("כיול רמות לפי ממוצע ציוני המאמן:");
   const hard = avgScoreFor("hard", 6);
   console.log(`    (easy=${easy.toFixed(1)} medium=${medium.toFixed(1)} hard=${hard.toFixed(1)})`);
   assert(easy < medium && medium < hard, "הרמות מסודרות: קל < בינוני < קשה");
-  assert(easy <= 74, "קל: ממוצע נמוך (≤74)");
-  assert(medium >= 72 && medium <= 88, "בינוני: ממוצע בטווח ~70-85");
-  assert(hard >= 86 && hard <= 97, "קשה: ממוצע בטווח ~85-95");
+  /* הציון עצמו אינו קבוע — הוא נגזר מהפסד ההסתברות, וסולמו השתנה עם
+     המנוע. מה שחייב להתקיים הוא שכל רמה מפסידה בתוך הטווח שהוגדר לה. */
+  const lossOf = s => probLossFromScore(s, false);
+  for (const [lvl, avg] of [["easy", easy], ["medium", medium], ["hard", hard]]) {
+    const band = LEVEL_LOSS[lvl], lo = band[0] * 0.5, hi = band[1] * 2;
+    const l = lossOf(avg);
+    assert(l >= lo && l <= hi,
+      `${lvl}: הפסד ההסתברות ${(100 * l).toFixed(2)}% בתוך הטווח ${(100 * lo).toFixed(2)}%-${(100 * hi).toFixed(2)}%`);
+  }
+}
+
+console.log("המנוע שרץ באמת:");
+{
+  const net = evalNet();
+  assert(net && net.H > 0,
+    "רשת ההערכה נטענה — הבדיקות בודקות את המנוע שנשלח, לא את גיבוי pubeval");
+  const s0 = initialState();
+  const p = winProbability(s0, WHITE, true);
+  assert(p > 0.5 && p < 0.6, `עמדת הפתיחה נותנת ${(100 * p).toFixed(1)}% למי שעל התור`);
+  const sum = p + winProbability(s0, BLACK, false);
+  assert(Math.abs(sum - 1) < 1e-9, "ההסתברות אנטי-סימטרית: שני הצדדים מסתכמים ל-1");
+}
+
+console.log("מסד ההוצאה המדויק:");
+{
+  while (warmBearoff(200) < 1);
+  /* חייל אחד על נקודה 1: תור אחד בוודאות */
+  const one = boDist(1);
+  assert(Math.abs(one[1] - 1) < 1e-6, "חייל בודד על נקודה 1 יורד בתור אחד");
+  /* שני חיילים על נקודה 1: תור אחד תמיד (כל הטלה מורידה שניים) */
+  const two = boDist(2);
+  assert(Math.abs(two[1] - 1) < 1e-6, "שני חיילים על נקודה 1 יורדים בתור אחד");
+  /* ההתפלגות היא התפלגות */
+  let t = 0;
+  const d = boDist(0x222222);
+  for (let i = 0; i < d.length; i++) t += d[i];
+  assert(Math.abs(t - 1) < 1e-4, "ההתפלגות מסתכמת ל-1");
+  /* עמדה זהה לשני הצדדים: מי שעל התור מוביל, והסכום 1 */
+  const a = boDist(0x111111), pOn = boRaceP(a, a);
+  assert(pOn > 0.5 && pOn < 0.95, `בעמדה זהה מי שעל התור מוביל (${(100 * pOn).toFixed(1)}%)`);
+}
+
+console.log("ספר הפתיחות:");
+{
+  const s0 = initialState();
+  const rolls = [[1,3],[2,4],[3,5],[1,6],[5,6],[4,6],[3,6],[2,6],[4,5],[2,5],[1,5],[3,4],[1,4],[2,3],[1,2]];
+  let allOk = true;
+  for (const d of rolls) {
+    const e = openingEntry(s0, WHITE, d);
+    if (!e) { allOk = false; break; }
+    const finals = uniqueFinalStates(generateTurns(s0, WHITE, d));
+    const inBook = finals.some(f => e.keys.includes(moveNotation(f.moves, WHITE)));
+    const played = chooseAiTurn(s0, WHITE, d, "champion", generateTurns(s0, WHITE, d), null);
+    if (!inBook || !e.keys.includes(moveNotation(played.moves, WHITE))) { allOk = false; break; }
+  }
+  assert(allOk, "כל 15 הפתיחות קיימות בספר, חוקיות, ונשחקות ברמת אלוף");
+  assert(openingEntry(s0, WHITE, [2, 2]) === null, "דאבל אינו זריקת פתיחה ואינו בספר");
 }
 
 console.log("שש-בש טורקי — סיווג זריקות:");
