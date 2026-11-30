@@ -888,12 +888,17 @@ const APP_VERSION = "1.0.28";
     /* רמז — רק מול המחשב, כשיש לשחקן מהלך רגיל לבחור */
     if (hintBtn) hintBtn.hidden = !(Game.mode === "cpu" && Game.phase === "playerMove" && !Game.challenge && !Game.academy);
     /* קוביית הכפלה — במשחק רגיל, לפני ההטלה, כשיש זכות להכפיל */
-    if (cubeBtn) cubeBtn.hidden = !(
-      Game.variant === "regular" &&
-      Game.phase === "playerRoll" &&
-      (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) &&
-      Game.cube < 64
-    );
+    if (cubeBtn) {
+      const canDouble = Game.variant === "regular" &&
+        Game.phase === "playerRoll" &&
+        (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) &&
+        Game.cube < 64;
+      cubeBtn.hidden = !canDouble;
+      if (canDouble) {
+        const nextVal = Game.cube < 1 ? 2 : Game.cube * 2;
+        $("#cube-val").textContent = `הכפל ×${nextVal}`;
+      }
+    }
     updateCubeDisplay();
   }
 
