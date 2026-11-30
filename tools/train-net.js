@@ -25,6 +25,8 @@ const { WHITE, BLACK, initialState, generateTurns, uniqueFinalStates,
 
 const roll = () => [1 + (Math.random() * 6 | 0), 1 + (Math.random() * 6 | 0)];
 
+const BENCH_EVERY = 20000, BENCH_GAMES = 1000;
+
 /* ---------------- קידוד הלוח ----------------
    לכל אחת מ-24 הנקודות שמונה יחידות: ארבע לחיילים שלי וארבע ליריב,
    בשיטת TD-Gammon — "לפחות אחד", "לפחות שניים", "לפחות שלושה", ועוד
@@ -202,17 +204,18 @@ function train(games, H, alpha, lambda, outPath, resumeFrom) {
       accumulate(net, tr, ev, c === WHITE ? 1 : -1, lambda);
     }
 
-    if ((g + 1) % 5000 === 0) {
+    /* מדידה נדירה אך רחבה: 300 משחקים נותנים ±5.6% ברמת ביטחון 95%,
+       וזה הסתיר שיפור אמיתי מ-57.3% ל-59.2% בין 50 ל-90 אלף משחקים.
+       1000 משחקים נותנים ±3% ומאפשרים לקרוא את העקומה. */
+    if ((g + 1) % BENCH_EVERY === 0) {
       const total = base + g + 1;
-      const wr = benchmark(net, 300);
+      const wr = benchmark(net, BENCH_GAMES);
       log.push({ games: total, winRate: wr });
-      /* ממוצע שתי המדידות האחרונות — מדידה בודדת של 300 משחקים רועשת
-         בכ-±6%, ובחירת המקסימום על פני אומדנים רועשים מוטה כלפי מעלה */
-      const sm = log.length > 1 ? (wr + log[log.length - 2].winRate) / 2 : wr;
-      const mark = sm > bestSmoothed ? "  <- best" : "";
-      if (sm > bestSmoothed) { bestSmoothed = sm; save(net, bestPath, total, log); }
+      const se = Math.sqrt(wr * (1 - wr) / BENCH_GAMES);
+      const mark = wr > bestSmoothed ? "  <- best" : "";
+      if (wr > bestSmoothed) { bestSmoothed = wr; save(net, bestPath, total, log); }
       console.log(`${String(total).padStart(7)} games  ${((Date.now() - t0) / 60000).toFixed(1)} min` +
-                  `  vs pubeval: ${(100 * wr).toFixed(1)}%${mark}`);
+                  `  vs pubeval: ${(100 * wr).toFixed(1)}% ± ${(100 * 1.96 * se).toFixed(1)}%${mark}`);
       save(net, outPath, total, log);
     }
   }
@@ -268,12 +271,32 @@ function save(net, outPath, games, log) {
   fs.writeFileSync(outPath.replace(/\.js$/, "-log.json"), JSON.stringify(log, null, 1));
 }
 
-/* node tools/train-net.js [games] [hidden] [--resume[=file]] */
+/* node tools/train-net.js [games] [hidden]
+       [--resume[=file]] [--alpha=0.1] [--lambda=0.7] [--bench=N] [--out=file] */
+const arg = (name, dflt) => {
+  const a = process.argv.find(v => v.startsWith(`--${name}`));
+  if (!a) return dflt;
+  const v = a.split("=")[1];
+  return v === undefined ? true : v;
+};
 const games = Number(process.argv[2] || 20000);
 const hidden = Number(process.argv[3] || 40);
-const out = path.join(ROOT, "js", "net-weights.js");
-const resumeArg = process.argv.find(a => a.startsWith("--resume"));
-const resumeFrom = resumeArg ? (resumeArg.split("=")[1] || out) : null;
-const ALPHA = 0.1, LAMBDA = 0.7;
-console.log(`training ${games} games, ${hidden} hidden, alpha=${ALPHA}, lambda=${LAMBDA}`);
-train(games, hidden, ALPHA, LAMBDA, out, resumeFrom);
+const out = String(arg("out", path.join(ROOT, "js", "net-weights.js")));
+const resumeArg = arg("resume", null);
+const resumeFrom = resumeArg === true ? out : resumeArg;
+const ALPHA = Number(arg("alpha", 0.1));
+const LAMBDA = Number(arg("lambda", 0.7));
+const benchOnly = Number(arg("bench", 0));
+
+if (benchOnly) {
+  /* מדידה בלבד של רשת שמורה, בלי אימון */
+  if (!resumeFrom) throw new Error("--bench requires --resume=<file>");
+  const net = loadNet(resumeFrom);
+  const wr = benchmark(net, benchOnly);
+  const se = Math.sqrt(wr * (1 - wr) / benchOnly);
+  console.log(`${resumeFrom}: ${net.games || net.startedAt} games, ${net.H} hidden`);
+  console.log(`vs pubeval over ${benchOnly} games: ${(100 * wr).toFixed(1)}% ± ${(100 * 1.96 * se).toFixed(1)}%`);
+} else {
+  console.log(`training ${games} games, ${hidden} hidden, alpha=${ALPHA}, lambda=${LAMBDA}`);
+  train(games, hidden, ALPHA, LAMBDA, out, resumeFrom);
+}
