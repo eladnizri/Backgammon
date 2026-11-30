@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.43";
+const APP_VERSION = "1.0.44";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -2261,7 +2261,10 @@ const APP_VERSION = "1.0.43";
   }
 
   /* פילוח הטעויות לפי מה שפוספס */
-  function kindsHtml(kinds, withTitle = true) {
+  /* share=false (משחק בודד): כמה סיכוי אבד בכל תחום, במספרים מוחלטים.
+     share=true (מצטבר): חלקו של כל תחום מתוך כל מה שאבד — שם הסכום
+     המוחלט חוצה 100% אחרי כמה משחקים ומאבד משמעות. */
+  function kindsHtml(kinds, withTitle = true, share = false) {
     if (!kinds || !kinds.total) return "";
     const rows = Object.keys(KIND_NAME)
       .map(k => ({ k, n: kinds[k] || 0, loss: kinds[k + "Loss"] || 0 }))
@@ -2269,11 +2272,13 @@ const APP_VERSION = "1.0.43";
       .sort((a, b) => b.loss - a.loss);
     if (!rows.length) return "";
     const max = rows[0].loss || 1;
+    const sum = rows.reduce((a, r) => a + r.loss, 0) || 1;
+    const n = rows.reduce((a, r) => a + r.n, 0);
     return `<div class="kinds">${withTitle ? "<h3>איפה הלכו הנקודות</h3>" : ""}` + rows.map(r =>
       `<div class="kind-row"><span class="kind-lbl">${KIND_NAME[r.k]}</span>
         <span class="kind-bar"><i style="width:${Math.round(100 * r.loss / max)}%"></i></span>
-        <span class="kind-val" dir="ltr">${(r.loss * 100).toFixed(0)}%</span></div>`
-    ).join("") + `<p class="note">סך הסיכוי שאבד בכל תחום · ${rows.reduce((a, r) => a + r.n, 0)} טעויות</p></div>`;
+        <span class="kind-val" dir="ltr">${Math.round(100 * (share ? r.loss / sum : r.loss))}%</span></div>`
+    ).join("") + `<p class="note">${share ? "חלקו של כל תחום בטעויות שלך" : "סך הסיכוי שאבד בכל תחום"} · ${n} טעויות</p></div>`;
   }
 
   /* החלטות הקוביה — מציגים את הטעויות בלבד, אבל אומרים כמה נמדדו */
@@ -3880,14 +3885,16 @@ const APP_VERSION = "1.0.43";
 
   function renderHomeQuick() {
     const d = Stats.d;
-    const avg = Stats.avgScore();
+    /* PR במקום הציון הממוצע: הוא בסולם התחרותי המקובל, סופר גם את
+       החלטות הקוביה, ואפשר להשוות אותו לעולם שבחוץ. */
+    const pr = Stats.pr();
     const p = Profiles.active();
     $("#who-av").textContent = p.avatar;
     $("#who-name").textContent = p.name;
     $("#home-quick").innerHTML = `
       <div class="q"><b>${d.games}</b><span>משחקים</span></div>
       <div class="q"><b>${Stats.winRate()}%</b><span>ניצחונות</span></div>
-      <div class="q"><b>${avg == null ? "—" : avg}</b><span>ציון ממוצע</span></div>`;
+      <div class="q ${pr == null ? "" : prLabel(pr).cls}"><b>${pr == null ? "—" : pr.toFixed(1)}</b><span>PR</span></div>`;
 
     /* מאזן מול חברים ישר במסך הבית — לחיצה פותחת את הסטטיסטיקות */
     const rivals = rivalList();
@@ -4082,7 +4089,7 @@ const APP_VERSION = "1.0.43";
 
       ${!(d.kinds && d.kinds.total) ? "" : `<div class="stat-sec">
         <h4>איפה הלכו הנקודות</h4>
-        ${kindsHtml(d.kinds, false)}
+        ${kindsHtml(d.kinds, false, true)}
       </div>`}
 
       ${pr == null ? "" : `<div class="stat-sec">

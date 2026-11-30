@@ -185,6 +185,8 @@ body {
   border: 1px solid var(--line);
 }
 .home-quick .q b { display: block; font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* ה-PR צבוע לפי הרמה — ככל שנמוך יותר, טוב יותר */
+.home-quick .q[class*="g-"] b { color: var(--grade, var(--text)); }
 .home-quick .q span { font-size: .75rem; letter-spacing: .1em; color: var(--text-dim); }
 
 .home-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 380px; }
@@ -2109,7 +2111,8 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 /* אתגר יומי */
 #btn-daily { justify-content: flex-start; gap: 12px; }
 #btn-daily .daily-ico { font-size: 26px; }
-#btn-daily .daily-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+/* גם כפתור האקדמיה משתמש במחלקה הזו — בלי זה הכותרת והתיאור נדבקים */
+.daily-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
 #btn-daily small { font-size: 12px; font-weight: 500; opacity: .7; }
 #btn-daily.done small { color: #34d399; opacity: 1; }
 .daily-score { font-size: 64px; font-weight: 900; text-align: center; color: #e8a25c; margin: 4px 0; }
