@@ -467,7 +467,7 @@ const APP_VERSION = "1.0.28";
     view: null,        // המצב המוצג (כולל מהלכים חלקיים בתור הנוכחי)
     options: [], sources: new Set(),
     selected: null,
-    ratings: [], turnNumber: 0,
+    ratings: [], cubeDecisions: [], turnNumber: 0,
     aiScores: [],      // ציוני המאמן של מהלכי המחשב במשחק — לכיול הרמה
     log: [],           // כל תור: { color, dice, moves, before, after, rating }
     replay: null,      // { i } כשצופים בהקלטה
@@ -918,10 +918,29 @@ const APP_VERSION = "1.0.28";
     if (aiOwn) aiEl.querySelector(".cube-display-val").textContent = Game.cube;
   }
 
+  /* ---------- דירוג החלטות קוביה ----------
+     נאסף רק בשש-בש רגיל מול המחשב, כמו דירוג המהלכים, ורק כשההכפלה
+     חוקית מבחינת הבעלות והתקרה. מודד בנקודות שווי. */
+  function cubeLegalForMe() {
+    return Game.variant === "regular" && Game.mode === "cpu" && !Game.challenge && !Game.academy &&
+      (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) && Game.cube < 64;
+  }
+
+  function recordCubeDecision(make, force) {
+    if (!force && !cubeLegalForMe()) return null;
+    if (Game.variant !== "regular" || Game.mode !== "cpu") return null;
+    const d = make();
+    d.turn = Game.turnNumber;
+    Game.cubeDecisions.push(d);
+    return d;
+  }
+
   function playerDouble() {
     if (Game.phase !== "playerRoll" || Game.variant !== "regular") return;
     if (Game.cubeOwner !== 0 && Game.cubeOwner !== Game.me) return;
     if (Game.cube >= 64) return;
+
+    recordCubeDecision(() => rateCubeOffer(Game.state, Game.me, Game.cubeOwner, Game.cube, true));
 
     const newVal = Game.cube * 2;
 
@@ -934,7 +953,7 @@ const APP_VERSION = "1.0.28";
     }
 
     /* המחשב מחליט אם לקבל — הוא אינו על התור, השחקן יטיל אחרי הקבלה */
-    const decision = shouldDouble(Game.state, -Game.me, false);
+    const decision = shouldDouble(Game.state, -Game.me, false, Game.cubeOwner);
 
     if (!decision.shouldTake) {
       status(`הכפלת ל-${newVal} — ${Game.oppName} מסרב ופורש`);
@@ -956,7 +975,7 @@ const APP_VERSION = "1.0.28";
     if (Game.cube >= 64) return false;
 
     /* המחשב מציע הכפלה לפני ההטלה שלו — הוא על התור */
-    const decision = shouldDouble(Game.state, -Game.me, true);
+    const decision = shouldDouble(Game.state, -Game.me, true, Game.cubeOwner);
     if (!decision.shouldDouble) return false;
 
     const newVal = Game.cube * 2;
@@ -971,6 +990,7 @@ const APP_VERSION = "1.0.28";
 
   function cubeAccept() {
     if (!Game.cubeOffered) return;
+    recordCubeDecision(() => rateCubeTake(Game.state, Game.me, Game.cube, true), true);
     Game.cube *= 2;
     Game.cubeOwner = Game.me;
     Game.cubeOffered = false;
@@ -992,6 +1012,7 @@ const APP_VERSION = "1.0.28";
 
   function cubeDrop() {
     if (!Game.cubeOffered) return;
+    recordCubeDecision(() => rateCubeTake(Game.state, Game.me, Game.cube, false), true);
     Game.cubeOffered = false;
     cubeOfferEl.hidden = true;
     if (Game.mode === "online") {
@@ -1024,7 +1045,7 @@ const APP_VERSION = "1.0.28";
     Game.turkishAction = null; Game.naturalDouble = false;
     Game.state = initialState();
     Game.view = Game.state;
-    Game.ratings = []; Game.log = []; Game.replay = null;
+    Game.ratings = []; Game.cubeDecisions = []; Game.log = []; Game.replay = null;
     Game.coach = null; Game.lastCoach = null;
     Game.aiScores = [];
     Game.hintCount = 0; Game.hintMove = null; Game.bearOffHinted = false;
@@ -1064,6 +1085,9 @@ const APP_VERSION = "1.0.28";
   async function playerRoll() {
     if (Game.phase !== "playerRoll") return;
     const g = Game.gen;
+    /* הטלה במקום הכפלה היא כשלעצמה החלטת קוביה — כאן נמדדות ההכפלות
+       שהוחמצו, שהן הטעות הנפוצה ביותר בקוביה */
+    recordCubeDecision(() => rateCubeOffer(Game.state, Game.me, Game.cubeOwner, Game.cube, false));
     Game.phase = "rolling";
     hideToast();          // הדירוג מלווה את תור המחשב ונעלם כשחוזרים לשחק
     updateButtons();
@@ -1999,8 +2023,16 @@ const APP_VERSION = "1.0.28";
     }, 3400);
   }
 
-  function updateAvgChip() {
+  /* הסיכום המלא: ציוני מהלכים, החלטות קוביה וציון PR יחד */
+  function fullSummary() {
     const sum = summarizeRatings(Game.ratings);
+    sum.cubes = (Game.cubeDecisions || []).slice();
+    sum.pr = performanceRating(Game.ratings, Game.cubeDecisions);
+    return sum;
+  }
+
+  function updateAvgChip() {
+    const sum = fullSummary();
     $("#avg-badge").textContent = sum.count ? sum.avg : "—";
   }
 
@@ -2117,12 +2149,36 @@ const APP_VERSION = "1.0.28";
       <div class="overall-grade ${sum.grade.cls}">${overallText(sum.avg)}</div>
       <div class="dist">${sum.dist.map(d => `<span class="chip ${d.cls}">${d.label} ${d.count}</span>`).join("")}</div>
       <p class="note">${sum.count} מהלכים נמדדו · מהלכים כפויים אינם נספרים</p>`;
+    html += prHtml(sum.pr) + cubeHtml(sum.cubes);
     if (sum.worst.length) {
       html += `<div class="worst"><h3>מהלכים לשיפור</h3><ul>` + sum.worst.map(r =>
         `<li class="${r.grade.cls}">תור ${r.turn} · קוביות <span dir="ltr">${r.dice[0]}-${r.dice[1]}</span> · ציון <span class="sc">${r.score}</span><br>${r.explanation}</li>`
       ).join("") + `</ul></div>`;
     }
     return html;
+  }
+
+  /* ציון PR — הסולם המקובל בשש-בש תחרותי. ככל שנמוך יותר, טוב יותר. */
+  function prHtml(pr) {
+    if (!pr) return "";
+    return `<div class="pr-box ${pr.cls}">
+      <span class="pr-num" dir="ltr">${pr.pr.toFixed(1)}</span>
+      <span class="pr-lbl">PR · ${pr.label}</span>
+      <span class="pr-note">${pr.decisions} החלטות${pr.cubeCount ? ` (${pr.cubeCount} קוביה)` : ""} · מתחת ל-5 = רמה עולמית</span>
+    </div>`;
+  }
+
+  /* החלטות הקוביה — מציגים את הטעויות בלבד, אבל אומרים כמה נמדדו */
+  function cubeHtml(cubes) {
+    if (!cubes || !cubes.length) return "";
+    const errs = cubes.filter(c => c.error > 0.01)
+      .sort((a, b) => b.error - a.error).slice(0, 3);
+    if (!errs.length) {
+      return `<p class="note cube-clean">✓ ${cubes.length} החלטות קוביה — כולן נכונות</p>`;
+    }
+    return `<div class="worst cube-errs"><h3>החלטות קוביה</h3><ul>` + errs.map(c =>
+      `<li class="${c.grade.cls}">תור ${c.turn} · ${c.grade.label} · עלות <span class="sc" dir="ltr">${c.error.toFixed(2)}</span> נק'<br>${c.explanation}</li>`
+    ).join("") + `</ul><p class="note">${cubes.length} החלטות קוביה נמדדו</p></div>`;
   }
 
   function overallText(avg) {
@@ -2139,7 +2195,7 @@ const APP_VERSION = "1.0.28";
   /* סיכום המשחק הנוכחי (להבדיל ממסך הסטטיסטיקות המצטברות) */
   function showStatsModal() {
     hideSheet(); hideToast();
-    const sum = summarizeRatings(Game.ratings);
+    const sum = fullSummary();
     showModal(`<h2>סיכום ביניים</h2>${summaryHtml(sum)}
       <div class="actions"><button class="pill-btn wide gold" id="m-close">המשך משחק</button></div>`);
     $("#m-close").onclick = hideModal;
@@ -2159,7 +2215,7 @@ const APP_VERSION = "1.0.28";
     const kindTxt = reason === "resign"
       ? (winColor === Game.me ? `${Game.oppName} פרש מהמשחק` : "פרשת מהמשחק")
       : { 1: "ניצחון רגיל", 2: "מארס — ניצחון כפול", 3: "מארס טורקי — ניצחון משולש" }[kind];
-    const sum = summarizeRatings(Game.ratings);
+    const sum = fullSummary();
 
     /* רישום התוצאה לסטטיסטיקה המצטברת. הפילוח לפי רמת קושי נוגע רק
        למשחקים מול המחשב; משחקים מול חבר נספרים בנפרד. */
@@ -2752,7 +2808,7 @@ const APP_VERSION = "1.0.28";
     hideToast();
     render();
 
-    const sum = summarizeRatings(Game.ratings);
+    const sum = fullSummary();
     Stats.add("games");
     Stats.add("playMs", Math.max(0, Date.now() - Game.startedAt));
     Stats.add("onlineGames");
@@ -3029,7 +3085,7 @@ const APP_VERSION = "1.0.28";
     if (Game.net) Game.net.drawPending = null;
     Game.state = initialState();
     Game.view = Game.state;
-    Game.ratings = []; Game.log = []; Game.replay = null;
+    Game.ratings = []; Game.cubeDecisions = []; Game.log = []; Game.replay = null;
     Game.aiScores = [];
     Game.turnNumber = 0;
     Game.dice = []; Game.diceWho = null; Game.diceUsed = [];
@@ -3292,7 +3348,7 @@ const APP_VERSION = "1.0.28";
     Game.challenge = { key, result: null };
     Game.state = pos.state;
     Game.view = pos.state;
-    Game.ratings = []; Game.log = []; Game.replay = null;
+    Game.ratings = []; Game.cubeDecisions = []; Game.log = []; Game.replay = null;
     Game.coach = null; Game.lastCoach = null;
     Game.cube = 1; Game.cubeOwner = 0;
     Game.turnNumber = 0;
@@ -3468,7 +3524,7 @@ const APP_VERSION = "1.0.28";
     Game.academy = { idx, result: null };
     Game.state = lv.state;
     Game.view = lv.state;
-    Game.ratings = []; Game.log = []; Game.replay = null;
+    Game.ratings = []; Game.cubeDecisions = []; Game.log = []; Game.replay = null;
     Game.coach = null; Game.lastCoach = null;
     Game.cube = 1; Game.cubeOwner = 0;
     Game.turnNumber = 0;

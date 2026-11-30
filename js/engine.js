@@ -436,27 +436,42 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
    לכל מועמד מדמים את כל 21 זריקות היריב, מניחים שהיריב יענה במיטבו
    (המהלך שהכי מזיק לי), ובוחרים את המהלך עם התוחלת הגבוהה ביותר —
    כלומר העמדה הכי טובה עבורי אחרי התשובה החזקה ביותר של היריב. */
-/* הוחלפו כאן עלי החיפוש בהסתברות ניצחון ורוחב החיפוש הוגדל ל-12,
-   ובמדידה מול הגרסה הזו ב-200 משחקים התוצאה הייתה 51.5% ± 6.9% —
-   כלומר בלי שיפור מדיד, בעלות של 216ms למהלך. לכן נשמר כאן המיצוע על
-   ההערכה הסטטית ברוחב 8. */
+/* ערך העמדה כשהתור שלי להטיל — זה מה שעומד בעלי החיפוש, כי שם
+   היריב כבר ענה. evaluate מחזיר את הערך כשהתור של היריב, ולכן אינו
+   מתאים לעלה. */
+function leafValue(s, c, race) {
+  if (s.off[c] === 15) return 1;
+  if (s.off[-c] === 15) return 0;
+  if (evalNet() && _variant !== "turkish") return netValue(s, c);
+  return evaluate(s, c, race);
+}
+
+/* רוחב החיפוש. כשהעלים היו ציוני pubeval המיצוע ערבב סקאלות ולא נתן
+   שיפור מדיד, ולכן הרוחב הוחזק על 8; עם הסתברויות המיצוע תקף, והרוחב
+   הורחב. העלות: ~21 זריקות × ~15 תשובות × 5 מיקרו-שניות להערכה. */
+const CHAMPION_CAND = 14;
+
 function championMove(scored, color, race) {
-  const cand = scored.slice(0, 8);
+  const cand = scored.slice(0, CHAMPION_CAND);
+  if (cand.length === 1) return cand[0].f;
   let best = cand[0].f, bestV = -Infinity;
   for (const c0 of cand) {
+    if (c0.f.state.off[color] === 15) return c0.f;
     let exp = 0;
     for (let d1 = 1; d1 <= 6; d1++) {
       for (let d2 = d1; d2 <= 6; d2++) {
         const w = d1 === d2 ? 1 : 2;
         const oppFinals = uniqueFinalStates(generateTurns(c0.f.state, -color, [d1, d2]));
         if (oppFinals.length === 0) {
-          exp += w * evaluate(c0.f.state, color, race);   // ליריב אין מהלך
+          exp += w * leafValue(c0.f.state, color, race);   // ליריב אין מהלך
           continue;
         }
-        let worst = Infinity;                        // היריב ממזער את ההערכה שלי
+        /* היריב בוחר את התשובה שממזערת את ההסתברות שלי. כשההערכה היא
+           הסתברות, מינימום ההסתברות שלי זהה למקסימום ההסתברות שלו —
+           כלומר זה בדיוק המהלך שהיריב עצמו ישחק. */
+        let worst = Infinity;
         for (const of_ of oppFinals) {
-          /* אותו דגל race לכל העלים — אחרת המיצוע מערבב שתי סקאלות */
-          const v = evaluate(of_.state, color, race);
+          const v = leafValue(of_.state, color, race);
           if (v < worst) worst = v;
         }
         exp += w * worst;
@@ -754,13 +769,130 @@ function winProbability(state, color, onRoll = true) {
 /* onRoll — האם התור של color כרגע. המזמין להכפיל נמצא לפני הטלה
    (onRoll=true), והמחליט אם לקבל נמצא אחרי ההטלה של היריב (false).
    כל קורא מסתמך רק על הדגל שמתאים להחלטה שלו. */
-function shouldDouble(state, color, onRoll = true) {
+function shouldDouble(state, color, onRoll = true, cubeOwner = 0) {
   if (_variant === "turkish") {
     const ev = evaluate(state, color);
     return { shouldDouble: ev > 0.12, shouldTake: ev > -0.35 };
   }
-  /* חלון ההכפלה המקובל: מכפילים מעל ~65% סיכוי, ומקבלים מעל ~25% —
-     מתחת לזה עדיף לספוג נקודה אחת מלשחק על שתיים. */
+  /* ההחלטה נגזרת ממודל שווי הקוביה שלמטה, ולא מסף קבוע — כך שההחלטה
+     של המחשב והדירוג שהשחקן מקבל נובעים מאותו חישוב. במודל הזה נקודת
+     ההכפלה היא 72.7% ונקודת הקבלה 20.4% (קוביה במרכז). */
   const wp = winProbability(state, color, onRoll);
-  return { shouldDouble: wp > 0.65, shouldTake: wp > 0.25 };
+  const own = cubeOwner === 0 ? 0 : (cubeOwner === color ? 1 : -1);
+  return {
+    shouldDouble: Math.min(1, 2 * cubeEquity(wp, -1)) > cubeEquity(wp, own),
+    shouldTake: 2 * cubeEquity(wp, 1) > -1,
+    wp,
+  };
+}
+
+/* ==========================================================================
+   שווי הקוביה ודירוג החלטות קוביה
+   ==========================================================================
+   חצי מהמיומנות בשש-בש היא הקוביה, ועד כה לא דירגנו אותה בכלל. אפשר
+   לדרג עכשיו כי לרשת יש הסתברות ניצחון אמיתית, ומהסתברות אפשר לחשב
+   שווי (equity) בנקודות — היחידה שבה נמדדות טעויות קוביה.
+
+   המודל הוא הקירוב של Janowski: שקלול בין "קוביה מתה" (אין יותר
+   הכפלות; השווי הוא 2p-1) ובין "קוביה חיה" (אפשר להכפיל בלי הגבלה;
+   השווי לינארי בין נקודות הקבלה המקובלות). מקדם החיות 0.68 הוא הערך
+   המקובל למשחק כסף. */
+const CUBE_LIFE = 0.68;
+
+/* own: 1 = הקוביה בידי, -1 = בידי היריב, 0 = במרכז.
+   השווי ביחידות ערך הקוביה הנוכחי, מנקודת מבטו של בעל ההסתברות p. */
+function cubeEquity(p, own) {
+  const dead = 2 * p - 1;
+  let live;
+  if (own === 0) live = (p - 0.5) / 0.3;          // 20% → -1, 80% → +1
+  else if (own === 1) live = (p - 0.375) / 0.375; //  0% → -1, 75% → +1
+  else live = (p - 0.625) / 0.375;                // 25% → -1, 100% → +1
+  live = Math.max(-1, Math.min(1, live));
+  return CUBE_LIFE * live + (1 - CUBE_LIFE) * dead;
+}
+
+/* סולם טעויות הקוביה, בנקודות שווי — אותו סולם שבו נמדדות טעויות
+   מהלך אחרי הכפלה ב-2 (שווי ≈ 2 × הסתברות). */
+const CUBE_GRADES = [
+  { max: 0.010, label: "החלטה נכונה", cls: "g-excellent" },
+  { max: 0.040, label: "אי-דיוק קטן", cls: "g-good" },
+  { max: 0.120, label: "טעות", cls: "g-mistake" },
+  { max: Infinity, label: "טעות חמורה", cls: "g-blunder" },
+];
+function cubeGradeOf(err) {
+  return CUBE_GRADES.find(g => err < g.max);
+}
+
+/* החלטת הצעה: האם היה נכון להכפיל. color נמצא לפני ההטלה שלו.
+   cubeOwner: 0 מרכז, אחרת הצבע שמחזיק. doubled: מה שנעשה בפועל. */
+function rateCubeOffer(state, color, cubeOwner, cube, doubled) {
+  const p = winProbability(state, color, true);
+  const own = cubeOwner === 0 ? 0 : (cubeOwner === color ? 1 : -1);
+  const eKeep = cubeEquity(p, own);
+  /* אחרי ההכפלה הקוביה עוברת ליריב ומכפילה את ערכה. אם השווי עובר
+     +1 היריב פורש ואני מקבל בדיוק נקודה אחת. */
+  const eDouble = Math.min(1, 2 * cubeEquity(p, -1));
+  const right = eDouble > eKeep;
+  const err = Math.max(0, (right ? eDouble - eKeep : eKeep - eDouble)) * (doubled === right ? 0 : 1);
+  return {
+    kind: "offer", p, doubled, right,
+    error: err * cube,
+    grade: cubeGradeOf(err * cube),
+    explanation: doubled === right
+      ? (right ? `הכפלה נכונה — ${Math.round(p * 100)}% סיכוי לנצח.`
+               : `נכון לא להכפיל — ${Math.round(p * 100)}% סיכוי עדיין לא מצדיק.`)
+      : (right ? `פספסת הכפלה: היית ב-${Math.round(p * 100)}% סיכוי לנצח, וזה כבר מצדיק להכפיל.`
+               : `הכפלה מוקדמת: ${Math.round(p * 100)}% סיכוי עוד לא מצדיק הכפלה, והיריב מקבל בשמחה.`),
+  };
+}
+
+/* החלטת תגובה: האם היה נכון לקבל. color הוא מי שהוצעה לו ההכפלה,
+   והוא אינו על התור — המכפיל יטיל אחרי הקבלה. cube הוא הערך שלפני. */
+function rateCubeTake(state, color, cube, took) {
+  const q = winProbability(state, color, false);
+  const eTake = 2 * cubeEquity(q, 1);               // המקבל מחזיק בקוביה
+  const ePass = -1;
+  const right = eTake > ePass;
+  const err = Math.abs(eTake - ePass) * (took === right ? 0 : 1);
+  return {
+    kind: "take", p: q, took, right,
+    error: err * cube,
+    grade: cubeGradeOf(err * cube),
+    explanation: took === right
+      ? (right ? `קבלה נכונה — ${Math.round(q * 100)}% סיכוי לנצח מצדיק לשחק על הכפול.`
+               : `נכון לוותר — ${Math.round(q * 100)}% סיכוי זה מתחת לנקודת הקבלה.`)
+      : (right ? `ויתרת מוקדם: ${Math.round(q * 100)}% סיכוי לנצח מצדיק לקבל — מעל 25% כדאי לשחק.`
+               : `קבלה שגויה: ${Math.round(q * 100)}% סיכוי לנצח נמוך מדי, עדיף היה לספוג נקודה אחת.`),
+  };
+}
+
+/* ציון ביצועים בסולם המקובל בשש-בש תחרותי (PR): סך השווי שאובד,
+   לחלק למספר ההחלטות, כפול 500. הפסד מהלך נמדד בהסתברות, ושווי הוא
+   כשתי נקודות להסתברות, ולכן ההמרה היא פי 2.
+   מתחת ל-5 רמה עולמית, 5-10 מומחה, 10-20 מתקדם, 20-40 בינוני. */
+const PR_BANDS = [
+  { max: 2.5, label: "אלוף עולם", cls: "g-excellent" },
+  { max: 5, label: "רמה עולמית", cls: "g-excellent" },
+  { max: 10, label: "מומחה", cls: "g-verygood" },
+  { max: 15, label: "מתקדם", cls: "g-good" },
+  { max: 25, label: "בינוני", cls: "g-ok" },
+  { max: 40, label: "מתחיל מתקדם", cls: "g-inaccurate" },
+  { max: Infinity, label: "מתחיל", cls: "g-mistake" },
+];
+
+function performanceRating(ratings, cubeDecisions) {
+  const moves = (ratings || []).filter(r => r.score != null && !r.forced && !r.noMoves);
+  const cubes = cubeDecisions || [];
+  const n = moves.length + cubes.length;
+  if (n < 4) return null;
+  const lost = moves.reduce((t, r) => t + 2 * (r.probLoss || 0), 0)
+             + cubes.reduce((t, c) => t + c.error, 0);
+  const pr = (lost / n) * 500;
+  const band = PR_BANDS.find(b => pr < b.max);
+  return {
+    pr: Math.round(pr * 10) / 10,
+    label: band.label, cls: band.cls,
+    decisions: n, moveCount: moves.length, cubeCount: cubes.length,
+    cubeErrors: cubes.filter(c => c.error > 0.01).length,
+  };
 }
