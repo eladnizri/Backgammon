@@ -484,15 +484,19 @@ function rateTurn(prevState, color, dice, finalState) {
   const forced = finals.length === 1;
 
   let score;
-  if (forced) score = 100;
-  else if (loss <= 0.25) score = 100;
-  else score = Math.max(5, Math.round(100 - loss * 3.5));
+  if (forced) {
+    score = 100;
+  } else {
+    // פרש את ה-loss כהפסד בהסתברות ניצחון (מכויל מסימולציה, k=0.1)
+    const dp = 1 / (1 + Math.exp(-0.1 * loss)) - 0.5;
+    score = Math.max(5, Math.round(100 - dp * 600));
+  }
 
   const grade = gradeForScore(score);
   const explanation = forced
     ? "הייתה רק אפשרות אחת — מהלך כפוי."
     : buildExplanation(prevState, color, finalState, scored[0].f.state, loss, score);
-  const bestMoves = (!forced && loss > 0.25) ? scored[0].f.moves : null;
+  const bestMoves = (!forced && score < 100) ? scored[0].f.moves : null;
 
   return { score, grade, loss, forced, explanation, bestMoves };
 }
@@ -527,18 +531,23 @@ function winProbability(state, color) {
   }
   const ev = evaluate(state, color);
   if (_variant === "turkish") return 1 / (1 + Math.exp(-2.5 * ev));
-  return 1 / (1 + Math.exp(-0.6 * ev));
+  return 1 / (1 + Math.exp(-0.1 * ev));
 }
 
 function shouldDouble(state, color) {
-  const ev = evaluate(state, color);
   if (_variant === "turkish") {
+    const ev = evaluate(state, color);
     return { shouldDouble: ev > 0.12, shouldTake: ev > -0.35 };
   }
   if (isRace(state)) {
     const myPips = pipCount(state, color);
     const oppPips = pipCount(state, -color);
-    if (myPips >= oppPips - 8) return { shouldDouble: false, shouldTake: ev > -1.5 };
+    if (oppPips === 0) return { shouldDouble: false, shouldTake: true };
+    const pipAdv = oppPips - myPips; // חיובי = אני מוביל
+    // מכפיל כשיש יתרון של 8+ פיפים (~60% ניצחון); מוותר כשהיתרון נגדי מעל 10
+    return { shouldDouble: pipAdv >= 8, shouldTake: pipAdv >= -10 };
   }
-  return { shouldDouble: ev > 0.5, shouldTake: ev > -1.5 };
+  // קשר: דרוש יתרון מבני ברור (ev>3.5), לא כל עמדה מעל הממוצע
+  const ev = evaluate(state, color);
+  return { shouldDouble: ev > 3.5, shouldTake: ev > -3.5 };
 }
