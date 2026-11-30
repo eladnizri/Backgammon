@@ -266,11 +266,15 @@ function evaluateFast(s, c) {
    שמשמעותו זהה בכל שלב משחק. הגדרה לפי הפרש ציוני הערכה אינה יציבה,
    כי לסקאלת הציון יש משמעות שונה בקשר ובמרוץ. */
 const LEVEL_LOSS = {
-  easy:     [0.018, 0.034],
-  medium:   [0.008, 0.017],
-  hard:     [0.003, 0.0075],
-  champion: [0,     0.002],
+  easy:   [0.008, 0.018],
+  medium: [0.004, 0.010],
+  hard:   [0.001, 0.003],
 };
+
+/* האלוף אינו מכוון לטווח אלא משחק את מה שהחיפוש מוצא. הסף כאן הוא רוחב
+   החיפוש בלבד, ולכן מכוון רחב: סף צר מותיר רק את המהלך הסטטי הטוב
+   ביותר ומייתר את החיפוש. */
+const CHAMPION_WIDTH = 0.02;
 
 /* avgSoFar = ממוצע ציוני המהלכים הלא-כפויים של המחשב עד כה במשחק (או null).
    מאפשר לכוון: אם המחשב שיחק חזק מדי מהטווח — הפעם ישחק חלש יותר, ולהפך. */
@@ -279,14 +283,10 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
   const finals = uniqueFinalStates(tr);
   if (finals.length === 1) { finals[0].aiScore = null; return finals[0]; }  // כפוי — לא נספר
 
-  /* במרוץ מדרגים בפיפים אפקטיביים ולא בציון pubeval, שאינו מבדיל שם
-     היטב בין סידורי חיילים — אחרת המחשב משחק את שלב ההוצאות גרוע. */
   const race = finals.every(f => isRace(f.state));
-  const rankOf = st => race ? -effectivePips(st, color) : evaluate(st, color);
-  const scored = finals.map(f => ({ f, v: rankOf(f.state) })).sort((a, b) => b.v - a.v);
+  const scored = finals.map(f => ({ f, v: evaluate(f.state, color) })).sort((a, b) => b.v - a.v);
   const bestV = scored[0].v;
-  const total = race ? raceTotalPips(scored[0].f.state, color) : 0;
-  const lossOf = x => probLossFromGap(bestV - x.v, race, total);
+  const lossOf = x => probLossFromGap(bestV - x.v, race);
 
   /* מהלך שמסיים את המשחק נלקח תמיד, בכל רמה */
   if (scored[0].f.state.off[color] === 15 || level === "best") {
@@ -297,7 +297,7 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
   // אלוף: expectimax בין המהלכים הכמעט-אופטימליים בלבד, כך שהוא גם חזק
   // טקטית וגם לא יורד מהטווח שלו.
   if (level === "champion") {
-    const near = scored.filter(x => lossOf(x) <= LEVEL_LOSS.champion[1]);
+    const near = scored.filter(x => lossOf(x) <= CHAMPION_WIDTH);
     const f = championMove(near.length ? near : [scored[0]], color);
     const hit = scored.find(x => x.f === f) || scored[0];
     f.aiScore = scoreFromProbLoss(lossOf(hit));
@@ -327,9 +327,11 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
    לכל מועמד מדמים את כל 21 זריקות היריב, מניחים שהיריב יענה במיטבו
    (המהלך שהכי מזיק לי), ובוחרים את המהלך עם התוחלת הגבוהה ביותר —
    כלומר העמדה הכי טובה עבורי אחרי התשובה החזקה ביותר של היריב. */
+/* הוחלפו כאן עלי החיפוש בהסתברות ניצחון ורוחב החיפוש הוגדל ל-12,
+   ובמדידה מול הגרסה הזו ב-200 משחקים התוצאה הייתה 51.5% ± 6.9% —
+   כלומר בלי שיפור מדיד, בעלות של 216ms למהלך. לכן נשמר כאן המיצוע על
+   ההערכה הסטטית ברוחב 8. */
 function championMove(scored, color) {
-  /* סינון מקדים לפי הערכה סטטית כדי לשמור על מהירות, אך רחב מספיק
-     כדי לא לפספס מהלך שנראה חלש סטטית אך חזק אחרי תשובת היריב. */
   const cand = scored.slice(0, 8);
   let best = cand[0].f, bestV = -Infinity;
   for (const c0 of cand) {
@@ -339,7 +341,7 @@ function championMove(scored, color) {
         const w = d1 === d2 ? 1 : 2;
         const oppFinals = uniqueFinalStates(generateTurns(c0.f.state, -color, [d1, d2]));
         if (oppFinals.length === 0) {
-          exp += w * evaluate(c0.f.state, color);   // ליריב אין מהלך — מצוין עבורי
+          exp += w * evaluate(c0.f.state, color);    // ליריב אין מהלך
           continue;
         }
         let worst = Infinity;                        // היריב ממזער את ההערכה שלי
@@ -483,15 +485,13 @@ function buildExplanation(prev, c, chosen, bestState, score, race, wastedPips) {
   return reasons.slice(0, 2).join(", וגם: ") + ".";
 }
 
-/* דירוג תור שלם של השחקן */
 /* ---- דירוג מהלכים ----
-   סקאלת pubeval אינה אחידה בין שלבי המשחק. נמדד ב-rollout שבעמדות מרוץ
-   והוצאה אין כמעט קורלציה בין הפרש ציוני pubeval לתוצאה (מתאם ~0), ולכן
-   מרוץ נמדד בפיפים אפקטיביים — פיפים בפועל בתוספת בזבוז צפוי — ובעמדות
-   קשר נשמר ציון pubeval עם שיפוע מכויל. */
+   הדירוג נמדד בהפסד הסתברות הניצחון, לא בהפרש ציוני ההערכה, כי לסקאלת
+   הציון יש משמעות שונה בקשר ובמרוץ. */
 
 /* פיפים שיתבזבזו בהוצאה: חייל על נקודה נמוכה לא מנצל קובייה גבוהה,
-   ערימה עמוקה כופה בזבוז, וחור בבית מאלץ מהלכים לא יעילים. */
+   ערימה עמוקה כופה בזבוז, וחור בבית מאלץ מהלכים לא יעילים.
+   משמש להסתברות ניצחון במרוץ, שהיא פונקציה של ספירת הפיפים. */
 function raceWastage(s, c) {
   let w = 0;
   for (let i = 0; i < 24; i++) {
@@ -516,30 +516,26 @@ function raceWastage(s, c) {
 
 function effectivePips(s, c) { return pipCount(s, c) + raceWastage(s, c); }
 
-/* ההפסד בהסתברות ניצחון בין המהלך הטוב ביותר למהלך שנבחר */
-const CONTACT_K = 0.035;    // שיפוע ציון pubeval להסתברות, מכויל ב-rollout
+/* שיפועי ההמרה מפער בציון pubeval להפסד בהסתברות ניצחון. שתי קבוצות
+   המשקולות — קשר ומרוץ — הן בסקאלות שונות ולכן לכל שלב שיפוע משלו.
+   שניהם נמדדו ב-rollout מזווג: בקשר loss=7.6 → 15.0% נמדד מול 15.0%
+   חזוי, ובמרוץ gap=4.4 → 1.5% נמדד מול 1.9% חזוי. שיפוע המרוץ קטן פי
+   כ-4.7 כי סקאלת משקולות המרוץ גדולה יותר. */
+const CONTACT_K = 0.0815;
+const RACE_K = 0.0173;
 
-/* ממיר פער בערך הדירוג להפסד בהסתברות ניצחון. במרוץ הפער הוא בפיפים
-   אפקטיביים, ובקשר הוא בציון pubeval — ולכן השיפוע שונה בין השלבים.
-   במרוץ 1.16/√total הוא השיפוע התיאורטי (סטיית התקן של הפרש הפיפים עד
-   סוף המרוץ), והמקדם 0.35 מכויל מול rollout מזווג בקוביות משותפות. */
-function probLossFromGap(gap, race, total) {
+function probLossFromGap(gap, race) {
   if (gap <= 0) return 0;
   if (gap > 1e6) return 1;                          // המהלך האחר מסיים בניצחון
-  const slope = race ? 0.35 / Math.sqrt(Math.max(16, total))
-                     : (_variant === "turkish" ? 0.35 : CONTACT_K);
+  const slope = _variant === "turkish" ? 0.35 : (race ? RACE_K : CONTACT_K);
   return 1 / (1 + Math.exp(-slope * gap)) - 0.5;
 }
 
-function raceTotalPips(s, c) { return effectivePips(s, c) + pipCount(s, -c); }
-
+/* ההפסד בהסתברות ניצחון בין המהלך הטוב ביותר למהלך שנבחר */
 function moveProbLoss(color, bestState, chosenState, race) {
   if (chosenState.off[color] === 15) return 0;
   if (bestState.off[color] === 15) return 1;        // היה אפשר לסיים ולנצח
-  const gap = race
-    ? effectivePips(chosenState, color) - effectivePips(bestState, color)
-    : evaluate(bestState, color) - evaluate(chosenState, color);
-  return probLossFromGap(gap, race, race ? raceTotalPips(chosenState, color) : 0);
+  return probLossFromGap(evaluate(bestState, color) - evaluate(chosenState, color), race);
 }
 
 /* ציון 5..100 לפי סולם הטעויות המקובל בשש-בש: עד 1% הפסד הסתברות מדויק,
@@ -562,8 +558,7 @@ function rateTurn(prevState, color, dice, finalState) {
   const forced = finals.length === 1;
 
   const race = finals.every(f => isRace(f.state));
-  const rankOf = st => race ? -effectivePips(st, color) : evaluate(st, color);
-  const scored = finals.map(f => ({ f, v: rankOf(f.state) })).sort((a, b) => b.v - a.v);
+  const scored = finals.map(f => ({ f, v: evaluate(f.state, color) })).sort((a, b) => b.v - a.v);
 
   const bestState = scored[0].f.state;
   const chosenKey = stateKey(finalState);
@@ -577,7 +572,7 @@ function rateTurn(prevState, color, dice, finalState) {
   const explanation = forced
     ? "הייתה רק אפשרות אחת — מהלך כפוי."
     : buildExplanation(prevState, color, chosenState, bestState, score, race,
-                       race ? effectivePips(chosenState, color) - effectivePips(bestState, color) : 0);
+                       effectivePips(chosenState, color) - effectivePips(bestState, color));
   const bestMoves = (!forced && score < 100) ? scored[0].f.moves : null;
 
   return { score, grade, probLoss: dp, forced, explanation, bestMoves };
@@ -617,7 +612,15 @@ function winProbability(state, color, onRoll = true) {
   }
   const ev = evaluate(state, color);
   if (_variant === "turkish") return 1 / (1 + Math.exp(-2.5 * ev));
-  return 1 / (1 + Math.exp(-0.035 * ev));
+  /* מכויל ב-rollout על 300 עמדות. המדדים אנטי-סימטריים בכוונה: ציון
+     pubeval החד-צדדי הוא 6.841 לשני הצדדים בעמדת הפתיחה, כלומר הוא
+     מודד גם את שלב המשחק, ולכן ההפרש בין הצדדים הוא שמודד מי מוביל.
+     R²=0.58, ועמדה סימטרית עם התור יוצאת 0.536. החותך מתהפך בלי התור,
+     כי p(בלי התור) = 1 - p(היריב עם התור) והמדדים מחליפים סימן. */
+  const evDiff = ev - evaluate(state, -color);
+  const pipLead = pipCount(state, -color) - pipCount(state, color);
+  const l = 0.0595 * evDiff + 0.0211 * pipLead + (onRoll ? 0.1459 : -0.1459);
+  return 1 / (1 + Math.exp(-l));
 }
 
 /* onRoll — האם התור של color כרגע. המזמין להכפיל נמצא לפני הטלה
