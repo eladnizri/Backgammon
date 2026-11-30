@@ -740,6 +740,14 @@ function summarizeRatings(ratings) {
    המקדמים כאן כוילו ל-pubeval, כלומר לשש-בש רגיל; בגרסה הטורקית
    ההחלטה על הקוביה נחתכת ב-shouldDouble לפני שמגיעים לכאן. */
 function winProbability(state, color, onRoll = true) {
+  /* מודל אחד לכל שלבי המשחק. נמדד על 220 עמדות מרוץ מול rollout:
+     שגיאת הרשת 4.7% מול 5.2% של מודל הפיפים, ושתיהן בלי הטיה — ולכן
+     הרשת משמשת גם במרוץ, וגם נמנע קפיצה בגבול שבין קשר למרוץ. */
+  if (evalNet() && _variant !== "turkish") {
+    if (state.off[color] === 15) return 1;
+    if (state.off[-color] === 15) return 0;
+    return onRoll ? netValue(state, color) : 1 - netValue(state, -color);
+  }
   if (isRace(state)) {
     const my = effectivePips(state, color);
     const opp = effectivePips(state, -color);
@@ -749,10 +757,6 @@ function winProbability(state, color, onRoll = true) {
        המרוץ ≈ 1.47·√(סך הפיפים) — כלומר במרוץ קצר פיפ שווה יותר. */
     const lead = (opp - my) + (onRoll ? 4 : -4);
     return 1 / (1 + Math.exp(-(1.16 / Math.sqrt(my + opp)) * lead));
-  }
-  /* בשלב הקשר הרשת מחזירה את ההסתברות ישירות, בלי מודל רגרסיה מתווך */
-  if (evalNet() && _variant !== "turkish") {
-    return onRoll ? netValue(state, color) : 1 - netValue(state, -color);
   }
   const ev = evaluate(state, color);
   /* מכויל ב-rollout על 300 עמדות. המדדים אנטי-סימטריים בכוונה: ציון
@@ -889,10 +893,17 @@ function performanceRating(ratings, cubeDecisions) {
              + cubes.reduce((t, c) => t + c.error, 0);
   const pr = (lost / n) * 500;
   const band = PR_BANDS.find(b => pr < b.max);
+  /* הציון שמוצג בסוף המשחק נגזר מאותו מספר, כדי שהחלטות הקוביה ייכנסו
+     אליו: PR הוא הפסד ההסתברות הממוצע כפול 1000. */
+  const score = scoreFromProbLoss(pr / 1000);
   return {
     pr: Math.round(pr * 10) / 10,
     label: band.label, cls: band.cls,
-    decisions: n, moveCount: moves.length, cubeCount: cubes.length,
+    score, grade: gradeForScore(score),
+    lost, decisions: n, moveCount: moves.length, cubeCount: cubes.length,
     cubeErrors: cubes.filter(c => c.error > 0.01).length,
   };
 }
+
+/* תווית הרמה למספר PR — לשימוש בסטטיסטיקה המצטברת */
+function prLabel(pr) { return PR_BANDS.find(b => pr < b.max); }

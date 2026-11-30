@@ -1258,19 +1258,20 @@ html[dir="rtl"] .toggle.on i { transform: translateX(-19px); }
 
 /* ציון PR — הסולם התחרותי. קטן יותר = טוב יותר, ולכן מוצג בנפרד
    מהציון הכולל כדי שלא יתבלבלו. */
-#modal .pr-box {
+.pr-box {
   display: grid;
-  gap: 2px;
-  margin: 12px auto 4px;
-  padding: 9px 14px;
-  max-width: 290px;
+  gap: 3px;
+  margin: 10px auto 4px;
+  padding: 11px 14px;
+  max-width: 320px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface);
+  text-align: start;
 }
-#modal .pr-num { font-size: 1.5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--grade, var(--text)); }
-#modal .pr-lbl { font-size: .78rem; font-weight: 700; color: var(--text); }
-#modal .pr-note { font-size: .68rem; color: var(--text-dim); line-height: 1.4; }
+.pr-num { font-size: 1.6rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--grade, var(--text)); }
+.pr-lbl { font-size: .82rem; font-weight: 700; color: var(--grade, var(--text)); }
+.pr-note { font-size: .7rem; color: var(--text-dim); line-height: 1.5; }
 #modal p.note.cube-clean { color: #4ecb82; font-weight: 600; }
 #modal .cube-errs { margin-top: 14px; }
 

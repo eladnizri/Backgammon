@@ -47,6 +47,7 @@ const APP_VERSION = "1.0.28";
         lossKind: { 1: 0, 2: 0, 3: 0 },
         byLevel: { easy: { g: 0, w: 0 }, medium: { g: 0, w: 0 }, hard: { g: 0, w: 0 }, champion: { g: 0, w: 0 } },
         turns: 0, rated: 0, forced: 0, scoreSum: 0,
+        eqLost: 0, decisions: 0,      // לחישוב PR מצטבר
         dist: {},
         bestGame: null, worstGame: null,
         hitsMade: 0, hitsTaken: 0,
@@ -69,6 +70,12 @@ const APP_VERSION = "1.0.28";
     winRate(s) { s = s || this.d; return s.games ? Math.round(s.wins / s.games * 100) : 0; },
     avgScore(s) { s = s || this.d; return s.rated ? Math.round(s.scoreSum / s.rated) : null; },
     avgTurns(s) { s = s || this.d; return s.games ? Math.round(s.turns / s.games) : 0; },
+    /* PR מצטבר — סך השווי שאבד לחלק למספר ההחלטות, כפול 500 */
+    pr(s) {
+      s = s || this.d;
+      if (!s.decisions || s.decisions < 20) return null;
+      return Math.round((s.eqLost / s.decisions) * 500 * 10) / 10;
+    },
   };
 
   /* ---------- אנליטיקס ----------
@@ -2028,6 +2035,9 @@ const APP_VERSION = "1.0.28";
     const sum = summarizeRatings(Game.ratings);
     sum.cubes = (Game.cubeDecisions || []).slice();
     sum.pr = performanceRating(Game.ratings, Game.cubeDecisions);
+    /* הציון הכולל נגזר מה-PR ולא מממוצע ציוני המהלכים, כדי שהחלטות
+       הקוביה ייכנסו אליו. המספר עצמו מוצג רק במסך הסטטיסטיקות. */
+    if (sum.pr) { sum.avg = sum.pr.score; sum.grade = sum.pr.grade; }
     return sum;
   }
 
@@ -2148,24 +2158,14 @@ const APP_VERSION = "1.0.28";
       <div class="overall ${sum.grade.cls}"><span class="num">${sum.avg}</span><span class="lbl">ציון כולל</span></div>
       <div class="overall-grade ${sum.grade.cls}">${overallText(sum.avg)}</div>
       <div class="dist">${sum.dist.map(d => `<span class="chip ${d.cls}">${d.label} ${d.count}</span>`).join("")}</div>
-      <p class="note">${sum.count} מהלכים נמדדו · מהלכים כפויים אינם נספרים</p>`;
-    html += prHtml(sum.pr) + cubeHtml(sum.cubes);
+      <p class="note">${sum.count} מהלכים${sum.pr && sum.pr.cubeCount ? ` ו-${sum.pr.cubeCount} החלטות קוביה` : ""} נמדדו · מהלכים כפויים אינם נספרים</p>`;
+    html += cubeHtml(sum.cubes);
     if (sum.worst.length) {
       html += `<div class="worst"><h3>מהלכים לשיפור</h3><ul>` + sum.worst.map(r =>
         `<li class="${r.grade.cls}">תור ${r.turn} · קוביות <span dir="ltr">${r.dice[0]}-${r.dice[1]}</span> · ציון <span class="sc">${r.score}</span><br>${r.explanation}</li>`
       ).join("") + `</ul></div>`;
     }
     return html;
-  }
-
-  /* ציון PR — הסולם המקובל בשש-בש תחרותי. ככל שנמוך יותר, טוב יותר. */
-  function prHtml(pr) {
-    if (!pr) return "";
-    return `<div class="pr-box ${pr.cls}">
-      <span class="pr-num" dir="ltr">${pr.pr.toFixed(1)}</span>
-      <span class="pr-lbl">PR · ${pr.label}</span>
-      <span class="pr-note">${pr.decisions} החלטות${pr.cubeCount ? ` (${pr.cubeCount} קוביה)` : ""} · מתחת ל-5 = רמה עולמית</span>
-    </div>`;
   }
 
   /* החלטות הקוביה — מציגים את הטעויות בלבד, אבל אומרים כמה נמדדו */
@@ -2216,6 +2216,7 @@ const APP_VERSION = "1.0.28";
       ? (winColor === Game.me ? `${Game.oppName} פרש מהמשחק` : "פרשת מהמשחק")
       : { 1: "ניצחון רגיל", 2: "מארס — ניצחון כפול", 3: "מארס טורקי — ניצחון משולש" }[kind];
     const sum = fullSummary();
+    if (sum.pr) { Stats.add("eqLost", sum.pr.lost); Stats.add("decisions", sum.pr.decisions); }
 
     /* רישום התוצאה לסטטיסטיקה המצטברת. הפילוח לפי רמת קושי נוגע רק
        למשחקים מול המחשב; משחקים מול חבר נספרים בנפרד. */
@@ -3929,6 +3930,7 @@ const APP_VERSION = "1.0.28";
       return;
     }
     const avg = Stats.avgScore();
+    const pr = Stats.pr();
 
     const vs = rivalList();
     const vsSection = vs.length ? `
@@ -3952,12 +3954,22 @@ const APP_VERSION = "1.0.28";
           ${card(d.games, "משחקים")}
           ${card(Stats.winRate() + "%", "אחוז ניצחון", true)}
           ${card(avg == null ? "—" : avg, "ציון ממוצע", true)}
+          ${card(pr == null ? "—" : pr.toFixed(1), "PR", true)}
           ${card(d.wins, "ניצחונות")}
           ${card(d.losses, "הפסדים")}
           ${card(d.pointsWon || 0, "נקודות", true)}
           ${d.draws ? card(d.draws, "תיקו") : card(d.streak, "רצף נוכחי")}
         </div>
       </div>
+
+      ${pr == null ? "" : `<div class="stat-sec">
+        <h4>רמה לפי PR</h4>
+        <div class="pr-box ${prLabel(pr).cls}">
+          <span class="pr-num">${pr.toFixed(1)}</span>
+          <span class="pr-lbl">${prLabel(pr).label}</span>
+          <span class="pr-note">PR הוא הסולם התחרותי המקובל: סך הנקודות שאבדו בטעויות, לחלק למספר ההחלטות. ככל שנמוך יותר — טוב יותר. מתחת ל-5 רמה עולמית, 5-10 מומחה, 10-15 מתקדם, 15-25 בינוני. נמדד על ${d.decisions} החלטות, מהלכים וקוביה.</span>
+        </div>
+      </div>`}
 
       ${vsSection}
 
