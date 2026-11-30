@@ -159,14 +159,13 @@ function pubevalScore(s, c) {
   const race = isRace(s);
   const x = new Float64Array(122);
 
+  /* קידוד כמו setx של Tesauro: בלוק j מחזיק את הנקודה שמרחקה מהיציאה
+     הוא 25-j, כלומר בלוק 1 הוא הנקודה הרחוקה ובלוק 24 היא נקודת ה-1.
+     מיפוי בכיוון ההפוך מחיל את המשקולות על הנקודות הלא נכונות. */
   for (let j = 1; j <= 24; j++) {
     const jm1 = j - 1;
-    let n;
-    if (c === WHITE) {
-      n = s.points[j - 1];
-    } else {
-      n = -s.points[24 - j];
-    }
+    const p = 25 - j;                                   // מרחק מהיציאה, 1..24
+    const n = c === WHITE ? s.points[p - 1] : -s.points[24 - p];
     if (n !== 0) {
       if (n === -1)      x[5 * jm1]     = 1.0;
       else if (n === 1)  x[5 * jm1 + 1] = 1.0;
@@ -263,18 +262,15 @@ function evaluateFast(s, c) {
 /* כל רמת קושי מכוונת לטווח ממוצע-ציון של המאמן:
    קל 50–70, בינוני 70–85, קשה 85–95, אלוף 95+. הבחירה נמדדת באותה
    נוסחה שבה המאמן מדרג את השחקן (ציון יחסי למהלך הסטטי הטוב ביותר). */
-const LEVEL_BAND = {
-  easy:     [50, 70],
-  medium:   [70, 85],
-  hard:     [85, 95],
-  champion: [95, 100],
+/* רמות הקושי מוגדרות בהפסד הסתברות הניצחון למהלך — מדד חסר-יחידות
+   שמשמעותו זהה בכל שלב משחק. הגדרה לפי הפרש ציוני הערכה אינה יציבה,
+   כי לסקאלת הציון יש משמעות שונה בקשר ובמרוץ. */
+const LEVEL_LOSS = {
+  easy:     [0.018, 0.034],
+  medium:   [0.008, 0.017],
+  hard:     [0.003, 0.0075],
+  champion: [0,     0.002],
 };
-
-/* ציון-מאמן של מהלך לפי ההפסד מול המהלך הטוב ביותר (זהה ל-rateTurn) */
-function scoreOfLoss(loss) {
-  loss = Math.max(0, loss);
-  return loss <= 0.25 ? 100 : Math.max(5, Math.round(100 - loss * 3.5));
-}
 
 /* avgSoFar = ממוצע ציוני המהלכים הלא-כפויים של המחשב עד כה במשחק (או null).
    מאפשר לכוון: אם המחשב שיחק חזק מדי מהטווח — הפעם ישחק חלש יותר, ולהפך. */
@@ -283,38 +279,48 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
   const finals = uniqueFinalStates(tr);
   if (finals.length === 1) { finals[0].aiScore = null; return finals[0]; }  // כפוי — לא נספר
 
-  const scored = finals.map(f => ({ f, v: evaluate(f.state, color) }));
-  scored.sort((a, b) => b.v - a.v);
+  /* במרוץ מדרגים בפיפים אפקטיביים ולא בציון pubeval, שאינו מבדיל שם
+     היטב בין סידורי חיילים — אחרת המחשב משחק את שלב ההוצאות גרוע. */
+  const race = finals.every(f => isRace(f.state));
+  const rankOf = st => race ? -effectivePips(st, color) : evaluate(st, color);
+  const scored = finals.map(f => ({ f, v: rankOf(f.state) })).sort((a, b) => b.v - a.v);
   const bestV = scored[0].v;
+  const total = race ? raceTotalPips(scored[0].f.state, color) : 0;
+  const lossOf = x => probLossFromGap(bestV - x.v, race, total);
 
-  if (level === "best") { scored[0].f.aiScore = 100; return scored[0].f; }
+  /* מהלך שמסיים את המשחק נלקח תמיד, בכל רמה */
+  if (scored[0].f.state.off[color] === 15 || level === "best") {
+    scored[0].f.aiScore = 100;
+    return scored[0].f;
+  }
 
-  // אלוף: expectimax בין המהלכים הכמעט-אופטימליים בלבד (ציון ≥95),
-  // כך שהוא גם חזק טקטית וגם לא יורד מהטווח.
+  // אלוף: expectimax בין המהלכים הכמעט-אופטימליים בלבד, כך שהוא גם חזק
+  // טקטית וגם לא יורד מהטווח שלו.
   if (level === "champion") {
-    const near = scored.filter(x => scoreOfLoss(bestV - x.v) >= 95);
+    const near = scored.filter(x => lossOf(x) <= LEVEL_LOSS.champion[1]);
     const f = championMove(near.length ? near : [scored[0]], color);
-    f.aiScore = scoreOfLoss(bestV - evaluate(f.state, color));
+    const hit = scored.find(x => x.f === f) || scored[0];
+    f.aiScore = scoreFromProbLoss(lossOf(hit));
     return f;
   }
 
-  const band = LEVEL_BAND[level] || LEVEL_BAND.medium;
+  const band = LEVEL_LOSS[level] || LEVEL_LOSS.medium;
   const mid = (band[0] + band[1]) / 2;
-  /* בקר פרופורציונלי: מכוון את הממוצע אל מרכז הטווח — אם עד כה שיחקנו
-     חזק מדי, היעד יורד מתחת למרכז, ולהפך. רעש קטן שומר על משחק טבעי. */
-  let target = avgSoFar == null ? mid : mid + (mid - avgSoFar) * 1.5;
-  target += Math.random() * 8 - 4 - 3;   // הטיה קטנה מטה — מרכזת את הממוצע בטווח
-  target = Math.max(5, Math.min(100, target));
+  /* בקר פרופורציונלי: מכוון את ההפסד הממוצע אל מרכז הטווח — אם עד כה
+     שיחקנו חזק מדי, היעד עולה, ולהפך. רעש שומר על משחק טבעי. */
+  const avgLoss = avgSoFar == null ? null : probLossFromScore(avgSoFar);
+  let target = avgLoss == null ? mid : mid + (mid - avgLoss) * 1.5;
+  target += (Math.random() - 0.5) * (band[1] - band[0]);
+  target = Math.max(0, target);
 
-  /* בוחרים את המהלך שהציון שלו הכי קרוב ליעד */
-  let pick = scored[0].f, pickScore = 100, bestDist = Infinity;
+  /* בוחרים את המהלך שהפסד ההסתברות שלו הכי קרוב ליעד */
+  let pick = scored[0], bestDist = Infinity;
   for (const x of scored) {
-    const sc = scoreOfLoss(bestV - x.v);
-    const d = Math.abs(sc - target);
-    if (d < bestDist) { bestDist = d; pick = x.f; pickScore = sc; }
+    const d = Math.abs(lossOf(x) - target);
+    if (d < bestDist) { bestDist = d; pick = x; }
   }
-  pick.aiScore = pickScore;
-  return pick;
+  pick.f.aiScore = scoreFromProbLoss(lossOf(pick));
+  return pick.f;
 }
 
 /* אלוף — מאסטר שש-בש: expectimax מלא בעומק תור אחד עם הערכה מדויקת.
@@ -511,25 +517,29 @@ function raceWastage(s, c) {
 function effectivePips(s, c) { return pipCount(s, c) + raceWastage(s, c); }
 
 /* ההפסד בהסתברות ניצחון בין המהלך הטוב ביותר למהלך שנבחר */
+const CONTACT_K = 0.035;    // שיפוע ציון pubeval להסתברות, מכויל ב-rollout
+
+/* ממיר פער בערך הדירוג להפסד בהסתברות ניצחון. במרוץ הפער הוא בפיפים
+   אפקטיביים, ובקשר הוא בציון pubeval — ולכן השיפוע שונה בין השלבים.
+   במרוץ 1.16/√total הוא השיפוע התיאורטי (סטיית התקן של הפרש הפיפים עד
+   סוף המרוץ), והמקדם 0.35 מכויל מול rollout מזווג בקוביות משותפות. */
+function probLossFromGap(gap, race, total) {
+  if (gap <= 0) return 0;
+  if (gap > 1e6) return 1;                          // המהלך האחר מסיים בניצחון
+  const slope = race ? 0.35 / Math.sqrt(Math.max(16, total))
+                     : (_variant === "turkish" ? 0.35 : CONTACT_K);
+  return 1 / (1 + Math.exp(-slope * gap)) - 0.5;
+}
+
+function raceTotalPips(s, c) { return effectivePips(s, c) + pipCount(s, -c); }
+
 function moveProbLoss(color, bestState, chosenState, race) {
   if (chosenState.off[color] === 15) return 0;
   if (bestState.off[color] === 15) return 1;        // היה אפשר לסיים ולנצח
-
-  if (race) {
-    const dPips = effectivePips(chosenState, color) - effectivePips(bestState, color);
-    if (dPips <= 0) return 0;
-    const total = effectivePips(chosenState, color) + pipCount(chosenState, -color);
-    /* ככל שהמרוץ מתקצר פיפ בודד שווה יותר. 1.16/√total הוא השיפוע התיאורטי
-       (סטיית התקן של הפרש הפיפים עד סוף המרוץ), והמקדם 0.35 מכויל מול
-       rollout מזווג בקוביות משותפות. */
-    const slope = 0.35 / Math.sqrt(Math.max(16, total));
-    return 1 / (1 + Math.exp(-slope * dPips)) - 0.5;
-  }
-
-  const loss = evaluate(bestState, color) - evaluate(chosenState, color);
-  if (loss <= 0) return 0;
-  const k = _variant === "turkish" ? 0.35 : 0.035;  // מכויל ב-rollout
-  return 1 / (1 + Math.exp(-k * loss)) - 0.5;
+  const gap = race
+    ? effectivePips(chosenState, color) - effectivePips(bestState, color)
+    : evaluate(bestState, color) - evaluate(chosenState, color);
+  return probLossFromGap(gap, race, race ? raceTotalPips(chosenState, color) : 0);
 }
 
 /* ציון 5..100 לפי סולם הטעויות המקובל בשש-בש: עד 1% הפסד הסתברות מדויק,
@@ -537,6 +547,11 @@ function moveProbLoss(color, bestState, chosenState, race) {
 function scoreFromProbLoss(dp) {
   if (dp <= 0.004) return 100;                      // בתוך רעש המדידה
   return Math.max(5, Math.round(100 * Math.exp(-(dp - 0.004) / 0.075)));
+}
+
+/* ההיפוך של scoreFromProbLoss — להסבת ממוצע ציונים חזרה להפסד הסתברות */
+function probLossFromScore(score) {
+  return Math.max(0, 0.004 - 0.075 * Math.log(Math.max(5, score) / 100));
 }
 
 function rateTurn(prevState, color, dice, finalState) {
