@@ -153,10 +153,16 @@ const PUBEVAL_WR = new Float64Array([
    0.00000, 3.42040
 ]);
 
-function pubevalScore(s, c) {
+/* race נקבע על ידי הקורא, כמו בחתימה המקורית pubeval(race, pos), ולא
+   נגזר מהעמדה הנבדקת. זה קריטי להשוואה: שתי קבוצות המשקולות הן בסקאלות
+   שונות לגמרי (נמדד: ממוצע ‎-6.94 למועמדי מרוץ מול ‎+5.65 למועמדי קשר),
+   ולכן אם לכל מועמד נבחרת קבוצה אחרת, המיון משווה מספרים חסרי יחס.
+   בתור שבו מהלך אחד מנתק את המגע ואחר לא — 2.6% מהתורות ו-57% מהמשחקים
+   כוללים תור כזה — זה גרם להעדפה שיטתית של אי-ניתוק המגע. */
+function pubevalScore(s, c, race) {
   if (s.off[c] === 15) return 99999999;
 
-  const race = isRace(s);
+  if (race === undefined) race = isRace(s);
   const x = new Float64Array(122);
 
   /* קידוד כמו setx של Tesauro: בלוק j מחזיק את הנקודה שמרחקה מהיציאה
@@ -242,17 +248,18 @@ function evaluateHeuristic(s, c) {
   return sideEval(s, c, race, false) - sideEval(s, -c, race, false);
 }
 
-function evaluate(s, c) {
+/* race אופציונלי: כשמשווים מועמדים של תור אחד יש להעביר דגל אחד לכולם. */
+function evaluate(s, c, race) {
   if (_variant === "turkish") return evaluateHeuristic(s, c);
-  return pubevalScore(s, c);
+  return pubevalScore(s, c, race);
 }
 
-function evaluateFast(s, c) {
+function evaluateFast(s, c, race) {
   if (_variant === "turkish") {
-    const race = isRace(s);
-    return sideEval(s, c, race, true) - sideEval(s, -c, race, true);
+    const r = isRace(s);
+    return sideEval(s, c, r, true) - sideEval(s, -c, r, true);
   }
-  return pubevalScore(s, c);
+  return pubevalScore(s, c, race);
 }
 
 /* ==========================================================================
@@ -283,8 +290,9 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
   const finals = uniqueFinalStates(tr);
   if (finals.length === 1) { finals[0].aiScore = null; return finals[0]; }  // כפוי — לא נספר
 
-  const race = finals.every(f => isRace(f.state));
-  const scored = finals.map(f => ({ f, v: evaluate(f.state, color) })).sort((a, b) => b.v - a.v);
+  /* דגל אחד לכל ההחלטה, נקבע מהעמדה שממנה בוחרים */
+  const race = isRace(state);
+  const scored = finals.map(f => ({ f, v: evaluate(f.state, color, race) })).sort((a, b) => b.v - a.v);
   const bestV = scored[0].v;
   const lossOf = x => probLossFromGap(bestV - x.v, race);
 
@@ -294,11 +302,34 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
     return scored[0].f;
   }
 
+  if (_variant === "turkish") {
+    /* הסולם הקודם, בלי שינוי: הטווחים והיעד בשטח הציונים */
+    if (level === "champion") {
+      const near = scored.filter(x => turkishScoreOfLoss(bestV - x.v) >= 95);
+      const f = championMove(near.length ? near : [scored[0]], color, race);
+      const hit = scored.find(x => x.f === f) || scored[0];
+      f.aiScore = turkishScoreOfLoss(bestV - hit.v);
+      return f;
+    }
+    const tb = TURKISH_BAND[level] || TURKISH_BAND.medium;
+    const tmid = (tb[0] + tb[1]) / 2;
+    let ttarget = avgSoFar == null ? tmid : tmid + (tmid - avgSoFar) * 1.5;
+    ttarget += Math.random() * 8 - 4 - 3;
+    ttarget = Math.max(5, Math.min(100, ttarget));
+    let tpick = scored[0], tdist = Infinity;
+    for (const x of scored) {
+      const d = Math.abs(turkishScoreOfLoss(bestV - x.v) - ttarget);
+      if (d < tdist) { tdist = d; tpick = x; }
+    }
+    tpick.f.aiScore = turkishScoreOfLoss(bestV - tpick.v);
+    return tpick.f;
+  }
+
   // אלוף: expectimax בין המהלכים הכמעט-אופטימליים בלבד, כך שהוא גם חזק
   // טקטית וגם לא יורד מהטווח שלו.
   if (level === "champion") {
     const near = scored.filter(x => lossOf(x) <= CHAMPION_WIDTH);
-    const f = championMove(near.length ? near : [scored[0]], color);
+    const f = championMove(near.length ? near : [scored[0]], color, race);
     const hit = scored.find(x => x.f === f) || scored[0];
     f.aiScore = scoreFromProbLoss(lossOf(hit));
     return f;
@@ -331,7 +362,7 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
    ובמדידה מול הגרסה הזו ב-200 משחקים התוצאה הייתה 51.5% ± 6.9% —
    כלומר בלי שיפור מדיד, בעלות של 216ms למהלך. לכן נשמר כאן המיצוע על
    ההערכה הסטטית ברוחב 8. */
-function championMove(scored, color) {
+function championMove(scored, color, race) {
   const cand = scored.slice(0, 8);
   let best = cand[0].f, bestV = -Infinity;
   for (const c0 of cand) {
@@ -341,12 +372,13 @@ function championMove(scored, color) {
         const w = d1 === d2 ? 1 : 2;
         const oppFinals = uniqueFinalStates(generateTurns(c0.f.state, -color, [d1, d2]));
         if (oppFinals.length === 0) {
-          exp += w * evaluate(c0.f.state, color);    // ליריב אין מהלך
+          exp += w * evaluate(c0.f.state, color, race);   // ליריב אין מהלך
           continue;
         }
         let worst = Infinity;                        // היריב ממזער את ההערכה שלי
         for (const of_ of oppFinals) {
-          const v = evaluate(of_.state, color);
+          /* אותו דגל race לכל העלים — אחרת המיצוע מערבב שתי סקאלות */
+          const v = evaluate(of_.state, color, race);
           if (v < worst) worst = v;
         }
         exp += w * worst;
@@ -527,19 +559,23 @@ const RACE_K = 0.0173;
 function probLossFromGap(gap, race) {
   if (gap <= 0) return 0;
   if (gap > 1e6) return 1;                          // המהלך האחר מסיים בניצחון
-  const slope = _variant === "turkish" ? 0.35 : (race ? RACE_K : CONTACT_K);
-  return 1 / (1 + Math.exp(-slope * gap)) - 0.5;
+  return 1 / (1 + Math.exp(-(race ? RACE_K : CONTACT_K) * gap)) - 0.5;
 }
 
-/* ההפסד בהסתברות ניצחון בין המהלך הטוב ביותר למהלך שנבחר */
-function moveProbLoss(color, bestState, chosenState, race) {
-  if (chosenState.off[color] === 15) return 0;
-  if (bestState.off[color] === 15) return 1;        // היה אפשר לסיים ולנצח
-  return probLossFromGap(evaluate(bestState, color) - evaluate(chosenState, color), race);
+/* הגרסה הטורקית נשארת על סולם הציונים שקדם לכיול. אין לי מדידת rollout
+   עבורה — הזריקות המיוחדות שלה אינן חלק מ-rules.js — ובלי מדידה אין
+   בסיס להחליף את הכיול שלה, ולכן גם הדירוג וגם דרגות הקושי שלה נשארים
+   כשהיו. */
+const TURKISH_BAND = { easy: [50, 70], medium: [70, 85], hard: [85, 95], champion: [95, 100] };
+
+function turkishScoreOfLoss(loss) {
+  loss = Math.max(0, loss);
+  return loss <= 0.25 ? 100 : Math.max(5, Math.round(100 - loss * 3.5));
 }
 
-/* ציון 5..100 לפי סולם הטעויות המקובל בשש-בש: עד 1% הפסד הסתברות מדויק,
-   2% אי-דיוק, 4% טעות, 8% טעות גדולה, ומעל זה טעות חמורה. */
+/* ציון 5..100 לפי סולם הטעויות המקובל בשש-בש. ההמרה לדרגות שב-GRADES:
+   הפסד של 1% → מעולה, 2% → טוב, 4% → סביר, 8% → טעות, 15% ומעלה →
+   טעות חמורה. */
 function scoreFromProbLoss(dp) {
   if (dp <= 0.004) return 100;                      // בתוך רעש המדידה
   return Math.max(5, Math.round(100 * Math.exp(-(dp - 0.004) / 0.075)));
@@ -557,16 +593,22 @@ function rateTurn(prevState, color, dice, finalState) {
   const finals = uniqueFinalStates(tr);
   const forced = finals.length === 1;
 
-  const race = finals.every(f => isRace(f.state));
-  const scored = finals.map(f => ({ f, v: evaluate(f.state, color) })).sort((a, b) => b.v - a.v);
+  /* דגל אחד לכל ההחלטה, נקבע מהעמדה שממנה בוחרים */
+  const race = isRace(prevState);
+  const scored = finals.map(f => ({ f, v: evaluate(f.state, color, race) })).sort((a, b) => b.v - a.v);
 
   const bestState = scored[0].f.state;
   const chosenKey = stateKey(finalState);
   const found = scored.find(x => stateKey(x.f.state) === chosenKey);
   const chosenState = found ? found.f.state : finalState;
+  const chosenV = found ? found.v : evaluate(chosenState, color, race);
+  const gap = scored[0].v - chosenV;
 
-  const dp = forced ? 0 : moveProbLoss(color, bestState, chosenState, race);
-  const score = forced ? 100 : scoreFromProbLoss(dp);
+  const turkish = _variant === "turkish";
+  const dp = (forced || turkish) ? 0 : probLossFromGap(gap, race);
+  const score = forced ? 100
+    : turkish ? turkishScoreOfLoss(gap)
+    : scoreFromProbLoss(dp);
 
   const grade = gradeForScore(score);
   const explanation = forced
@@ -598,7 +640,9 @@ function summarizeRatings(ratings) {
 /* ==========================================================================
    קוביית הכפלה — החלטת AI: האם להכפיל, והאם לקבל הכפלה
    ========================================================================== */
-/* onRoll — האם התור של color להטיל כעת. במרוץ זה שווה כחצי הטלה. */
+/* onRoll — האם התור של color להטיל כעת. במרוץ זה שווה כחצי הטלה.
+   המקדמים כאן כוילו ל-pubeval, כלומר לשש-בש רגיל; בגרסה הטורקית
+   ההחלטה על הקוביה נחתכת ב-shouldDouble לפני שמגיעים לכאן. */
 function winProbability(state, color, onRoll = true) {
   if (isRace(state)) {
     const my = effectivePips(state, color);
@@ -611,7 +655,6 @@ function winProbability(state, color, onRoll = true) {
     return 1 / (1 + Math.exp(-(1.16 / Math.sqrt(my + opp)) * lead));
   }
   const ev = evaluate(state, color);
-  if (_variant === "turkish") return 1 / (1 + Math.exp(-2.5 * ev));
   /* מכויל ב-rollout על 300 עמדות. המדדים אנטי-סימטריים בכוונה: ציון
      pubeval החד-צדדי הוא 6.841 לשני הצדדים בעמדת הפתיחה, כלומר הוא
      מודד גם את שלב המשחק, ולכן ההפרש בין הצדדים הוא שמודד מי מוביל.
