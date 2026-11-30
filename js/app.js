@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.44";
+const APP_VERSION = "1.0.45";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -3752,9 +3752,22 @@ const APP_VERSION = "1.0.44";
     hideModal(); hideSheet(); hideProfiles();
     $("#dbl-bar").hidden = true;
     SCREENS.forEach(s => $("#screen-" + s).classList.toggle("on", s === name));
-    if (name === "home") { renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); }
+    if (name === "home") { renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); markHomeScroll(); }
     if (name === "stats") renderStatsScreen();
     if (name === "game") fitBoard();
+  }
+
+  /* אם יש תוכן מתחת לקו הקיפול — מסמנים את המסך כדי שתופיע דהיית הגלילה.
+     בלעדיה, מסך שממורכז נראה כאילו זה כל מה שיש, והכפתורים התחתונים
+     פשוט לא נמצאים. נמדד: במסך 360×640 עם שורת מאזן התוכן גולש ב-88px. */
+  function markHomeScroll() {
+    const sc = $("#screen-home .home-scroll");
+    if (!sc) return;
+    requestAnimationFrame(() => {
+      const more = sc.scrollHeight - sc.clientHeight > 4 &&
+        sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4;
+      $("#screen-home").classList.toggle("more", more);
+    });
   }
 
   /* עוזב את המשחק הנוכחי: מבטל טיימרים תלויים כדי שהמחשב לא ימשיך לשחק ברקע */
@@ -3891,10 +3904,15 @@ const APP_VERSION = "1.0.44";
     const p = Profiles.active();
     $("#who-av").textContent = p.avatar;
     $("#who-name").textContent = p.name;
-    $("#home-quick").innerHTML = `
+    const quick = $("#home-quick");
+    /* לפני המשחק הראשון אין מה למדוד — שלושה אפסים לא אומרים כלום,
+       ולכן מופיע במקומם משפט שמסביר מה יופיע כאן. */
+    quick.classList.toggle("empty", !d.games);
+    quick.innerHTML = d.games ? `
       <div class="q"><b>${d.games}</b><span>משחקים</span></div>
       <div class="q"><b>${Stats.winRate()}%</b><span>ניצחונות</span></div>
-      <div class="q ${pr == null ? "" : prLabel(pr).cls}"><b>${pr == null ? "—" : pr.toFixed(1)}</b><span>PR</span></div>`;
+      <div class="q ${pr == null ? "" : prLabel(pr).cls}"><b>${pr == null ? "—" : pr.toFixed(1)}</b><span>PR</span></div>`
+      : `המאמן מתחיל למדוד מהמשחק הראשון — ציון לכל מהלך, ורמה בסולם התחרותי.`;
 
     /* מאזן מול חברים ישר במסך הבית — לחיצה פותחת את הסטטיסטיקות */
     const rivals = rivalList();
@@ -4283,6 +4301,12 @@ const APP_VERSION = "1.0.44";
   };
 
   /* ---------- חיבור אירועים ---------- */
+
+  {
+    const hs = $("#screen-home .home-scroll");
+    if (hs) hs.addEventListener("scroll", markHomeScroll, { passive: true });
+    window.addEventListener("resize", markHomeScroll);
+  }
 
   rollBtn.addEventListener("click", playerRoll);
   undoBtn.addEventListener("click", undoChunk);

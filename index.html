@@ -71,7 +71,7 @@
 <div id="screen-home" class="screen on">
   <div class="home-scroll">
     <div class="home-hero">
-      <svg class="logo-lg"><use href="#ico-logo"/></svg>
+      <svg class="logo-lg" aria-hidden="true"><use href="#ico-logo"/></svg>
       <h1 class="home-title">שש-בש</h1>
       <p class="home-sub">עם מאמן אישי שמדרג כל מהלך</p>
     </div>
@@ -87,34 +87,35 @@
 
     <div class="home-actions">
       <button class="home-btn primary" id="btn-play">
-        <svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>
         התחל משחק
       </button>
-      <button class="home-btn daily" id="btn-daily">
-        <span class="daily-ico">🧩</span>
-        <span class="daily-txt">אתגר יומי<small id="daily-sub">מצא את המהלך הטוב ביותר</small></span>
-      </button>
-      <button class="home-btn academy" id="btn-academy">
-        <span class="daily-ico">🎓</span>
-        <span class="daily-txt">אקדמיה<small id="academy-sub">100 שלבים עם קושי עולה</small></span>
-      </button>
-      <button class="home-btn" id="btn-online">
-        <svg viewBox="0 0 24 24" class="stroke"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 6.2a3 3 0 0 1 0 5.6M19.4 3.6a6.5 6.5 0 0 1 0 10.8"/></svg>
-        שחק עם חבר
-      </button>
-      <button class="home-btn" id="btn-stats">
-        <svg viewBox="0 0 24 24" class="stroke"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-        סטטיסטיקות
-      </button>
-      <div class="home-btn-row">
-        <button class="home-btn" id="btn-settings">
-          <svg viewBox="0 0 24 24" class="stroke"><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
-          הגדרות
+
+      <!-- ארבעת היעדים המשניים בקבוצה אחת: גבול אחד במקום ארבעה -->
+      <div class="home-list">
+        <button class="home-row" id="btn-daily">
+          <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.4"/><circle cx="12" cy="12" r=".8"/></svg>
+          <span class="row-txt">אתגר יומי<small id="daily-sub">מצא את המהלך הטוב ביותר</small></span>
         </button>
-        <button class="home-btn" id="btn-about">
-          <svg viewBox="0 0 24 24" class="stroke"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h0"/></svg>
-          אודות
+        <button class="home-row" id="btn-academy">
+          <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><path d="M12 4 2.5 8.5 12 13l9.5-4.5L12 4z"/><path d="M6.5 10.8V15c0 1.6 2.5 2.9 5.5 2.9s5.5-1.3 5.5-2.9v-4.2"/><path d="M21.5 8.5v5"/></svg>
+          <span class="row-txt">אקדמיה<small id="academy-sub">100 שלבים עם קושי עולה</small></span>
         </button>
+        <button class="home-row" id="btn-online">
+          <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 6.2a3 3 0 0 1 0 5.6M19.4 3.6a6.5 6.5 0 0 1 0 10.8"/></svg>
+          <span class="row-txt">שחק עם חבר</span>
+        </button>
+        <button class="home-row" id="btn-stats">
+          <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          <span class="row-txt">סטטיסטיקות</span>
+        </button>
+      </div>
+
+      <!-- נדיר ושקט: קישורי טקסט, לא כפתורים -->
+      <div class="home-foot-row">
+        <button class="foot-link" id="btn-settings">הגדרות</button>
+        <span class="foot-sep" aria-hidden="true">·</span>
+        <button class="foot-link" id="btn-about">אודות</button>
       </div>
     </div>
   </div>

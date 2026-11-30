@@ -93,6 +93,17 @@ body {
   text-align: center;
 }
 .home-scroll::-webkit-scrollbar { display: none; }
+/* כשיש תוכן מתחת לקו הקיפול — דהייה שמראה שאפשר לגלול.
+   על המסך עצמו ולא על אזור הגלילה, אחרת היא נגללת עם התוכן. */
+#screen-home.more::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  bottom: env(safe-area-inset-bottom);
+  height: 56px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--bg-0) 10%, transparent);
+}
 
 .home-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .logo-lg {
@@ -114,7 +125,8 @@ body {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 8px 14px 8px 10px;
+  min-height: 44px;              /* מטרת מגע מינימלית */
+  padding: 0 15px 0 11px;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -179,10 +191,18 @@ body {
 .home-quick .q {
   flex: 1;
   min-width: 0;          /* רוחב שווה לשלושת הכרטיסים גם עם מילה ארוכה */
-  padding: 11px 6px;
-  border-radius: 15px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  padding: 4px 6px;
+  /* בלי רקע ובלי מסגרת: שלושה מספרים מופרדים בקו שיער במקום שלוש קופסאות */
+  border-inline-start: 1px solid var(--line);
+}
+.home-quick .q:first-child { border-inline-start: 0; }
+.home-quick.empty {
+  display: block;
+  text-align: center;
+  font-size: .82rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+  padding: 2px 10px;
 }
 .home-quick .q b { display: block; font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 /* ה-PR צבוע לפי הרמה — ככל שנמוך יותר, טוב יותר */
@@ -219,6 +239,67 @@ body {
 .home-btn:disabled:active { transform: none; }
 .home-btn svg { width: 19px; height: 19px; fill: currentColor; }
 .home-btn svg.stroke { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ארבעת היעדים המשניים בקבוצה אחת — גבול אחד במקום ארבעה */
+.home-list {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  overflow: hidden;
+}
+.home-row {
+  font: inherit;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  text-align: start;
+  cursor: pointer;
+  transition: background .16s;
+}
+.home-row:first-child { border-top: 0; }
+.home-row:active { background: var(--surface-2); }
+.home-row svg { flex: none; width: 20px; height: 20px; color: var(--gold); }
+.home-row svg.stroke { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.row-txt { font-size: .95rem; font-weight: 700; line-height: 1.25; }
+.row-txt small { display: block; font-size: .75rem; font-weight: 400; color: var(--text-dim); margin-top: 2px; }
+
+/* הגדרות ואודות — שקטים, בלי קופסה */
+.home-foot-row { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.foot-link {
+  font: inherit;
+  font-size: .82rem;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  padding: 12px 14px;        /* מגיע ל-44 גובה */
+  min-height: 44px;
+  cursor: pointer;
+}
+.foot-link:active { color: var(--text); }
+.foot-sep { color: var(--text-dim); opacity: .5; }
+
+/* מסכים נמוכים (iPhone SE ודומיו): הכל מתכווץ כדי שכל הכפתורים
+   ייכנסו בלי גלילה. נמדד לפני: גלש ב-88px; אחרי הקיבוץ: 63px. */
+@media (max-height: 720px) {
+  .home-scroll { gap: 6px; padding: 8px 20px 10px; }
+  .home-hero { gap: 2px; }
+  .logo-lg { width: clamp(52px, 13vmin, 64px); }
+  .home-title { font-size: clamp(1.45rem, 6vmin, 1.8rem); }
+  .home-sub { font-size: .76rem; }
+  /* 44px נשמר גם כאן — מטרת מגע לא מתכווצת */
+  .home-btn { padding: 11px 18px; min-height: 46px; }
+  .home-row { min-height: 46px; padding: 9px 16px; }
+  .row-txt small { margin-top: 0; }
+  .foot-link { padding: 10px 14px; }
+}
 
 .home-foot { margin: 0; font-size: .75rem; color: var(--text-dim); }
 
@@ -1925,14 +2006,24 @@ body[data-board="lagoon"] {
 body { background: var(--bg-0); }
 
 /* כרטיסים וכפתורים מוגבהים — אותו גוון רקע, מובחנים רק בצל הכפול */
-.who-chip, .home-quick .q, .home-btn, .ghost-btn, #avg-chip, .prof-av, .prof-ico,
+.who-chip, .home-btn, .home-list, .ghost-btn, #avg-chip, .prof-av, .prof-ico,
 .strip, .stat-card, .lvl-card, .pill-btn, .coach-info, .replay-info,
 #rating, .points-badge, .h2h, .rules-list li, #dbl-bar {
   border: none;
   background: var(--surface);
   box-shadow: var(--nm-up);
 }
-.home-quick .q, .stat-card, .prof-av, .prof-ico, #rating, .points-badge, .h2h { box-shadow: var(--nm-up-sm); }
+.stat-card, .prof-av, .prof-ico, #rating, .points-badge, .h2h { box-shadow: var(--nm-up-sm); }
+
+/* שורת הנתונים: שלושה מספרים מופרדים בחריץ, בלי רקע ובלי צל */
+.home-quick .q { background: none; box-shadow: none; border-inline-start: 1px solid var(--line); }
+.home-quick .q:first-child { border-inline-start: 0; }
+
+/* הרשימה המקובצת: כרטיס אחד, והשורות בתוכו מופרדות בחריץ בלבד */
+.home-row { background: none; box-shadow: none; border-top: 1px solid var(--line); }
+.home-row:first-child { border-top: 0; }
+.home-row:active { background: var(--surface-2); box-shadow: none; }
+.foot-link { background: none; box-shadow: none; }
 
 /* לחיצה — הכרטיס "נלחץ" פנימה */
 .who-chip:active, .home-btn:active, .ghost-btn:active, .pill-btn:active,
