@@ -327,6 +327,8 @@ function netAfterMove(s, c) {
    כשהרשת זמינה הערך הוא הסתברות ניצחון (0..1) ולא ציון pubeval. */
 function evaluate(s, c, race) {
   if (_variant === "turkish") return evaluateHeuristic(s, c);
+  /* אחרי המהלך שלי התור של היריב, ולכן onRoll=false */
+  if (isRace(s)) return raceWinProb(s, c, false);
   if (evalNet()) return netAfterMove(s, c);
   return pubevalScore(s, c, race);
 }
@@ -336,6 +338,7 @@ function evaluateFast(s, c, race) {
     const r = isRace(s);
     return sideEval(s, c, r, true) - sideEval(s, -c, r, true);
   }
+  if (isRace(s)) return raceWinProb(s, c, false);
   if (evalNet()) return netAfterMove(s, c);
   return pubevalScore(s, c, race);
 }
@@ -409,7 +412,7 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
     const near = scored.filter(x => lossOf(x) <= CHAMPION_WIDTH);
     const f = championMove(near.length ? near : [scored[0]], color, race);
     const hit = scored.find(x => x.f === f) || scored[0];
-    f.aiScore = scoreFromProbLoss(lossOf(hit));
+    f.aiScore = scoreFromProbLoss(lossOf(hit), race);
     return f;
   }
 
@@ -417,7 +420,7 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
   const mid = (band[0] + band[1]) / 2;
   /* בקר פרופורציונלי: מכוון את ההפסד הממוצע אל מרכז הטווח — אם עד כה
      שיחקנו חזק מדי, היעד עולה, ולהפך. רעש שומר על משחק טבעי. */
-  const avgLoss = avgSoFar == null ? null : probLossFromScore(avgSoFar);
+  const avgLoss = avgSoFar == null ? null : probLossFromScore(avgSoFar, race);
   let target = avgLoss == null ? mid : mid + (mid - avgLoss) * 1.5;
   target += (Math.random() - 0.5) * (band[1] - band[0]);
   target = Math.max(0, target);
@@ -428,7 +431,7 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
     const d = Math.abs(lossOf(x) - target);
     if (d < bestDist) { bestDist = d; pick = x; }
   }
-  pick.f.aiScore = scoreFromProbLoss(lossOf(pick));
+  pick.f.aiScore = scoreFromProbLoss(lossOf(pick), race);
   return pick.f;
 }
 
@@ -442,6 +445,7 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
 function leafValue(s, c, race) {
   if (s.off[c] === 15) return 1;
   if (s.off[-c] === 15) return 0;
+  if (_variant !== "turkish" && isRace(s)) return raceWinProb(s, c, true);
   if (evalNet() && _variant !== "turkish") return netValue(s, c);
   return evaluate(s, c, race);
 }
@@ -566,13 +570,20 @@ function buildExplanation(prev, c, chosen, bestState, score, race, wastedPips) {
   const bestHits = bestState.bar[-c] - prev.bar[-c];
   const offGain = chosen.off[c] - prev.off[c];
 
-  /* במרוץ אין הכאות ואין חסימות — ההבדל היחיד הוא יעילות הפיפים */
-  if (race && score < 95) {
+  /* במרוץ אין מגע בין הצדדים: אין הכאות, אין חשיפה, אין חומות ואין
+     נקודות אסטרטגיות. נשארים רק מספרים — כמה חיילים ירדו וכמה פיפים
+     התבזבזו — ולכן המרוץ מקבל ענף משלו, גם כשהציון מלא. */
+  if (race) {
+    if (score >= 95) {
+      if (offGain >= 2) return `הורדת ${offGain} חיילים בתור אחד — קצב מעולה.`;
+      if (offGain === 1) return "הורדת חייל מהלוח בלי לבזבז פיפים — בדיוק מה שצריך במרוץ.";
+      return "החלוקה הכי יעילה של הקוביות — לא בוזבז אף פיפ.";
+    }
     const r = [];
     if (fb.off > fc.off) r.push("היה אפשר להוריד יותר חיילים מהלוח");
-    if (wastedPips >= 1) r.push(`המהלך מבזבז כ-${Math.round(wastedPips)} פיפים — סידור יעיל יותר היה מקצר את המרוץ`);
-    if (fb.homePoints > fc.homePoints) r.push("עדיף לשמור על הבית מסודר בלי חורים");
-    if (!r.length) r.push("היה סידור חיילים יעיל יותר למרוץ");
+    if (wastedPips >= 1) r.push(`המהלך מבזבז כ-${Math.round(wastedPips)} פיפים — חלוקה אחרת של הקוביות הייתה מקצרת את המרוץ`);
+    if (fb.homePoints > fc.homePoints) r.push("חור בבית עולה תור בהמשך ההוצאה");
+    if (!r.length) r.push("חלוקה אחרת של הקוביות הייתה יעילה יותר למרוץ");
     return r.slice(0, 2).join(", וגם: ") + ".";
   }
 
@@ -672,14 +683,21 @@ function turkishScoreOfLoss(loss) {
 /* ציון 5..100 לפי סולם הטעויות המקובל בשש-בש. ההמרה לדרגות שב-GRADES:
    הפסד של 1% → מעולה, 2% → טוב, 4% → סביר, 8% → טעות, 15% ומעלה →
    טעות חמורה. */
-function scoreFromProbLoss(dp) {
-  if (dp <= 0.004) return 100;                      // בתוך רעש המדידה
-  return Math.max(5, Math.round(100 * Math.exp(-(dp - 0.004) / 0.075)));
+/* במרוץ הסף סלחני יותר. שם ההסתברות מחושבת במדויק, ולכן שני מהלכים
+   יכולים להיבדל ב-0.5% אמיתיים — הפרש שאינו טעות אלא שקילות מעשית,
+   ואין טעם להוריד עליו ציון. בקשר הסף נשאר ברעש המדידה. */
+const SCORE_FLOOR = { contact: 0.004, race: 0.015 };
+
+function scoreFromProbLoss(dp, race) {
+  const floor = race ? SCORE_FLOOR.race : SCORE_FLOOR.contact;
+  if (dp <= floor) return 100;
+  return Math.max(5, Math.round(100 * Math.exp(-(dp - floor) / 0.075)));
 }
 
 /* ההיפוך של scoreFromProbLoss — להסבת ממוצע ציונים חזרה להפסד הסתברות */
-function probLossFromScore(score) {
-  return Math.max(0, 0.004 - 0.075 * Math.log(Math.max(5, score) / 100));
+function probLossFromScore(score, race) {
+  const floor = race ? SCORE_FLOOR.race : SCORE_FLOOR.contact;
+  return Math.max(0, floor - 0.075 * Math.log(Math.max(5, score) / 100));
 }
 
 function rateTurn(prevState, color, dice, finalState) {
@@ -704,7 +722,7 @@ function rateTurn(prevState, color, dice, finalState) {
   const dp = (forced || turkish) ? 0 : probLossFromGap(gap, race);
   const score = forced ? 100
     : turkish ? turkishScoreOfLoss(gap)
-    : scoreFromProbLoss(dp);
+    : scoreFromProbLoss(dp, race);
 
   const grade = gradeForScore(score);
   const explanation = forced
@@ -734,29 +752,212 @@ function summarizeRatings(ratings) {
 }
 
 /* ==========================================================================
+   המרוץ — חישוב מתמטי במקום הרשת
+   ==========================================================================
+   כשאין יותר מגע בין הצדדים המשחק הוא תרגיל בהסתברות, ואין צורך לנחש
+   אותו. הרשת דווקא חלשה כאן: נמדד שבמרוץ שווה שבו הצד שעל התור מפגר
+   ב-9 פיפים היא נותנת לו 60% במקום 34% — היא למדה "מי שעל התור מוביל"
+   ולא כמה עולה פיגור. לכן המרוץ מחושב כאן, והרשת משמשת רק בשלב הקשר.
+
+   שני הצדדים בבית → חישוב מדויק מהתפלגות מספר התורות עד סיום ההוצאה.
+   אחרת → מודל הפיפים, שסטיית התקן שלו ידועה ומדודה. */
+
+/* ---- התפלגות מספר התורות להוצאת כל החיילים, לצד אחד ----
+   העמדה מיוצגת כמספר שלם: ארבעה ביטים לכל אחת משש הנקודות, כך
+   שהחישוב כולו בלי הקצאות זיכרון. מסד כזה נבנה פעם אחת ונשמר. */
+const BO_MAX = 26;                     // אורך ההתפלגות; הזנב נצבר בתא האחרון
+const _boMemo = new Map();             // עמדה -> התפלגות (Float32Array)
+const _boE = new Map();                // עמדה -> תוחלת מספר התורות
+const boAt = (v, p) => (v >> (4 * (p - 1))) & 15;
+
+/* ספירת חיילים לפי מרחק מהיציאה, 1..6, כמספר אחד. -1 אם לא כולם בבית. */
+function boEncode(s, c) {
+  if (s.bar[c] > 0) return -1;
+  let v = 0, total = 0;
+  for (let i = 0; i < 24; i++) {
+    const k = ownCount(s, i, c);
+    if (!k) continue;
+    const p = pipOf(i, c);
+    if (p > 6) return -1;
+    v += k << (4 * (p - 1));
+    total += k;
+  }
+  return total > BO_LIMIT ? -1 : v;
+}
+
+/* מעבר לסף הזה אסור לחשב באמצע תור: עמדה עם 15 חיילים גוררת את כל
+   המסד (54,234 עמדות, כ-4 שניות). עד 10 חיילים הבנייה היא 51ms ולכן
+   נעשית במקום. את השאר ממלא warmBearoff ברקע, וכל עוד לא התמלא
+   משמש מודל הפיפים. */
+const BO_SYNC = 10;
+const BO_LIMIT = 15;
+
+/* כל העמדות שאפשר להגיע אליהן בקובייה אחת, נדחפות ל-out */
+function boMoves(v, d, out) {
+  const n0 = out.length;
+  let high = 0;
+  for (let p = 6; p >= 1; p--) if (boAt(v, p)) { high = p; break; }
+  if (!high) return 0;
+  for (let p = d + 1; p <= 6; p++) {
+    if (boAt(v, p)) out.push(v - (1 << (4 * (p - 1))) + (1 << (4 * (p - 1 - d))));
+  }
+  if (boAt(v, d)) out.push(v - (1 << (4 * (d - 1))));            // הורדה מדויקת
+  else if (high < d) out.push(v - (1 << (4 * (high - 1))));      // הורדה מנקודה נמוכה
+  return out.length - n0;
+}
+
+const _boA = [], _boB = [], _boC = [];
+/* כל העמדות אחרי הטלה שלמה, בלי כפילויות */
+function boAfterRoll(v, d1, d2, out) {
+  out.length = 0;
+  const seen = new Set();
+  const push = x => { if (!seen.has(x)) { seen.add(x); out.push(x); } };
+  if (d1 === d2) {
+    let cur = [v];
+    for (let k = 0; k < 4; k++) {
+      const nxt = [], seen2 = new Set();
+      for (const x of cur) {
+        _boA.length = 0;
+        if (!boMoves(x, d1, _boA)) { if (!seen2.has(x)) { seen2.add(x); nxt.push(x); } continue; }
+        for (const m of _boA) if (!seen2.has(m)) { seen2.add(m); nxt.push(m); }
+      }
+      cur = nxt;
+    }
+    for (const x of cur) push(x);
+  } else {
+    for (let o = 0; o < 2; o++) {
+      const a = o ? d2 : d1, b = o ? d1 : d2;
+      _boB.length = 0;
+      if (!boMoves(v, a, _boB)) { push(v); continue; }
+      for (const m of _boB) {
+        _boC.length = 0;
+        if (!boMoves(m, b, _boC)) { push(m); continue; }
+        for (const m2 of _boC) push(m2);
+      }
+    }
+  }
+}
+
+/* ההתפלגות עצמה. כל הטלה מורידה פיפים, ולכן הרקורסיה מסתיימת.
+   בחירת המהלך לפי תוחלת מספר התורות — הקריטריון המקובל בהוצאה. */
+function boDist(v) {
+  const hit = _boMemo.get(v);
+  if (hit) return hit;
+  const out = new Float32Array(BO_MAX);
+  if (v === 0) { out[0] = 1; _boMemo.set(v, out); _boE.set(v, 0); return out; }
+  const cands = [];
+  for (let d1 = 1; d1 <= 6; d1++) {
+    for (let d2 = d1; d2 <= 6; d2++) {
+      const w = (d1 === d2 ? 1 : 2) / 36;
+      boAfterRoll(v, d1, d2, cands);
+      let best = cands[0], bestE = Infinity;
+      for (let i = 0; i < cands.length; i++) {
+        const e = boExp(cands[i]);
+        if (e < bestE) { bestE = e; best = cands[i]; }
+      }
+      const sub = boDist(best);
+      for (let i = 0; i + 1 < BO_MAX; i++) out[i + 1] += w * sub[i];
+      out[BO_MAX - 1] += w * sub[BO_MAX - 1];
+    }
+  }
+  _boMemo.set(v, out);
+  let e = 0;
+  for (let i = 0; i < BO_MAX; i++) e += i * out[i];
+  _boE.set(v, e);
+  return out;
+}
+function boExp(v) {
+  const e = _boE.get(v);
+  if (e !== undefined) return e;
+  boDist(v);
+  return _boE.get(v);
+}
+
+function boTotal(v) {
+  let t = 0;
+  for (let p = 1; p <= 6; p++) t += boAt(v, p);
+  return t;
+}
+const boReady = v => _boMemo.has(v) || boTotal(v) <= BO_SYNC;
+
+/* ---- מילוי המסד ברקע ----
+   כל העמדות, ממוינות לפי סכום הפיפים: הילדים של עמדה תמיד קלים ממנה,
+   ולכן מילוי בסדר הזה אינו דורש רקורסיה עמוקה. האפליקציה קוראת לזה
+   בזמן המתנה עם תקציב זמן, עד ש-done. */
+let _boQueue = null, _boAt = 0;
+
+function boBuildQueue() {
+  const all = [];
+  const n = [0, 0, 0, 0, 0, 0];
+  (function rec(p, left) {
+    if (p === 6) {
+      n[5] = left;
+      let v = 0, pips = 0;
+      for (let k = 0; k < 6; k++) { v += n[k] << (4 * k); pips += n[k] * (k + 1); }
+      all.push([pips, v]);
+      return;
+    }
+    for (let k = 0; k <= left; k++) { n[p] = k; rec(p + 1, left - k); }
+  })(0, 15);
+  all.sort((a, b) => a[0] - b[0]);
+  return all.map(x => x[1]);
+}
+
+/* מחזיר את שיעור ההתקדמות, 1 כשהמסד מלא */
+function warmBearoff(budgetMs = 12) {
+  if (_boQueue === null) _boQueue = boBuildQueue();
+  const t0 = Date.now();
+  while (_boAt < _boQueue.length) {
+    const v = _boQueue[_boAt++];
+    if (!_boMemo.has(v)) boDist(v);
+    if ((_boAt & 63) === 0 && Date.now() - t0 >= budgetMs) break;
+  }
+  return _boAt / _boQueue.length;
+}
+
+/* הצד שמתחיל מנצח אם מספר התורות שלו קטן או שווה לשל היריב */
+function boRaceP(A, B) {
+  let p = 0, bCum = 0;
+  for (let k = 0; k < BO_MAX; k++) {
+    if (A[k] > 0) p += A[k] * (1 - bCum);        // ליריב נדרשים לפחות k תורות
+    bCum += B[k];
+  }
+  return Math.min(1, Math.max(0, p));
+}
+
+/* ההסתברות במרוץ. onRoll — האם התור של color להטיל כעת. */
+function raceWinProb(state, color, onRoll) {
+  if (state.off[color] === 15) return 1;
+  if (state.off[-color] === 15) return 0;
+  const me = boEncode(state, color), op = boEncode(state, -color);
+  if (me >= 0 && op >= 0 && boReady(me) && boReady(op)) {
+    const A = boDist(me), B = boDist(op);
+    return onRoll ? boRaceP(A, B) : 1 - boRaceP(B, A);
+  }
+  /* לא כולם בבית: מודל הפיפים. השיפוע הוא 1.7/σ, כאשר σ = סטיית
+     התקן של הפרש הפיפים עד סוף המרוץ ≈ 1.47·√(סך הפיפים), ולכן
+     במרוץ קצר פיפ שווה יותר. התור שווה כ-4 פיפים. */
+  const my = effectivePips(state, color);
+  const opp = effectivePips(state, -color);
+  if (my === 0) return 1;
+  if (opp === 0) return 0;
+  const lead = (opp - my) + (onRoll ? 4 : -4);
+  return 1 / (1 + Math.exp(-(1.16 / Math.sqrt(my + opp)) * lead));
+}
+
+/* ==========================================================================
    קוביית הכפלה — החלטת AI: האם להכפיל, והאם לקבל הכפלה
    ========================================================================== */
 /* onRoll — האם התור של color להטיל כעת. במרוץ זה שווה כחצי הטלה.
    המקדמים כאן כוילו ל-pubeval, כלומר לשש-בש רגיל; בגרסה הטורקית
    ההחלטה על הקוביה נחתכת ב-shouldDouble לפני שמגיעים לכאן. */
 function winProbability(state, color, onRoll = true) {
-  /* מודל אחד לכל שלבי המשחק. נמדד על 220 עמדות מרוץ מול rollout:
-     שגיאת הרשת 4.7% מול 5.2% של מודל הפיפים, ושתיהן בלי הטיה — ולכן
-     הרשת משמשת גם במרוץ, וגם נמנע קפיצה בגבול שבין קשר למרוץ. */
+  /* מרוץ — חישוב; קשר — הרשת. הרשת חלשה במרוץ (ראו ההערה למעלה). */
+  if (_variant !== "turkish" && isRace(state)) return raceWinProb(state, color, onRoll);
   if (evalNet() && _variant !== "turkish") {
     if (state.off[color] === 15) return 1;
     if (state.off[-color] === 15) return 0;
     return onRoll ? netValue(state, color) : 1 - netValue(state, -color);
-  }
-  if (isRace(state)) {
-    const my = effectivePips(state, color);
-    const opp = effectivePips(state, -color);
-    if (my === 0) return 1;
-    if (opp === 0) return 0;
-    /* השיפוע הוא 1.7/σ, כאשר σ = סטיית התקן של הפרש הפיפים עד סוף
-       המרוץ ≈ 1.47·√(סך הפיפים) — כלומר במרוץ קצר פיפ שווה יותר. */
-    const lead = (opp - my) + (onRoll ? 4 : -4);
-    return 1 / (1 + Math.exp(-(1.16 / Math.sqrt(my + opp)) * lead));
   }
   const ev = evaluate(state, color);
   /* מכויל ב-rollout על 300 עמדות. המדדים אנטי-סימטריים בכוונה: ציון

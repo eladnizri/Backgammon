@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.28";
+const APP_VERSION = "1.0.39";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -455,6 +455,8 @@ const APP_VERSION = "1.0.28";
     level: "medium",
     hints: true,
     autoRoll: true,
+    showWinBar: true,
+    winShown: null,     // האחוז שמוצג כרגע, לשמירה על יציבות
     startedAt: 0,
     rollTimer: null,
     turnSecs: 60,      // 0 = בלי טיימר
@@ -780,6 +782,33 @@ const APP_VERSION = "1.0.28";
     stripEls.theirs.classList.toggle("active", Game.phase === "ai" || Game.phase === "remote");
   }
 
+  /* ---------- פס הסיכוי ----------
+     מתעדכן פעם בסיבוב בלבד, בתחילת התור שלי ובסופו, ולא תוך כדי
+     הזזת חיילים. המספר מעוגל ל-5% כי דיוק המודל נמדד ב-±5%, ומשתנה
+     רק כשהערך האמיתי זז ביותר מ-4 נקודות — אחרת ערך שמתנדנד סביב
+     67.5% היה מקפיץ את התצוגה בין 65 ל-70 בכל תור. */
+  function updateWinBar() {
+    const bar = $("#win-bar");
+    if (!bar) return;
+    const show = Game.showWinBar && Game.variant === "regular" && Game.state &&
+      !["idle", "over"].includes(Game.phase);
+    bar.hidden = !show;
+    if (!show) { Game.winShown = null; return; }
+
+    const myTurn = ["playerMove", "playerRoll", "rolling", "auto", "blocked", "confirm"].includes(Game.phase);
+    const raw = winProbability(Game.state, Game.me, myTurn) * 100;
+    let shown = Math.round(raw / 5) * 5;
+    if (Game.winShown != null && Math.abs(raw - Game.winShown) < 4) shown = Game.winShown;
+    Game.winShown = shown;
+
+    const clamped = Math.max(5, Math.min(95, shown));
+    $("#win-fill").style.width = clamped + "%";
+    const pctEl = $("#win-pct");
+    pctEl.textContent = shown + "%";
+    pctEl.style.left = `calc(${clamped}% + 10px)`;
+    bar.setAttribute("aria-label", `הסיכוי שלך לנצח כ-${shown} אחוז`);
+  }
+
   const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
   function makeDie(value, xPct, yPct, wPct, opts = {}) {
@@ -1072,6 +1101,8 @@ const APP_VERSION = "1.0.28";
     hideToast(); hideModal(); hideSheet();
     updateAvgChip();
     updateButtons();
+    Game.winShown = null;
+    updateWinBar();
     const dealMs = dealOpening();
     const g = Game.gen;
     if (cpuStarts) {
@@ -1423,6 +1454,7 @@ const APP_VERSION = "1.0.28";
         updateAvgChip();
       }
     }
+    updateWinBar();        // אחרי המהלך שלי, כדי שרואים את השפעתו
     Stats.save();
     render();
 
@@ -1761,6 +1793,7 @@ const APP_VERSION = "1.0.28";
     Game.selected = null;
     updateButtons();
     render();
+    updateWinBar();
     status(Game.autoRoll ? "תורך" : "תורך — <b>הטל קוביות</b>");
     armAutoRoll();
   }
@@ -2209,6 +2242,7 @@ const APP_VERSION = "1.0.28";
     updateButtons();
     hideToast();
     render();
+    updateWinBar();
     /* פרישה נספרת כניצחון רגיל, בלי לבדוק את הלוח */
     const kind = (reason === "resign" || reason === "cube-drop") ? 1 : winKind(Game.state, winColor);
     const points = kind * Game.cube;  // סוג ניצחון × קוביית הכפלה
@@ -4144,6 +4178,14 @@ const APP_VERSION = "1.0.28";
     render();
   };
 
+  $("#winbar-toggle").onclick = e => {
+    const t = e.currentTarget;
+    Game.showWinBar = !Game.showWinBar;
+    t.classList.toggle("on", Game.showWinBar);
+    t.setAttribute("aria-checked", String(Game.showWinBar));
+    updateWinBar();
+  };
+
   /* ---------- חיבור אירועים ---------- */
 
   rollBtn.addEventListener("click", playerRoll);
@@ -4257,6 +4299,20 @@ const APP_VERSION = "1.0.28";
   render();
   showScreen(Profiles.isNew ? "welcome" : "home");
   if (!Profiles.isNew) joinFromLink();
+
+  /* מילוי מסד ההוצאה ברקע. ההסתברות בשלב ההוצאות מחושבת מטבלה של
+     54 אלף עמדות; היא נבנית בפרוסות של כ-12ms בזמן שהדפדפן פנוי, ועד
+     שתתמלא המנוע משתמש במודל הפיפים הרציף. */
+  (function warmBearoffIdle() {
+    if (typeof warmBearoff !== "function") return;
+    const idle = window.requestIdleCallback ||
+      (cb => setTimeout(() => cb({ timeRemaining: () => 10 }), 150));
+    const step = deadline => {
+      const left = deadline && deadline.timeRemaining ? deadline.timeRemaining() : 10;
+      if (warmBearoff(Math.max(5, Math.min(14, left))) < 1) idle(step);
+    };
+    idle(step);
+  })();
 
   if (!Profiles.isNew && !Profiles.active().stats.coachTipSeen && Profiles.active().stats.games > 0) {
     Profiles.active().stats.coachTipSeen = true;
