@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.42";
+const APP_VERSION = "1.0.43";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -29,6 +29,7 @@ const APP_VERSION = "1.0.42";
     aiStep: 300,    // בין מהלך למהלך של המחשב
     handoff: 620,   // מסירת התור לאחר סיום
     autoRoll: 480,  // השהיה לפני הטלה אוטומטית
+    cubeRoll: 1900, // השהיה ארוכה יותר כשאפשר להכפיל — אחרת אין זמן ללחוץ
   };
 
   const LEVEL_NAME = { easy: "רמה קלה", medium: "רמה בינונית", hard: "רמה קשה", champion: "מאסטר" };
@@ -458,6 +459,7 @@ const APP_VERSION = "1.0.42";
     autoRoll: true,
     showWinBar: true,
     winShown: null,     // האחוז שמוצג כרגע, לשמירה על יציבות
+    cubeWindow: false,  // האם אנחנו בחלון ההמתנה שמאפשר להכפיל
     startedAt: 0,
     rollTimer: null,
     turnSecs: 60,      // 0 = בלי טיימר
@@ -915,9 +917,17 @@ const APP_VERSION = "1.0.42";
   }
   const movesHtml = ms => ms.map(moveHtml).join(" · ");
 
+  /* האם ההכפלה חוקית כרגע מבחינת השחקן — מול המחשב וגם מול חבר */
+  function canDoubleNow() {
+    return Game.variant === "regular" && Game.phase === "playerRoll" &&
+      !Game.challenge && !Game.academy &&
+      (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) && Game.cube < 64;
+  }
+
   function updateButtons() {
     /* בהטלה אוטומטית הכפתור מיותר ורק מהבהב לרגע — עדיף להסתיר אותו */
-    rollBtn.hidden = !(Game.phase === "playerRoll") || Game.autoRoll;
+    /* בחלון ההכפלה מציגים את ההטלה גם במצב אוטומטי, כדי לא לכפות המתנה */
+    rollBtn.hidden = !(Game.phase === "playerRoll") || (Game.autoRoll && !Game.cubeWindow);
     confirmBtn.hidden = Game.phase !== "confirm";
     /* ביטול זמין כל עוד התור לא אושר, כולל בשלב האישור וההעברה */
     undoBtn.hidden = !(Game.prefix.length > 0 &&
@@ -928,10 +938,7 @@ const APP_VERSION = "1.0.42";
        ופעילה רק לפני ההטלה כשזכות ההכפלה בידי השחקן */
     if (cubeBtn) {
       cubeBtn.hidden = Game.variant !== "regular";
-      const canDouble = Game.variant === "regular" &&
-        Game.phase === "playerRoll" &&
-        (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) &&
-        Game.cube < 64;
+      const canDouble = canDoubleNow();
       cubeBtn.disabled = !canDouble;
       cubeBtn.classList.toggle("can-double", canDouble);
       $("#cube-val").textContent = `הכפל ×${Math.max(2, Game.cube * 2)}`;
@@ -978,6 +985,8 @@ const APP_VERSION = "1.0.42";
     if (Game.cube >= 64) return;
 
     recordCubeDecision(() => rateCubeOffer(Game.state, Game.me, Game.cubeOwner, Game.cube, true));
+    clearTimeout(Game.rollTimer);
+    Game.cubeWindow = false;
 
     const newVal = Game.cube * 2;
 
@@ -1004,6 +1013,9 @@ const APP_VERSION = "1.0.42";
     status(`הכפלת ל-${newVal} — ${Game.oppName} מקבל`);
     updateButtons();
     render();
+    /* אחרי ההכפלה התור עדיין שלי ועליי להטיל. בלי זה המשחק נתקע:
+       ההכפלה כבר אינה חוקית, ולכן כפתור ההטלה היה נעלם. */
+    armAutoRoll();
   }
 
   function aiOfferDouble() {
@@ -1123,6 +1135,8 @@ const APP_VERSION = "1.0.42";
 
   async function playerRoll() {
     if (Game.phase !== "playerRoll") return;
+    clearTimeout(Game.rollTimer);
+    Game.cubeWindow = false;
     const g = Game.gen;
     /* הטלה במקום הכפלה היא כשלעצמה החלטת קוביה — כאן נמדדות ההכפלות
        שהוחמצו, שהן הטעות הנפוצה ביותר בקוביה */
@@ -1795,18 +1809,25 @@ const APP_VERSION = "1.0.42";
     updateButtons();
     render();
     updateWinBar();
-    status(Game.autoRoll ? "תורך" : "תורך — <b>הטל קוביות</b>");
     armAutoRoll();
+    status(Game.cubeWindow ? "תורך — <b>הכפל</b> או <b>הטל</b>"
+         : Game.autoRoll ? "תורך" : "תורך — <b>הטל קוביות</b>");
   }
 
   /* מטיל לבד אחרי רגע קצר, כדי שהמעבר בין התורות יישאר קריא */
+  /* ההטלה האוטומטית לא יכולה להיות מהירה כשאפשר להכפיל: בחלון של
+     480ms אין שום סיכוי ללחוץ על הקוביה. כשההכפלה חוקית מקבלים חלון
+     ארוך, וכפתור ההטלה מופיע כדי שמי שלא רוצה להכפיל יוכל לדלג עליו. */
   function armAutoRoll() {
     clearTimeout(Game.rollTimer);
+    const live = canDoubleNow();
+    Game.cubeWindow = live && Game.autoRoll;
+    updateButtons();
     if (!Game.autoRoll || Game.phase !== "playerRoll") return;
     const g = Game.gen;
     Game.rollTimer = setTimeout(() => {
       if (!stale(g) && Game.phase === "playerRoll") playerRoll();
-    }, T.autoRoll);
+    }, live ? T.cubeRoll : T.autoRoll);
   }
 
   /* ---------- אינטראקציה ---------- */
