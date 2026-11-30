@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.40";
+const APP_VERSION = "1.0.41";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -2006,7 +2006,10 @@ const APP_VERSION = "1.0.40";
     const first = remaining[0];
     Game.hintMove = { from: first.from, to: first.to };
 
-    const expl = buildExplanation(Game.turnStart, Game.me, best.state, best.state, 0, 100);
+    /* חתימה: (prev, c, chosen, bestState, score, race, wastedPips). הרמז
+       הוא המהלך הטוב ביותר, ולכן הציון 100 וההפרש אפס. */
+    const expl = buildExplanation(Game.turnStart, Game.me, best.state, best.state,
+                                  100, isRace(Game.turnStart), 0);
     hideToast();
     status(`💡 <b>מומלץ:</b> ${movesHtml(remaining)} — ${expl}`);
     render();
