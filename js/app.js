@@ -887,17 +887,17 @@ const APP_VERSION = "1.0.28";
       (Game.phase === "playerMove" || Game.phase === "confirm" || Game.phase === "relocate"));
     /* רמז — רק מול המחשב, כשיש לשחקן מהלך רגיל לבחור */
     if (hintBtn) hintBtn.hidden = !(Game.mode === "cpu" && Game.phase === "playerMove" && !Game.challenge && !Game.academy);
-    /* קוביית הכפלה — במשחק רגיל, לפני ההטלה, כשיש זכות להכפיל */
+    /* קוביית הכפלה — מוצגת תמיד במשחק רגיל כדי שהמקום בסרגל לא יזוז,
+       ופעילה רק לפני ההטלה כשזכות ההכפלה בידי השחקן */
     if (cubeBtn) {
+      cubeBtn.hidden = Game.variant !== "regular";
       const canDouble = Game.variant === "regular" &&
         Game.phase === "playerRoll" &&
         (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) &&
         Game.cube < 64;
-      cubeBtn.hidden = !canDouble;
-      if (canDouble) {
-        const nextVal = Game.cube < 1 ? 2 : Game.cube * 2;
-        $("#cube-val").textContent = `הכפל ×${nextVal}`;
-      }
+      cubeBtn.disabled = !canDouble;
+      cubeBtn.classList.toggle("can-double", canDouble);
+      $("#cube-val").textContent = `הכפל ×${Math.max(2, Game.cube * 2)}`;
     }
     updateCubeDisplay();
   }
@@ -933,7 +933,8 @@ const APP_VERSION = "1.0.28";
       return;
     }
 
-    const decision = shouldDouble(Game.state, -Game.me);
+    /* המחשב מחליט אם לקבל — הוא אינו על התור, השחקן יטיל אחרי הקבלה */
+    const decision = shouldDouble(Game.state, -Game.me, false);
 
     if (!decision.shouldTake) {
       status(`הכפלת ל-${newVal} — ${Game.oppName} מסרב ופורש`);
@@ -954,7 +955,8 @@ const APP_VERSION = "1.0.28";
     if (Game.cubeOwner !== 0 && Game.cubeOwner !== -Game.me) return false;
     if (Game.cube >= 64) return false;
 
-    const decision = shouldDouble(Game.state, -Game.me);
+    /* המחשב מציע הכפלה לפני ההטלה שלו — הוא על התור */
+    const decision = shouldDouble(Game.state, -Game.me, true);
     if (!decision.shouldDouble) return false;
 
     const newVal = Game.cube * 2;

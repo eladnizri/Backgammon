@@ -1881,12 +1881,23 @@ body { background: var(--bg-0); }
   color: var(--gold);
   background: rgba(192,120,64,.14);
   font-weight: 800;
-  animation: cube-pulse 1.8s ease-in-out infinite;
 }
-.cube-btn:active { transform: scale(.93); background: rgba(192,120,64,.28); }
+.cube-btn.can-double { animation: cube-pulse 1.8s ease-in-out infinite; }
+.cube-btn.can-double:active { transform: scale(.93); background: rgba(192,120,64,.28); }
+/* זמין רק לפני ההטלה וכשהקוביה בידי השחקן — נשאר גלוי כדי שהמקום לא יזוז */
+.cube-btn:disabled {
+  opacity: .38;
+  border-color: var(--border);
+  background: transparent;
+  cursor: default;
+}
+.cube-btn:disabled:active { transform: none; }
 @keyframes cube-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(192,120,64,.0); }
   50%       { box-shadow: 0 0 0 6px rgba(192,120,64,.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cube-btn.can-double { animation: none; box-shadow: 0 0 0 3px rgba(192,120,64,.3); }
 }
 
 .cube-display {

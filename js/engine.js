@@ -426,12 +426,22 @@ function newKeyPoints(prev, next, c) {
   return keys;
 }
 
-function buildExplanation(prev, c, chosen, bestState, loss, score) {
+function buildExplanation(prev, c, chosen, bestState, score, race, wastedPips) {
   const fc = turnFeatures(chosen, c);
   const fb = turnFeatures(bestState, c);
   const hits = chosen.bar[-c] - prev.bar[-c];
   const bestHits = bestState.bar[-c] - prev.bar[-c];
   const offGain = chosen.off[c] - prev.off[c];
+
+  /* במרוץ אין הכאות ואין חסימות — ההבדל היחיד הוא יעילות הפיפים */
+  if (race && score < 95) {
+    const r = [];
+    if (fb.off > fc.off) r.push("היה אפשר להוריד יותר חיילים מהלוח");
+    if (wastedPips >= 1) r.push(`המהלך מבזבז כ-${Math.round(wastedPips)} פיפים — סידור יעיל יותר היה מקצר את המרוץ`);
+    if (fb.homePoints > fc.homePoints) r.push("עדיף לשמור על הבית מסודר בלי חורים");
+    if (!r.length) r.push("היה סידור חיילים יעיל יותר למרוץ");
+    return r.slice(0, 2).join(", וגם: ") + ".";
+  }
 
   if (score >= 95) {
     if (hits > 0) return hits > 1 ? "הכית שני חיילים של היריב ושלחת אותם לבר — מכה כפולה!" : "הכית חייל של היריב ושלחת אותו לבר. מהלך חזק!";
@@ -468,37 +478,94 @@ function buildExplanation(prev, c, chosen, bestState, loss, score) {
 }
 
 /* דירוג תור שלם של השחקן */
+/* ---- דירוג מהלכים ----
+   סקאלת pubeval אינה אחידה בין שלבי המשחק. נמדד ב-rollout שבעמדות מרוץ
+   והוצאה אין כמעט קורלציה בין הפרש ציוני pubeval לתוצאה (מתאם ~0), ולכן
+   מרוץ נמדד בפיפים אפקטיביים — פיפים בפועל בתוספת בזבוז צפוי — ובעמדות
+   קשר נשמר ציון pubeval עם שיפוע מכויל. */
+
+/* פיפים שיתבזבזו בהוצאה: חייל על נקודה נמוכה לא מנצל קובייה גבוהה,
+   ערימה עמוקה כופה בזבוז, וחור בבית מאלץ מהלכים לא יעילים. */
+function raceWastage(s, c) {
+  let w = 0;
+  for (let i = 0; i < 24; i++) {
+    const n = ownCount(s, i, c);
+    if (!n) continue;
+    const p = pipOf(i, c);
+    if (p <= 6) {
+      w += n * (6 - p) * 0.14;
+      if (n > 2) w += (n - 2) * (7 - p) * 0.12;
+    } else if (n > 3) {
+      w += (n - 3) * 0.55;
+    }
+  }
+  if (pipCount(s, c) > 0) {
+    for (let p = 1; p <= 6; p++) {
+      const idx = c === WHITE ? p - 1 : 24 - p;
+      if (ownCount(s, idx, c) === 0) w += 0.35;
+    }
+  }
+  return w;
+}
+
+function effectivePips(s, c) { return pipCount(s, c) + raceWastage(s, c); }
+
+/* ההפסד בהסתברות ניצחון בין המהלך הטוב ביותר למהלך שנבחר */
+function moveProbLoss(color, bestState, chosenState, race) {
+  if (chosenState.off[color] === 15) return 0;
+  if (bestState.off[color] === 15) return 1;        // היה אפשר לסיים ולנצח
+
+  if (race) {
+    const dPips = effectivePips(chosenState, color) - effectivePips(bestState, color);
+    if (dPips <= 0) return 0;
+    const total = effectivePips(chosenState, color) + pipCount(chosenState, -color);
+    /* ככל שהמרוץ מתקצר פיפ בודד שווה יותר. 1.16/√total הוא השיפוע התיאורטי
+       (סטיית התקן של הפרש הפיפים עד סוף המרוץ), והמקדם 0.35 מכויל מול
+       rollout מזווג בקוביות משותפות. */
+    const slope = 0.35 / Math.sqrt(Math.max(16, total));
+    return 1 / (1 + Math.exp(-slope * dPips)) - 0.5;
+  }
+
+  const loss = evaluate(bestState, color) - evaluate(chosenState, color);
+  if (loss <= 0) return 0;
+  const k = _variant === "turkish" ? 0.35 : 0.035;  // מכויל ב-rollout
+  return 1 / (1 + Math.exp(-k * loss)) - 0.5;
+}
+
+/* ציון 5..100 לפי סולם הטעויות המקובל בשש-בש: עד 1% הפסד הסתברות מדויק,
+   2% אי-דיוק, 4% טעות, 8% טעות גדולה, ומעל זה טעות חמורה. */
+function scoreFromProbLoss(dp) {
+  if (dp <= 0.004) return 100;                      // בתוך רעש המדידה
+  return Math.max(5, Math.round(100 * Math.exp(-(dp - 0.004) / 0.075)));
+}
+
 function rateTurn(prevState, color, dice, finalState) {
   const tr = generateTurns(prevState, color, dice);
   if (tr.maxLen === 0) return { noMoves: true, score: null };
 
   const finals = uniqueFinalStates(tr);
-  const scored = finals.map(f => ({ f, v: evaluate(f.state, color) }));
-  scored.sort((a, b) => b.v - a.v);
-
-  const bestV = scored[0].v;
-  const chosenKey = stateKey(finalState);
-  const found = scored.find(x => stateKey(x.f.state) === chosenKey);
-  const chosenV = found ? found.v : evaluate(finalState, color);
-  const loss = Math.max(0, bestV - chosenV);
   const forced = finals.length === 1;
 
-  let score;
-  if (forced) {
-    score = 100;
-  } else {
-    // פרש את ה-loss כהפסד בהסתברות ניצחון (מכויל מסימולציה, k=0.1)
-    const dp = 1 / (1 + Math.exp(-0.1 * loss)) - 0.5;
-    score = Math.max(5, Math.round(100 - dp * 600));
-  }
+  const race = finals.every(f => isRace(f.state));
+  const rankOf = st => race ? -effectivePips(st, color) : evaluate(st, color);
+  const scored = finals.map(f => ({ f, v: rankOf(f.state) })).sort((a, b) => b.v - a.v);
+
+  const bestState = scored[0].f.state;
+  const chosenKey = stateKey(finalState);
+  const found = scored.find(x => stateKey(x.f.state) === chosenKey);
+  const chosenState = found ? found.f.state : finalState;
+
+  const dp = forced ? 0 : moveProbLoss(color, bestState, chosenState, race);
+  const score = forced ? 100 : scoreFromProbLoss(dp);
 
   const grade = gradeForScore(score);
   const explanation = forced
     ? "הייתה רק אפשרות אחת — מהלך כפוי."
-    : buildExplanation(prevState, color, finalState, scored[0].f.state, loss, score);
+    : buildExplanation(prevState, color, chosenState, bestState, score, race,
+                       race ? effectivePips(chosenState, color) - effectivePips(bestState, color) : 0);
   const bestMoves = (!forced && score < 100) ? scored[0].f.moves : null;
 
-  return { score, grade, loss, forced, explanation, bestMoves };
+  return { score, grade, probLoss: dp, forced, explanation, bestMoves };
 }
 
 /* סיכום דירוגים לסוף המשחק */
@@ -521,33 +588,33 @@ function summarizeRatings(ratings) {
 /* ==========================================================================
    קוביית הכפלה — החלטת AI: האם להכפיל, והאם לקבל הכפלה
    ========================================================================== */
-function winProbability(state, color) {
+/* onRoll — האם התור של color להטיל כעת. במרוץ זה שווה כחצי הטלה. */
+function winProbability(state, color, onRoll = true) {
   if (isRace(state)) {
-    const my = pipCount(state, color);
-    const opp = pipCount(state, -color);
-    if (my === 0 && opp === 0) return 0.5;
-    const diff = opp - my;
-    return 1 / (1 + Math.exp(-0.08 * diff));
+    const my = effectivePips(state, color);
+    const opp = effectivePips(state, -color);
+    if (my === 0) return 1;
+    if (opp === 0) return 0;
+    /* השיפוע הוא 1.7/σ, כאשר σ = סטיית התקן של הפרש הפיפים עד סוף
+       המרוץ ≈ 1.47·√(סך הפיפים) — כלומר במרוץ קצר פיפ שווה יותר. */
+    const lead = (opp - my) + (onRoll ? 4 : -4);
+    return 1 / (1 + Math.exp(-(1.16 / Math.sqrt(my + opp)) * lead));
   }
   const ev = evaluate(state, color);
   if (_variant === "turkish") return 1 / (1 + Math.exp(-2.5 * ev));
-  return 1 / (1 + Math.exp(-0.1 * ev));
+  return 1 / (1 + Math.exp(-0.035 * ev));
 }
 
-function shouldDouble(state, color) {
+/* onRoll — האם התור של color כרגע. המזמין להכפיל נמצא לפני הטלה
+   (onRoll=true), והמחליט אם לקבל נמצא אחרי ההטלה של היריב (false).
+   כל קורא מסתמך רק על הדגל שמתאים להחלטה שלו. */
+function shouldDouble(state, color, onRoll = true) {
   if (_variant === "turkish") {
     const ev = evaluate(state, color);
     return { shouldDouble: ev > 0.12, shouldTake: ev > -0.35 };
   }
-  if (isRace(state)) {
-    const myPips = pipCount(state, color);
-    const oppPips = pipCount(state, -color);
-    if (oppPips === 0) return { shouldDouble: false, shouldTake: true };
-    const pipAdv = oppPips - myPips; // חיובי = אני מוביל
-    // מכפיל כשיש יתרון של 8+ פיפים (~60% ניצחון); מוותר כשהיתרון נגדי מעל 10
-    return { shouldDouble: pipAdv >= 8, shouldTake: pipAdv >= -10 };
-  }
-  // קשר: דרוש יתרון מבני ברור (ev>3.5), לא כל עמדה מעל הממוצע
-  const ev = evaluate(state, color);
-  return { shouldDouble: ev > 3.5, shouldTake: ev > -3.5 };
+  /* חלון ההכפלה המקובל: מכפילים מעל ~65% סיכוי, ומקבלים מעל ~25% —
+     מתחת לזה עדיף לספוג נקודה אחת מלשחק על שתיים. */
+  const wp = winProbability(state, color, onRoll);
+  return { shouldDouble: wp > 0.65, shouldTake: wp > 0.25 };
 }
