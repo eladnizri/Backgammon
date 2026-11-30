@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.41";
+const APP_VERSION = "1.0.42";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -48,6 +48,7 @@ const APP_VERSION = "1.0.41";
         byLevel: { easy: { g: 0, w: 0 }, medium: { g: 0, w: 0 }, hard: { g: 0, w: 0 }, champion: { g: 0, w: 0 } },
         turns: 0, rated: 0, forced: 0, scoreSum: 0,
         eqLost: 0, decisions: 0,      // לחישוב PR מצטבר
+        kinds: {},                    // טעויות לפי תחום, מצטבר
         dist: {},
         bestGame: null, worstGame: null,
         hitsMade: 0, hitsTaken: 0,
@@ -1946,7 +1947,10 @@ const APP_VERSION = "1.0.41";
     clearTimeout(Game.toastTimer);
     ratingEl.className = r.forced ? "g-forced" : r.grade.cls;
     $("#rating-score").textContent = r.forced ? "✓" : r.score;
-    $("#rating-grade").textContent = r.forced ? "מהלך כפוי" : `${r.grade.label} · ${r.score}`;
+    /* המחיר מוצג רק כשהייתה טעות — מהלך טוב מקבל ציון בלבד */
+    const cost = !r.forced && r.probLoss > 0.005
+      ? ` · עלה ${(r.probLoss * 100).toFixed(r.probLoss < 0.1 ? 1 : 0)}% סיכוי` : "";
+    $("#rating-grade").textContent = r.forced ? "מהלך כפוי" : `${r.grade.label} · ${r.score}${cost}`;
     $("#rating-expl").textContent = r.explanation;
     const best = $("#rating-best");
     if (r.bestMoves) { best.innerHTML = "עדיף היה: " + movesHtml(r.bestMoves); best.hidden = false; }
@@ -2067,10 +2071,23 @@ const APP_VERSION = "1.0.41";
   }
 
   /* הסיכום המלא: ציוני מהלכים, החלטות קוביה וציון PR יחד */
+  /* כמה טעויות מכל סוג, וכמה סיכוי אבד בכל אחד */
+  function tallyKinds(ratings) {
+    const k = { total: 0 };
+    for (const r of ratings || []) {
+      if (!r.errorKind || r.forced) continue;
+      k[r.errorKind] = (k[r.errorKind] || 0) + 1;
+      k[r.errorKind + "Loss"] = (k[r.errorKind + "Loss"] || 0) + (r.probLoss || 0);
+      k.total++;
+    }
+    return k;
+  }
+
   function fullSummary() {
     const sum = summarizeRatings(Game.ratings);
     sum.cubes = (Game.cubeDecisions || []).slice();
     sum.pr = performanceRating(Game.ratings, Game.cubeDecisions);
+    sum.kinds = tallyKinds(Game.ratings);
     /* הציון הכולל נגזר מה-PR ולא מממוצע ציוני המהלכים, כדי שהחלטות
        הקוביה ייכנסו אליו. המספר עצמו מוצג רק במסך הסטטיסטיקות. */
     if (sum.pr) { sum.avg = sum.pr.score; sum.grade = sum.pr.grade; }
@@ -2195,13 +2212,47 @@ const APP_VERSION = "1.0.41";
       <div class="overall-grade ${sum.grade.cls}">${overallText(sum.avg)}</div>
       <div class="dist">${sum.dist.map(d => `<span class="chip ${d.cls}">${d.label} ${d.count}</span>`).join("")}</div>
       <p class="note">${sum.count} מהלכים${sum.pr && sum.pr.cubeCount ? ` ו-${sum.pr.cubeCount} החלטות קוביה` : ""} נמדדו · מהלכים כפויים אינם נספרים</p>`;
-    html += cubeHtml(sum.cubes);
-    if (sum.worst.length) {
-      html += `<div class="worst"><h3>מהלכים לשיפור</h3><ul>` + sum.worst.map(r =>
+    html += topMistakeHtml(sum) + cubeHtml(sum.cubes) + kindsHtml(sum.kinds);
+    if (sum.worst.length > 1) {
+      html += `<details class="more-moves"><summary>עוד מהלכים לשיפור</summary><div class="worst"><ul>` +
+        sum.worst.slice(1).map(r =>
         `<li class="${r.grade.cls}">תור ${r.turn} · קוביות <span dir="ltr">${r.dice[0]}-${r.dice[1]}</span> · ציון <span class="sc">${r.score}</span><br>${r.explanation}</li>`
-      ).join("") + `</ul></div>`;
+      ).join("") + `</ul></div></details>`;
     }
     return html;
+  }
+
+  /* השורה התחתונה: הטעות היקרה ביותר במשחק, אם הייתה כזו */
+  const KIND_NAME = { attack: "התקפה", build: "בנייה", defend: "הגנה", race: "מרוץ" };
+
+  function topMistakeHtml(sum) {
+    const worst = sum.worst[0];
+    if (!worst || worst.probLoss < 0.03) {
+      return `<p class="note clean-game">✓ בלי טעות יקרה במשחק הזה</p>`;
+    }
+    return `<div class="top-mistake ${worst.grade.cls}">
+      <h3>הטעות היקרה ביותר</h3>
+      <p class="tm-head">תור ${worst.turn} · קוביות <span dir="ltr">${worst.dice[0]}-${worst.dice[1]}</span>
+        · עלתה <b>${(worst.probLoss * 100).toFixed(0)}%</b> סיכוי לנצח</p>
+      <p class="tm-why">${worst.explanation}</p>
+      ${worst.errorKind ? `<span class="tm-kind">${KIND_NAME[worst.errorKind]}</span>` : ""}
+    </div>`;
+  }
+
+  /* פילוח הטעויות לפי מה שפוספס */
+  function kindsHtml(kinds, withTitle = true) {
+    if (!kinds || !kinds.total) return "";
+    const rows = Object.keys(KIND_NAME)
+      .map(k => ({ k, n: kinds[k] || 0, loss: kinds[k + "Loss"] || 0 }))
+      .filter(r => r.n)
+      .sort((a, b) => b.loss - a.loss);
+    if (!rows.length) return "";
+    const max = rows[0].loss || 1;
+    return `<div class="kinds">${withTitle ? "<h3>איפה הלכו הנקודות</h3>" : ""}` + rows.map(r =>
+      `<div class="kind-row"><span class="kind-lbl">${KIND_NAME[r.k]}</span>
+        <span class="kind-bar"><i style="width:${Math.round(100 * r.loss / max)}%"></i></span>
+        <span class="kind-val" dir="ltr">${(r.loss * 100).toFixed(0)}%</span></div>`
+    ).join("") + `<p class="note">סך הסיכוי שאבד בכל תחום · ${rows.reduce((a, r) => a + r.n, 0)} טעויות</p></div>`;
   }
 
   /* החלטות הקוביה — מציגים את הטעויות בלבד, אבל אומרים כמה נמדדו */
@@ -2254,6 +2305,15 @@ const APP_VERSION = "1.0.41";
       : { 1: "ניצחון רגיל", 2: "מארס — ניצחון כפול", 3: "מארס טורקי — ניצחון משולש" }[kind];
     const sum = fullSummary();
     if (sum.pr) { Stats.add("eqLost", sum.pr.lost); Stats.add("decisions", sum.pr.decisions); }
+    if (sum.kinds && sum.kinds.total) {
+      const kd = Stats.d.kinds || (Stats.d.kinds = {});
+      for (const k of Object.keys(KIND_NAME)) {
+        if (!sum.kinds[k]) continue;
+        kd[k] = (kd[k] || 0) + sum.kinds[k];
+        kd[k + "Loss"] = (kd[k + "Loss"] || 0) + sum.kinds[k + "Loss"];
+        kd.total = (kd.total || 0) + sum.kinds[k];
+      }
+    }
 
     /* רישום התוצאה לסטטיסטיקה המצטברת. הפילוח לפי רמת קושי נוגע רק
        למשחקים מול המחשב; משחקים מול חבר נספרים בנפרד. */
@@ -3998,6 +4058,11 @@ const APP_VERSION = "1.0.41";
           ${d.draws ? card(d.draws, "תיקו") : card(d.streak, "רצף נוכחי")}
         </div>
       </div>
+
+      ${!(d.kinds && d.kinds.total) ? "" : `<div class="stat-sec">
+        <h4>איפה הלכו הנקודות</h4>
+        ${kindsHtml(d.kinds, false)}
+      </div>`}
 
       ${pr == null ? "" : `<div class="stat-sec">
         <h4>רמה לפי PR</h4>

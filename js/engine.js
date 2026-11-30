@@ -378,6 +378,19 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
   const bestV = scored[0].v;
   const lossOf = x => probLossFromGap(bestV - x.v, race, approxRace);
 
+  /* ספר פתיחות: בתור הראשון המהלך המקובל הוא אמת המידה, וברמות
+     הגבוהות הוא גם מה שנשחק. ברמות הנמוכות הוא רק נקודת הייחוס
+     שממנה נמדדת הסטייה המכוונת. */
+  const book = openingEntry(state, color, dice);
+  if (book) {
+    const bi = scored.findIndex(x => book.keys.includes(moveNotation(x.f.moves, color)));
+    if (bi > 0) { const [b] = scored.splice(bi, 1); scored.unshift(b); }
+    if (bi >= 0 && (level === "best" || level === "champion" || level === "hard")) {
+      scored[0].f.aiScore = 100;
+      return scored[0].f;
+    }
+  }
+
   /* מהלך שמסיים את המשחק נלקח תמיד, בכל רמה */
   if (scored[0].f.state.off[color] === 15 || level === "best") {
     scored[0].f.aiScore = 100;
@@ -486,6 +499,129 @@ function championMove(scored, color, race) {
     if (v > bestV) { bestV = v; best = c0.f; }
   }
   return best;
+}
+
+/* ---- הערכה עמוקה לדירוג ----
+   המאמן דירג עד כה בפלאי אחד בזמן שהאלוף משחק בשני פלאי. נמדד על
+   5,159 תורות: ההמלצה הייתה שונה מהמהלך של האלוף ב-19.4% מהתורות
+   (23.2% בשלב הקשר), וב-6.8% מכלל התורות ההפרש עלה יותר מאחוז.
+   לכן הדירוג משתמש באותו חיפוש. העלות כ-25ms לתור. */
+/* אותו סף ואותו רוחב שרמת האלוף משתמשת בהם, כדי שמה שהמאמן ממליץ
+   עליו יהיה בדיוק מה שהאלוף היה משחק. מהלך שכבר עכשיו גרוע ב-2%
+   לא יהפוך לטוב ביותר אחרי החיפוש, וכל מועמד עולה כ-10ms (רובם
+   ביצירת המהלכים של היריב). */
+const DEEP_RATE_CAND = CHAMPION_CAND;
+const DEEP_RATE_WINDOW = CHAMPION_WIDTH;
+
+/* התוחלת אחרי המהלך, על פני 21 זריקות היריב */
+function deepValue(state, color, race) {
+  if (state.off[color] === 15) return 1;
+  if (state.off[-color] === 15) return 0;
+  let exp = 0;
+  for (let d1 = 1; d1 <= 6; d1++) {
+    for (let d2 = d1; d2 <= 6; d2++) {
+      const w = d1 === d2 ? 1 : 2;
+      const oppFinals = uniqueFinalStates(generateTurns(state, -color, [d1, d2]));
+      if (!oppFinals.length) { exp += w * leafValue(state, color, race); continue; }
+      let worst = Infinity;
+      for (const of_ of oppFinals) {
+        const v = leafValue(of_.state, color, race);
+        if (v < worst) worst = v;
+      }
+      exp += w * worst;
+    }
+  }
+  return exp / 36;
+}
+
+/* מחשב מחדש בעומק את המועמדים הטובים ואת המהלך שנבחר, וממיין שוב.
+   מועמדים רחוקים נשארים בהערכת הפלאי האחד — הם גרועים ממילא. */
+function deepRescore(scored, color, race, chosenKey) {
+  const top = scored[0].v;
+  const deep = [];
+  for (let i = 0; i < scored.length; i++) {
+    const x = scored[i];
+    const isChosen = chosenKey && stateKey(x.f.state) === chosenKey;
+    const near = i < DEEP_RATE_CAND && top - x.v <= DEEP_RATE_WINDOW;
+    deep.push(near || isChosen ? { f: x.f, v: deepValue(x.f.state, color, race), deep: true }
+                               : { f: x.f, v: x.v, deep: false });
+  }
+  /* ערכי הפלאי האחד והשניים אינם באותה סקאלה בדיוק; המועמדים הרדודים
+     מוזזים אל מתחת לגרוע שבעמוקים כדי שלא יתערבבו. */
+  let minDeep = Infinity;
+  for (const d of deep) if (d.deep && d.v < minDeep) minDeep = d.v;
+  for (const d of deep) if (!d.deep && d.v > minDeep) d.v = minDeep - 1e-6;
+  return deep.sort((a, b) => b.v - a.v);
+}
+
+/* ---- ספר פתיחות ----
+   15 הזריקות של התור הראשון, לפי rollouts מפורסמים. הזריקה הראשונה
+   לעולם אינה דאבל, ולכן אלה כל האפשרויות. הערך הוא רשימת המהלכים
+   המקובלים (יש זריקות עם יותר מתשובה אחת נכונה) ושם המהלך בעברית. */
+const OPENING_BOOK = {
+  "1-3": { plays: ["8/5 6/5"], name: "בניית נקודת ה-5 — הנקודה הטובה בלוח" },
+  "2-4": { plays: ["8/4 6/4"], name: "בניית נקודת ה-4" },
+  "3-5": { plays: ["8/3 6/3"], name: "בניית נקודת ה-3" },
+  "1-6": { plays: ["13/7 8/7"], name: "בניית נקודת הבר" },
+  "5-6": { plays: ["24/18 18/13"], name: "ריצה — החייל האחורי בורח לבטחה" },
+  "4-6": { plays: ["24/18 13/9", "8/2 6/2"], name: "ריצה חלקית ובניית חייל" },
+  "3-6": { plays: ["24/18 13/10"], name: "ריצה חלקית ובניית חייל" },
+  "2-6": { plays: ["24/18 13/11", "13/11 13/7"], name: "ריצה חלקית ובניית חייל" },
+  "4-5": { plays: ["24/20 13/8"], name: "עוגן בנקודת ה-20 ופיתוח" },
+  "2-5": { plays: ["13/11 13/8"], name: "שני חיילים בונים" },
+  "1-5": { plays: ["24/23 13/8"], name: "פיתוח עם חייל אחורי מתקדם" },
+  "3-4": { plays: ["24/20 13/10", "13/9 13/10"], name: "פיתוח כפול" },
+  "1-4": { plays: ["24/23 13/9"], name: "פיתוח עם חייל אחורי מתקדם" },
+  "2-3": { plays: ["24/21 13/11", "13/11 13/10"], name: "פיתוח כפול" },
+  "1-2": { plays: ["13/11 24/23", "13/11 6/5"], name: "פיתוח, או הנחת חייל על נקודת ה-5" },
+};
+
+/* הלוח ההתחלתי: שתי נקודות עם 2, שתיים עם 5, שתיים עם 3 */
+function isOpeningPosition(s) {
+  if (s.bar[WHITE] || s.bar[BLACK] || s.off[WHITE] || s.off[BLACK]) return false;
+  const init = initialState();
+  for (let i = 0; i < 24; i++) if (s.points[i] !== init.points[i]) return false;
+  return true;
+}
+
+/* תיאור מהלך בסימון המקובל, מנקודת מבטו של c */
+function moveNotation(moves, c) {
+  return moves.map(m => {
+    const from = m.from === -1 ? "bar" : pipOf(m.from, c);
+    const to = m.to < 0 || m.to > 23 ? "off" : pipOf(m.to, c);
+    return `${from}/${to}`;
+  }).sort().join(" ");
+}
+
+/* מחזיר את ערך הספר לעמדת פתיחה, או null */
+function openingEntry(state, color, dice) {
+  if (_variant !== "regular" || !isOpeningPosition(state)) return null;
+  const key = Math.min(dice[0], dice[1]) + "-" + Math.max(dice[0], dice[1]);
+  const e = OPENING_BOOK[key];
+  if (!e) return null;
+  return { ...e, keys: e.plays.map(p => p.split(" ").sort().join(" ")), color };
+}
+
+/* ---- סיווג טעות לפי מה שפוספס ---- */
+const ERROR_KINDS = {
+  attack: "התקפה",
+  build: "בנייה",
+  defend: "הגנה",
+  race: "מרוץ",
+};
+
+/* הסוג נקבע לפי ההפרש בין המהלך הנכון לשלי — כלומר לפי מה שפוספס,
+   ולא לפי מה שהמהלך שלי עשה. */
+function classifyError(prev, c, chosen, best, race) {
+  if (race) return "race";
+  const fc = turnFeatures(chosen, c), fb = turnFeatures(best, c);
+  const hits = chosen.bar[-c] - prev.bar[-c], bestHits = best.bar[-c] - prev.bar[-c];
+  if (bestHits > hits) return "attack";
+  if (fb.points > fc.points || fb.prime > fc.prime) return "build";
+  if (fc.shots > fb.shots) return "defend";
+  if (fb.homePoints > fc.homePoints) return "build";
+  if (fb.off > fc.off) return "race";
+  return "build";                       // שאר ההפרשים הם מיקום חיילים
 }
 
 /* ---- בחירות AI לזריקות הטורקיות המיוחדות ---- */
@@ -735,33 +871,58 @@ function rateTurn(prevState, color, dice, finalState) {
 
   const finals = uniqueFinalStates(tr);
   const forced = finals.length === 1;
+  const turkish = _variant === "turkish";
 
   /* דגל אחד לכל ההחלטה, נקבע מהעמדה שממנה בוחרים */
   const race = isRace(prevState);
   const approxRace = race && !raceIsExact(prevState);
-  const scored = finals.map(f => ({ f, v: evaluate(f.state, color, race) })).sort((a, b) => b.v - a.v);
+  const chosenKey = stateKey(finalState);
+  let scored = finals.map(f => ({ f, v: evaluate(f.state, color, race) })).sort((a, b) => b.v - a.v);
+
+  /* דירוג בעומק — אותו חיפוש שרמת האלוף משחקת בו. בגרסה הטורקית
+     ההערכה היא היוריסטיקה בסקאלה אחרת, ושם נשאר הדירוג הרדוד. */
+  if (!forced && !turkish) scored = deepRescore(scored, color, race, chosenKey);
+
+  /* ספר פתיחות: בתור הראשון המהלך המקובל הוא אמת המידה */
+  const book = forced ? null : openingEntry(prevState, color, dice);
+  let bookPlayed = false;
+  if (book) {
+    /* המהלך שבספר הופך לאמת המידה, גם אם ההערכה שלנו מדרגת אחרת */
+    const idx = scored.findIndex(x => book.keys.includes(moveNotation(x.f.moves, color)));
+    if (idx > 0) { const [b] = scored.splice(idx, 1); scored.unshift(b); }
+    const mine = scored.find(x => stateKey(x.f.state) === chosenKey);
+    bookPlayed = !!mine && book.keys.includes(moveNotation(mine.f.moves, color));
+  }
 
   const bestState = scored[0].f.state;
-  const chosenKey = stateKey(finalState);
   const found = scored.find(x => stateKey(x.f.state) === chosenKey);
   const chosenState = found ? found.f.state : finalState;
-  const chosenV = found ? found.v : evaluate(chosenState, color, race);
+  const chosenV = found ? found.v
+    : (turkish ? evaluate(chosenState, color, race) : deepValue(chosenState, color, race));
   const gap = scored[0].v - chosenV;
 
-  const turkish = _variant === "turkish";
-  const dp = (forced || turkish) ? 0 : probLossFromGap(gap, race, approxRace);
-  const score = forced ? 100
+  const dp = (forced || turkish || bookPlayed) ? 0 : probLossFromGap(gap, race, approxRace);
+  const score = forced || bookPlayed ? 100
     : turkish ? turkishScoreOfLoss(gap)
     : scoreFromProbLoss(dp, race);
 
   const grade = gradeForScore(score);
-  const explanation = forced
-    ? "הייתה רק אפשרות אחת — מהלך כפוי."
-    : buildExplanation(prevState, color, chosenState, bestState, score, race,
+  const errorKind = (forced || turkish || score >= 100) ? null
+    : classifyError(prevState, color, chosenState, bestState, race);
+
+  let explanation;
+  if (forced) explanation = "הייתה רק אפשרות אחת — מהלך כפוי.";
+  else if (bookPlayed) explanation = `זו הפתיחה המקובלת ל-${dice[0]}-${dice[1]}: ${book.name}.`;
+  else if (book) explanation = score >= 100
+    ? `מהלך סביר. הפתיחה המקובלת ל-${dice[0]}-${dice[1]} היא ${book.plays[0]} — ${book.name}.`
+    : `הפתיחה המקובלת ל-${dice[0]}-${dice[1]} היא ${book.plays[0]} — ${book.name}.`;
+  else explanation = buildExplanation(prevState, color, chosenState, bestState, score, race,
                        effectivePips(chosenState, color) - effectivePips(bestState, color));
+
   const bestMoves = (!forced && score < 100) ? scored[0].f.moves : null;
 
-  return { score, grade, probLoss: dp, forced, explanation, bestMoves };
+  return { score, grade, probLoss: dp, forced, explanation, bestMoves, errorKind,
+           opening: book ? { name: book.name, played: bookPlayed } : null };
 }
 
 /* סיכום דירוגים לסוף המשחק */
@@ -776,8 +937,10 @@ function summarizeRatings(ratings) {
     label: g.label, cls: g.cls,
     count: rated.filter(r => r.grade.label === g.label).length,
   })).filter(d => d.count > 0);
-  const worst = rated.slice().sort((a, b) => a.score - b.score).slice(0, 3)
-    .filter(r => r.score < 70);
+  /* ממוינים לפי מה שהמהלך עלה באמת, לא לפי הציון: סולם הציון שונה
+     בין קשר למרוץ, והשורה התחתונה מדברת על מחיר. */
+  const worst = rated.slice().sort((a, b) => (b.probLoss || 0) - (a.probLoss || 0))
+    .slice(0, 4).filter(r => r.score < 95);
   return { count: rated.length, avg, grade, dist, worst };
 }
 

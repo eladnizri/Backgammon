@@ -1319,6 +1319,39 @@ html[dir="rtl"] .toggle.on i { transform: translateX(-19px); }
 #modal p.note.cube-clean { color: #4ecb82; font-weight: 600; }
 #modal .cube-errs { margin-top: 14px; }
 
+/* ---------- השורה התחתונה: הטעות היקרה ביותר ---------- */
+#modal .top-mistake {
+  text-align: start;
+  margin: 14px 0 6px;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--grade, #888) 40%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--grade, #888) 8%, var(--surface));
+}
+#modal .top-mistake h3 { font-size: .74rem; font-weight: 700; margin: 0 0 6px; color: var(--text-dim); letter-spacing: .04em; }
+#modal .tm-head { margin: 0 0 4px; font-size: .8rem; color: var(--text); }
+#modal .tm-head b { color: var(--grade, #ccc); font-weight: 800; }
+#modal .tm-why { margin: 0; font-size: .78rem; line-height: 1.5; color: var(--text-dim); }
+#modal .tm-kind {
+  display: inline-block; margin-top: 7px;
+  font-size: .66rem; font-weight: 700; letter-spacing: .04em;
+  color: var(--grade, #ccc);
+  border: 1px solid color-mix(in srgb, var(--grade, #888) 45%, transparent);
+  border-radius: 99px; padding: 2px 9px;
+}
+#modal p.note.clean-game { color: #4ecb82; font-weight: 600; }
+#modal .more-moves { margin-top: 10px; text-align: start; }
+#modal .more-moves summary { cursor: pointer; color: var(--text-dim); font-size: .78rem; padding: 6px 0; }
+
+/* ---------- פילוח לפי תחום ---------- */
+.kinds { text-align: start; margin-top: 14px; }
+.kinds h3 { font-size: .74rem; font-weight: 700; margin: 0 0 8px; color: var(--text-dim); letter-spacing: .04em; }
+.kind-row { display: grid; grid-template-columns: 54px 1fr 40px; align-items: center; gap: 8px; margin-bottom: 6px; }
+.kind-lbl { font-size: .76rem; font-weight: 600; color: var(--text); }
+.kind-bar { height: 7px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+.kind-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--gold-hi), var(--gold-dim)); }
+.kind-val { font-size: .72rem; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; text-align: start; }
+
 #modal .actions { margin-top: 20px; display: flex; gap: 10px; }
 
 /* ---------- מסכים רחבים ---------- */
