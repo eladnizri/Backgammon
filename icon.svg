@@ -1,33 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="cu" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#d4895a"/>
-      <stop offset="100%" stop-color="#8f5020"/>
-    </linearGradient>
-    <linearGradient id="iv" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#f2e8d4"/>
-      <stop offset="100%" stop-color="#bfac90"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Warm ebony background -->
-  <rect width="512" height="512" rx="110" fill="#120e0a"/>
-
-  <!-- Outer decorative border -->
-  <rect x="14" y="14" width="484" height="484" rx="98" fill="none"
-        stroke="#b06030" stroke-opacity=".55" stroke-width="1.5"/>
-  <!-- Inner decorative border -->
-  <rect x="22" y="22" width="468" height="468" rx="92" fill="none"
-        stroke="#b06030" stroke-opacity=".2" stroke-width="1"/>
-
-  <!-- Top copper triangle (player) -->
-  <path d="M148 68 L364 68 L256 238 Z" fill="url(#cu)"/>
-
-  <!-- Bottom ivory triangle (opponent) -->
-  <path d="M148 444 L364 444 L256 274 Z" fill="url(#iv)"/>
-
-  <!-- Center accent ring where the tips face each other -->
-  <circle cx="256" cy="256" r="22" fill="#120e0a"/>
-  <circle cx="256" cy="256" r="16" stroke="#c07840" stroke-width="2.5" fill="none"/>
-  <circle cx="256" cy="256" r="7" fill="#c07840"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512">
+  <image href="icon-512.png" x="0" y="0" width="512" height="512"/>
 </svg>

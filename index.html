@@ -27,29 +27,13 @@
 </head>
 <body>
 
-<!-- ===== סמל האפליקציה, מוגדר פעם אחת ומשוכפל דרך <use> ===== -->
-<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
-  <defs>
-    <linearGradient id="lg-cu" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d4895a"/><stop offset="100%" stop-color="#8f5020"/></linearGradient>
-    <linearGradient id="lg-iv" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#f2e8d4"/><stop offset="100%" stop-color="#bfac90"/></linearGradient>
-  </defs>
-  <symbol id="ico-logo" viewBox="0 0 512 512">
-    <rect width="512" height="512" rx="110" fill="#120e0a"/>
-    <rect x="14" y="14" width="484" height="484" rx="98" fill="none" stroke="#b06030" stroke-opacity=".55" stroke-width="1.5"/>
-    <path d="M148 68 L364 68 L256 238 Z" fill="url(#lg-cu)"/>
-    <path d="M148 444 L364 444 L256 274 Z" fill="url(#lg-iv)"/>
-    <circle cx="256" cy="256" r="22" fill="#120e0a"/>
-    <circle cx="256" cy="256" r="16" stroke="#c07840" stroke-width="2.5" fill="none"/>
-    <circle cx="256" cy="256" r="7" fill="#c07840"/>
-  </symbol>
-</svg>
 
 
 <!-- ===================== ברוכים הבאים (הפעלה ראשונה) ===================== -->
 <div id="screen-welcome" class="screen">
   <div class="home-scroll">
     <div class="home-hero">
-      <svg class="logo-lg"><use href="#ico-logo"/></svg>
+      <img src="icon-512.png" class="logo-lg" alt="6besh">
       <h1 class="home-title">ברוך הבא</h1>
       <p class="home-sub">איך לקרוא לך? השם יופיע גם ליריב במשחק מול חבר.</p>
     </div>
@@ -71,7 +55,7 @@
 <div id="screen-home" class="screen on">
   <div class="home-scroll">
     <div class="home-hero">
-      <svg class="logo-lg" aria-hidden="true"><use href="#ico-logo"/></svg>
+      <img src="icon-512.png" class="logo-lg" aria-hidden="true" alt="">
       <h1 class="home-title">שש-בש</h1>
       <p class="home-sub">עם מאמן אישי שמדרג כל מהלך</p>
     </div>
@@ -299,7 +283,7 @@
 
   <div class="sub-scroll">
     <div class="about-hero">
-      <svg class="logo-lg"><use href="#ico-logo"/></svg>
+      <img src="icon-512.png" class="logo-lg" alt="6besh">
       <h2 class="about-name">שש-בש</h2>
       <p class="about-tagline">מאמן אישי שמדרג כל מהלך</p>
       <span class="about-version" id="about-version"></span>
@@ -347,7 +331,7 @@
     <!-- בחירה: ליצור חדר או להצטרף -->
     <div id="lobby-choose">
       <div class="intro-hero">
-        <svg class="logo-lg"><use href="#ico-logo"/></svg>
+        <img src="icon-512.png" class="logo-lg" alt="6besh">
         <p>שחקו מול חבר בזמן אמת. אחד פותח חדר ומוסר את הקוד, השני מכניס אותו.</p>
       </div>
       <div class="lobby-variant">

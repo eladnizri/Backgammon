@@ -109,6 +109,7 @@ body {
 .logo-lg {
   width: clamp(68px, 18vmin, 92px);
   aspect-ratio: 1;
+  object-fit: contain;
   filter: drop-shadow(0 10px 24px rgba(192, 120, 64, .28));
 }
 .home-title {
