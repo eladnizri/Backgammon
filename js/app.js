@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.47";
+const APP_VERSION = "1.0.48";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -1491,7 +1491,7 @@ const APP_VERSION = "1.0.47";
       startTimer(-Game.me);
       return;
     }
-    if (Game.lastCoach && !noMoves) {
+    if (Game.lastCoach && !noMoves && !Game.turkishAction) {
       Game.pendingAiGen = g;
     } else {
       setTimeout(() => { if (!stale(g)) aiTurn(); }, noMoves ? 400 : T.handoff);
