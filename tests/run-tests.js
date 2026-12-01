@@ -273,6 +273,37 @@ console.log("ספר הפתיחות:");
   assert(openingEntry(s0, WHITE, [2, 2]) === null, "דאבל אינו זריקת פתיחה ואינו בספר");
 }
 
+console.log("עמידות מנוע החוקים מול אורקל עצמאי:");
+{
+  /* אורקל איטי שנכתב מחוקי המשחק ולא מהמימוש, ועליו מושווים
+     מקרי קצה וכן עמדות אקראיות בזרע קבוע. כל סתירה מצטמצמת
+     לעמדה הקטנה ביותר שעדיין נכשלת. */
+  const { runStress } = require("./stress-rules.js");
+  const r = runStress(150);
+  if (r.failures.length) {
+    const f = r.failures[0];
+    console.log(`    דוגמה: קוביות ${f.dice.join("-")} · ${f.color === 1 ? "לבן" : "שחור"}`);
+    console.log(`    ${r.describe(f.state)}`);
+  }
+  assert(r.failures.length === 0,
+    `${r.checked} השוואות מול האורקל — ${r.failures.length} סתירות`);
+}
+
+console.log("מסד ההוצאה מול אורקל עצמאי:");
+{
+  /* המסד מייצג עמדה כמספר שלם עם ארבעה ביטים לנקודה ומייצר מהלכים
+     בחשבון ביטים. האורקל בונה לוח מלא, מפעיל עליו את מנוע החוקים
+     וסופר במערכים רגילים — דרך אחרת לגמרי לאותה תוצאה. */
+  const { runBearoffStress } = require("./stress-bearoff.js");
+  const r = runBearoffStress(12, 6);
+  if (r.failures.length) {
+    const f = r.failures[0];
+    console.log(`    דוגמה: [${f.counts.join(",")}] הפרש ${f.maxDiff.toExponential(2)} בתא ${f.at}`);
+  }
+  assert(r.failures.length === 0,
+    `${r.checked} התפלגויות מול האורקל — הפרש מרבי ${r.worst.toExponential(2)}, סף ${r.TOL.toExponential(0)}`);
+}
+
 console.log("שש-בש טורקי — סיווג זריקות:");
 {
   assert(classifyRoll([1, 2]) === "swap" && classifyRoll([2, 1]) === "swap", "1-2 → החלפת צדדים");
