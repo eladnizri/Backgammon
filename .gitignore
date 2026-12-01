@@ -6,3 +6,4 @@ js/net-weights*
 
 # תוצרי האימון של tools/train-gammon.js
 js/net-gammon*
+# eval-gammon.js כן נמצא במעקב — אלה המשקולות שנשלחות

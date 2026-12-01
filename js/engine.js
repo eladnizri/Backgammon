@@ -312,6 +312,68 @@ function netEncode(s, c) {
   for (let k = 0; k < NET_IN; k++) if (_nx[k] !== 0) _nz.push(k);
 }
 
+/* ==========================================================================
+   רשת המארסים — חמישה פלטים, והשווי בנקודות
+   ==========================================================================
+   הרשת בת הפלט היחיד ניבאה רק מי ינצח. נמדד: 44% מהמשחקים נגמרים
+   במארס או במארס טורקי, ו-51% מהנקודות מגיעות משם. הרשת הזו מנבאת
+   חמישה מאורעות מצטברים מנקודת מבטו של מי שתורו, ומהם השווי בנקודות
+   שהוא מה שהמשחק באמת משלם.
+
+   נמדד מול הרשת הקודמת על 4,000 משחקים: ‎+0.291 ± 0.054 נקודות
+   למשחק. אחוז הניצחון שלה דווקא נמוך יותר — היא מוותרת על ניצחונות
+   קטנים כדי לקחת גדולים, וזו בדיוק ההתנהגות הנכונה. */
+const NG_OUT = 5;
+let _ngam = null;
+function gamNet() {
+  if (_ngam) return _ngam;
+  const d = (typeof NET_GAMMON !== "undefined") ? NET_GAMMON : null;
+  if (!d || d.inputs !== NET_IN || d.outputs !== NG_OUT) return null;
+  _ngam = { H: d.hidden, w1: Float64Array.from(d.w1), b1: Float64Array.from(d.b1),
+            w2: Float64Array.from(d.w2), b2: Float64Array.from(d.b2) };
+  return _ngam;
+}
+
+/* חמשת הפלטים של מי שתורו להטיל:
+   [0] מנצח · [1] מנצח במארס או יותר · [2] מנצח במארס טורקי
+   [3] מפסיד במארס או יותר · [4] מפסיד במארס טורקי */
+const _ngo = new Float64Array(NG_OUT);
+const _ngh = new Float64Array(128);
+function gamOut(s, c) {
+  const net = gamNet();
+  netEncode(s, c);
+  for (let j = 0; j < net.H; j++) {
+    let z = net.b1[j];
+    const row = j * NET_IN;
+    for (let t = 0; t < _nz.length; t++) z += net.w1[row + _nz[t]] * _nx[_nz[t]];
+    _ngh[j] = 1 / (1 + Math.exp(-z));
+  }
+  for (let o = 0; o < NG_OUT; o++) {
+    let z = net.b2[o];
+    const row = o * net.H;
+    for (let j = 0; j < net.H; j++) z += net.w2[row + j] * _ngh[j];
+    _ngo[o] = 1 / (1 + Math.exp(-z));
+  }
+  return _ngo;
+}
+
+/* ניצחון רגיל 1, מארס 2, מארס טורקי 3, ובסימן הפוך בהפסד */
+const equityOf = p => 2 * p[0] + p[1] + p[2] - p[3] - p[4] - 1;
+
+/* השווי של c כשתורו להטיל */
+function gamEquity(s, c) {
+  if (s.off[c] === 15) return 1;        // כבר ניצח; סוג הניצחון נקבע בעמדה
+  if (s.off[-c] === 15) return -1;
+  return equityOf(gamOut(s, c));
+}
+
+/* השווי של c אחרי שסיים את מהלכו — שם התור של היריב */
+function gamAfterMove(s, c) {
+  if (s.off[c] === 15) return winKind(s, c);        // 1 / 2 / 3 נקודות
+  if (s.off[-c] === 15) return -winKind(s, -c);
+  return -equityOf(gamOut(s, -c));
+}
+
 /* הסתברות הניצחון של c בעמדה s כשתורו של c להטיל */
 function netValue(s, c) {
   const net = evalNet();
@@ -337,10 +399,13 @@ function netAfterMove(s, c) {
 
 /* race אופציונלי: כשמשווים מועמדים של תור אחד יש להעביר דגל אחד לכולם.
    כשהרשת זמינה הערך הוא הסתברות ניצחון (0..1) ולא ציון pubeval. */
+/* ערך העמדה אחרי המהלך של c, כלומר כשהתור של היריב.
+   עם רשת המארסים היחידה היא נקודות (‎-3..3); בלעדיה הסתברות (0..1).
+   כל המשווים עובדים על הפרשים בתוך אותו תור, ולכן היחידה עקבית. */
 function evaluate(s, c, race) {
   if (_variant === "turkish") return evaluateHeuristic(s, c);
-  /* אחרי המהלך שלי התור של היריב, ולכן onRoll=false */
-  if (isRace(s)) return raceWinProb(s, c, false);
+  if (isRace(s)) return raceEquity(s, c, false);
+  if (gamNet()) return gamAfterMove(s, c);
   if (evalNet()) return netAfterMove(s, c);
   return pubevalScore(s, c, race);
 }
@@ -350,7 +415,8 @@ function evaluateFast(s, c, race) {
     const r = isRace(s);
     return sideEval(s, c, r, true) - sideEval(s, -c, r, true);
   }
-  if (isRace(s)) return raceWinProb(s, c, false);
+  if (isRace(s)) return raceEquity(s, c, false);
+  if (gamNet()) return gamAfterMove(s, c);
   if (evalNet()) return netAfterMove(s, c);
   return pubevalScore(s, c, race);
 }
@@ -469,10 +535,15 @@ function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
    היריב כבר ענה. evaluate מחזיר את הערך כשהתור של היריב, ולכן אינו
    מתאים לעלה. */
 function leafValue(s, c, race) {
+  if (_variant !== "turkish") {
+    if (s.off[c] === 15) return winKind(s, c);
+    if (s.off[-c] === 15) return -winKind(s, -c);
+    if (isRace(s)) return raceEquity(s, c, true);
+    if (gamNet()) return gamEquity(s, c);
+    if (evalNet()) return netValue(s, c);
+  }
   if (s.off[c] === 15) return 1;
   if (s.off[-c] === 15) return 0;
-  if (_variant !== "turkish" && isRace(s)) return raceWinProb(s, c, true);
-  if (evalNet() && _variant !== "turkish") return netValue(s, c);
   return evaluate(s, c, race);
 }
 
@@ -837,8 +908,14 @@ const RACE_GAP_SLOPE = 0.68;
 
 function probLossFromGap(gap, race, approxRace) {
   if (gap <= 0) return 0;
-  /* ערכי הרשת הם הסתברויות ניצחון, ולכן ההפרש הוא ההפסד עצמו — בלי
-     שום כיול מתווך. סולם הציון של pubeval דורש את הסיגמואידים שלמטה. */
+  /* עם רשת המארסים ההפרש הוא בנקודות שווי. סולם הציון וה-PR בנויים
+     על הפסד הסתברות, והיחס המקובל הוא ששווי שווה כשתי הסתברויות
+     (ניצחון +1 מול הפסד -1), ולכן חלוקה בשתיים. */
+  if (gamNet() && _variant !== "turkish") {
+    const g = (approxRace ? gap * RACE_GAP_SLOPE : gap) / 2;
+    return Math.min(1, g);
+  }
+  /* ערכי הרשת בת הפלט היחיד הם הסתברויות, וההפרש הוא ההפסד עצמו. */
   if (evalNet() && _variant !== "turkish") {
     return Math.min(1, approxRace ? gap * RACE_GAP_SLOPE : gap);
   }
@@ -1156,6 +1233,19 @@ function raceWinProb(state, color, onRoll) {
   return 1 / (1 + Math.exp(-(1.65 / Math.sqrt(my + opp)) * lead));
 }
 
+/* השווי בנקודות במרוץ.
+   אחרי שצד הוריד חייל אחד מארס כבר אינו אפשרי, ואז 2p-1 הוא מדויק
+   בדיוק כמו ההסתברות. כשאיש עוד לא הוריד, מארס עדיין אפשרי והמסד
+   אינו יודע לחשב אותו — אבל נמדד על 1,200 משחקים: מתוך 245 מרוצים
+   שהתחילו כך, רק 5 נגמרו במארס, כלומר 2.0%, וכולם בפערים של כ-71
+   פיפ. לעומת זאת הרשת טועה במרוץ ב-13 נקודות אחוז בהסתברות עצמה
+   (78.1% אמיתי מול 64.5% שלה). לכן המודל המדויק עדיף גם במחיר
+   ההתעלמות מאותם 2%.
+   התיקון הנכון הוא תוספת למסד שתחשב גם את הסתברות המארס. */
+function raceEquity(state, color, onRoll) {
+  return 2 * raceWinProb(state, color, onRoll) - 1;
+}
+
 /* ==========================================================================
    קוביית הכפלה — החלטת AI: האם להכפיל, והאם לקבל הכפלה
    ========================================================================== */
@@ -1165,10 +1255,12 @@ function raceWinProb(state, color, onRoll) {
 function winProbability(state, color, onRoll = true) {
   /* מרוץ — חישוב; קשר — הרשת. הרשת חלשה במרוץ (ראו ההערה למעלה). */
   if (_variant !== "turkish" && isRace(state)) return raceWinProb(state, color, onRoll);
-  if (evalNet() && _variant !== "turkish") {
+  if (_variant !== "turkish") {
     if (state.off[color] === 15) return 1;
     if (state.off[-color] === 15) return 0;
-    return onRoll ? netValue(state, color) : 1 - netValue(state, -color);
+    /* הפלט הראשון של רשת המארסים הוא בדיוק הסתברות הניצחון */
+    if (gamNet()) return onRoll ? gamOut(state, color)[0] : 1 - gamOut(state, -color)[0];
+    if (evalNet()) return onRoll ? netValue(state, color) : 1 - netValue(state, -color);
   }
   const ev = evaluate(state, color);
   /* מכויל ב-rollout על 300 עמדות. המדדים אנטי-סימטריים בכוונה: ציון
@@ -1193,7 +1285,7 @@ function shouldDouble(state, color, onRoll = true, cubeOwner = 0) {
   /* ההחלטה נגזרת ממודל שווי הקוביה שלמטה, ולא מסף קבוע — כך שההחלטה
      של המחשב והדירוג שהשחקן מקבל נובעים מאותו חישוב. במודל הזה נקודת
      ההכפלה היא 72.7% ונקודת הקבלה 20.4% (קוביה במרכז). */
-  const wp = winProbability(state, color, onRoll);
+  const wp = cubeProb(state, color, onRoll);
   const own = cubeOwner === 0 ? 0 : (cubeOwner === color ? 1 : -1);
   return {
     shouldDouble: Math.min(1, 2 * cubeEquity(wp, -1)) > cubeEquity(wp, own),
@@ -1214,6 +1306,24 @@ function shouldDouble(state, color, onRoll = true, cubeOwner = 0) {
    השווי לינארי בין נקודות הקבלה המקובלות). מקדם החיות 0.68 הוא הערך
    המקובל למשחק כסף. */
 const CUBE_LIFE = 0.68;
+
+/* ההסתברות שמוזנת למודל הקוביה.
+   מודל Janowski בנוי על משחק בלי מארסים, שבו השווי הוא 2p-1. עם
+   מארסים השווי שונה לגמרי: עמדה עם 60% ניצחון ושליש מארסים שווה
+   הרבה יותר מ-0.2 נקודות. לכן מוזנת ההסתברות שהייתה נותנת את אותו
+   שווי במשחק בלי מארסים — p = (E+1)/2 — וכך שווי זהה מוביל להחלטת
+   קוביה זהה. זה קירוב: מודל קוביה שמכיר מארסים במפורש הוא השלב
+   הבא, אבל ההתעלמות המוחלטת מהם הייתה שגיאה גדולה בהרבה. */
+function cubeProb(state, color, onRoll) {
+  if (_variant !== "turkish" && gamNet()) {
+    /* במרוץ עוברים דרך raceEquity כמו כל שאר המנוע: שם המסד מדויק
+       והרשת חלשה. בלי השורה הזו מרוץ עם 78% ניצחון קיבל 64.5%. */
+    const e = isRace(state) ? raceEquity(state, color, onRoll)
+            : onRoll ? gamEquity(state, color) : -gamEquity(state, -color);
+    return Math.max(0, Math.min(1, (e + 1) / 2));
+  }
+  return winProbability(state, color, onRoll);
+}
 
 /* own: 1 = הקוביה בידי, -1 = בידי היריב, 0 = במרכז.
    השווי ביחידות ערך הקוביה הנוכחי, מנקודת מבטו של בעל ההסתברות p. */
@@ -1242,7 +1352,7 @@ function cubeGradeOf(err) {
 /* החלטת הצעה: האם היה נכון להכפיל. color נמצא לפני ההטלה שלו.
    cubeOwner: 0 מרכז, אחרת הצבע שמחזיק. doubled: מה שנעשה בפועל. */
 function rateCubeOffer(state, color, cubeOwner, cube, doubled) {
-  const p = winProbability(state, color, true);
+  const p = cubeProb(state, color, true);
   const own = cubeOwner === 0 ? 0 : (cubeOwner === color ? 1 : -1);
   const eKeep = cubeEquity(p, own);
   /* אחרי ההכפלה הקוביה עוברת ליריב ומכפילה את ערכה. אם השווי עובר
@@ -1265,7 +1375,7 @@ function rateCubeOffer(state, color, cubeOwner, cube, doubled) {
 /* החלטת תגובה: האם היה נכון לקבל. color הוא מי שהוצעה לו ההכפלה,
    והוא אינו על התור — המכפיל יטיל אחרי הקבלה. cube הוא הערך שלפני. */
 function rateCubeTake(state, color, cube, took) {
-  const q = winProbability(state, color, false);
+  const q = cubeProb(state, color, false);
   const eTake = 2 * cubeEquity(q, 1);               // המקבל מחזיק בקוביה
   const ePass = -1;
   const right = eTake > ePass;

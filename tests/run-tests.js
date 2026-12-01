@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const src = ["js/eval-net.js", "js/rules.js", "js/engine.js"]
+const src = ["js/eval-net.js", "js/eval-gammon.js", "js/rules.js", "js/engine.js"]
   .map(f => fs.readFileSync(path.join(__dirname, "..", f), "utf8"))
   .join("\n");
 const ctx = { console, Math, Float64Array, Float32Array, Array, JSON, Map, Set, Date };
@@ -19,7 +19,7 @@ const {
   classifyRoll, relocateSingleMoves, isBlocked, aiChooseDouble, aiRelocate,
   chooseAiTurn, probLossFromScore, LEVEL_LOSS, openingEntry, moveNotation,
   winProbability, raceWinProb, warmBearoff, boEncode, boDist, boRaceP, evalNet,
-  shotsAgainst, countShots, ownCount,
+  shotsAgainst, countShots, ownCount, gamNet, gamOut, gamEquity, cubeProb, equityOf,
 } = vm.runInContext(`({
   WHITE, BLACK, initialState, cloneState, pipCount, generateTurns,
   uniqueFinalStates, legalSingleMoves, applyMove, isRace, evaluate,
@@ -27,7 +27,7 @@ const {
   classifyRoll, relocateSingleMoves, isBlocked, aiChooseDouble, aiRelocate,
   chooseAiTurn, probLossFromScore, LEVEL_LOSS, openingEntry, moveNotation,
   winProbability, raceWinProb, warmBearoff, boEncode, boDist, boRaceP, evalNet,
-  shotsAgainst, countShots, ownCount,
+  shotsAgainst, countShots, ownCount, gamNet, gamOut, gamEquity, cubeProb, equityOf,
 })`, ctx);
 
 let failed = 0;
