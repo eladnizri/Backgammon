@@ -46,7 +46,9 @@ try {
 
 const roll = () => [1 + (Math.random() * 6 | 0), 1 + (Math.random() * 6 | 0)];
 
-const BENCH_EVERY = 10000, BENCH_GAMES = 600;
+/* פחות מדידות וגדולות יותר. 600 משחקים נותנים ±0.12 נקודות למשחק,
+   וזה הסתיר את השיפור האמיתי בריצה הקודמת; 1500 נותנים ±0.077. */
+const BENCH_EVERY = 20000, BENCH_GAMES = 1500;
 
 /* ---------------- קידוד הלוח ----------------
    זהה לרשת הקודמת: לכל נקודה שמונה יחידות, בשיטת TD-Gammon, מסודרות
@@ -252,6 +254,11 @@ function train(games, H, alpha, lambda, outPath, resumeFrom) {
   const tr = makeTraces(H);
   const value = makeEvaluator(net);
   const grad = makeEvaluator(net);
+  /* עוגן המדידה: עותק מוקפא של הרשת כפי שהיא בתחילת הריצה.
+     מדידה מול יריב קבוע וחלש מגיעה לרוויה ומסתירה שיפור אמיתי —
+     זה בדיוק מה שקרה כשמדדנו מול הרשת הישנה. */
+  const anchor = { H, w1: net.w1.slice(), b1: net.b1.slice(),
+                   w2: net.w2.slice(), b2: net.b2.slice(), outs: N_OUT, games: base };
   const y = new Float64Array(N_OUT), yNext = new Float64Array(N_OUT),
         delta = new Float64Array(N_OUT), target = new Float64Array(N_OUT);
   const t0 = Date.now();
@@ -289,14 +296,13 @@ function train(games, H, alpha, lambda, outPath, resumeFrom) {
 
     if ((g + 1) % BENCH_EVERY === 0) {
       const total = base + g + 1;
-      const b = benchmark(net, BENCH_GAMES);
+      const b = benchmark(net, BENCH_GAMES, anchor);
       log.push({ games: total, winRate: b.winRate, ppg: b.ppg, gammonRate: b.gammonRate });
-      const se = Math.sqrt(b.winRate * (1 - b.winRate) / BENCH_GAMES);
       const mark = b.ppg > bestSeen ? "  <- best" : "";
       if (b.ppg > bestSeen) { bestSeen = b.ppg; save(net, bestPath, total, log); }
       console.log(`${String(total).padStart(7)} games  ${((Date.now() - t0) / 60000).toFixed(1)} min` +
-        `  מול הרשת הנוכחית: ${(100 * b.winRate).toFixed(1)}% ± ${(100 * 1.96 * se).toFixed(1)}%` +
-        `  ·  נקודות למשחק ${b.ppg >= 0 ? "+" : ""}${b.ppg.toFixed(3)}` +
+        `  מול העוגן (${anchor.games}): ${(100 * b.winRate).toFixed(1)}%` +
+        `  ·  נקודות למשחק ${b.ppg >= 0 ? "+" : ""}${b.ppg.toFixed(3)} ± ${b.ci.toFixed(3)}` +
         `  ·  מארסים ${(100 * b.gammonRate).toFixed(0)}%${mark}`);
       save(net, outPath, total, log);
     }
@@ -329,9 +335,10 @@ function basePick(finals, c) {
   return best;
 }
 
-function benchmark(net, n) {
+function benchmark(net, n, opp) {
   const value = makeEvaluator(net);
-  let wins = 0, played = 0, pts = 0, gammons = 0;
+  const oppValue = opp ? makeEvaluator(opp) : null;
+  let wins = 0, played = 0, pts = 0, sq = 0, gammons = 0;
   for (let g = 0; g < n; g++) {
     const netIsWhite = g % 2 === 0;
     let s = initialState(), c = WHITE, winner = null;
@@ -339,7 +346,8 @@ function benchmark(net, n) {
       const finals = uniqueFinalStates(generateTurns(s, c, roll()));
       if (finals.length) {
         s = ((c === WHITE) === netIsWhite) ? bestMove(finals, c, value).state
-          : (BASE_NET ? basePick(finals, c).state : pubevalPick(finals, c, s));
+          : (oppValue ? bestMove(finals, c, oppValue).state
+            : BASE_NET ? basePick(finals, c).state : pubevalPick(finals, c, s));
       }
       if (s.off[WHITE] === 15) { winner = WHITE; break; }
       if (s.off[BLACK] === 15) { winner = BLACK; break; }
@@ -350,9 +358,14 @@ function benchmark(net, n) {
     const k = winKind(s, winner);
     if (k >= 2) gammons++;
     const netWon = winner === (netIsWhite ? WHITE : BLACK);
-    if (netWon) { wins++; pts += k; } else pts -= k;
+    const p = netWon ? k : -k;
+    if (netWon) wins++;
+    pts += p; sq += p * p;
   }
-  return { winRate: played ? wins / played : 0, ppg: played ? pts / played : 0,
+  const ppg = played ? pts / played : 0;
+  const sd = played ? Math.sqrt(Math.max(0, sq / played - ppg * ppg)) : 0;
+  return { winRate: played ? wins / played : 0, ppg,
+           ci: played ? 1.96 * sd / Math.sqrt(played) : 0,
            gammonRate: played ? gammons / played : 0 };
 }
 function pubevalPick(finals, c, from) {
