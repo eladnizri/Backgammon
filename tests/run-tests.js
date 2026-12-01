@@ -19,6 +19,7 @@ const {
   classifyRoll, relocateSingleMoves, isBlocked, aiChooseDouble, aiRelocate,
   chooseAiTurn, probLossFromScore, LEVEL_LOSS, openingEntry, moveNotation,
   winProbability, raceWinProb, warmBearoff, boEncode, boDist, boRaceP, evalNet,
+  shotsAgainst, countShots, ownCount,
 } = vm.runInContext(`({
   WHITE, BLACK, initialState, cloneState, pipCount, generateTurns,
   uniqueFinalStates, legalSingleMoves, applyMove, isRace, evaluate,
@@ -26,6 +27,7 @@ const {
   classifyRoll, relocateSingleMoves, isBlocked, aiChooseDouble, aiRelocate,
   chooseAiTurn, probLossFromScore, LEVEL_LOSS, openingEntry, moveNotation,
   winProbability, raceWinProb, warmBearoff, boEncode, boDist, boRaceP, evalNet,
+  shotsAgainst, countShots, ownCount,
 })`, ctx);
 
 let failed = 0;
@@ -302,6 +304,53 @@ console.log("מסד ההוצאה מול אורקל עצמאי:");
   }
   assert(r.failures.length === 0,
     `${r.checked} התפלגויות מול האורקל — הפרש מרבי ${r.worst.toExponential(2)}, סף ${r.TOL.toExponential(0)}`);
+}
+
+console.log("ספירת חיילים חשופים:");
+{
+  /* המדד הוא כמה מ-36 ההטלות מאפשרות ליריב להכות — ולכן הוא חסום
+     ב-36. הגרסה הקודמת חיברה את הספירה של כל חייל חשוף בנפרד
+     והגיעה ל-112, ומשפט ההסבר הציג "112 דרכי פגיעה מתוך 36". */
+  const mk = (w, b) => {
+    const s = initialState();
+    s.points = new Array(24).fill(0); s.bar = { 1: 0, "-1": 0 }; s.off = { 1: 0, "-1": 0 };
+    let W = 0, B = 0;
+    for (const k in w) { s.points[k] = w[k]; W += w[k]; }
+    for (const k in b) { s.points[k] = -b[k]; B += b[k]; }
+    s.off[WHITE] = 15 - W; s.off[BLACK] = 15 - B;
+    return s;
+  };
+  assert(shotsAgainst(initialState(), WHITE) === 0, "בעמדת הפתיחה אין חיילים חשופים");
+  assert(shotsAgainst(mk({ 10: 2, 20: 2 }, { 9: 1, 23: 2 }), WHITE) === 0, "בלי חיילים חשופים — אפס");
+  assert(shotsAgainst(mk({ 10: 1, 20: 2 }, { 9: 1, 23: 2 }), WHITE) === 11,
+    "חייל חשוף במרחק 1 מחייל יחיד — 11 הטלות מתוך 36");
+
+  /* על עמדות אקראיות: לעולם לא מעל 36, ולעולם לא יותר מסכום
+     הספירות הפרטניות (שם כל הטלה שפוגעת בכמה נספרת כמה פעמים). */
+  let seed = 4242;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  let overMax = 0, overSum = 0, maxSeen = 0;
+  for (let t = 0; t < 300; t++) {
+    const s = initialState();
+    s.points = new Array(24).fill(0); s.bar = { 1: 0, "-1": 0 }; s.off = { 1: 0, "-1": 0 };
+    for (const c of [WHITE, BLACK]) {
+      let left = 15;
+      while (left > 0) {
+        const i = Math.floor(rnd() * 24);
+        if (s.points[i] * -c > 0) { left--; s.off[c]++; continue; }
+        const n = Math.min(left, 1 + Math.floor(rnd() * 3));
+        s.points[i] += c * n; left -= n;
+      }
+    }
+    const d = shotsAgainst(s, WHITE);
+    let sum = 0;
+    for (let i = 0; i < 24; i++) if (ownCount(s, i, WHITE) === 1) sum += countShots(s, i, BLACK);
+    if (d > 36) overMax++;
+    if (d > sum) overSum++;
+    if (d > maxSeen) maxSeen = d;
+  }
+  assert(overMax === 0, `300 עמדות אקראיות — אף אחת לא חרגה מ-36 (המרבי שנצפה ${maxSeen})`);
+  assert(overSum === 0, "הספירה לעולם אינה גדולה מסכום הספירות הפרטניות");
 }
 
 console.log("שש-בש טורקי — סיווג זריקות:");

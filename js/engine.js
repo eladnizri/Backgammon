@@ -98,12 +98,24 @@ function madePointsCount(s, c) {
   return n;
 }
 
-function totalShotsAgainst(s, c) {
-  let t = 0;
-  for (let i = 0; i < 24; i++) {
-    if (ownCount(s, i, c) === 1) t += countShots(s, i, -c);
+/* כמה מ-36 ההטלות מאפשרות ליריב להכות לפחות חייל חשוף אחד שלי.
+   זה המדד המקובל בשש-בש ("השארת 14 שוטים"), והוא חסום ב-36.
+   הגרסה הקודמת חיברה את countShots על כל חייל חשוף בנפרד, וכך
+   ספרה פעמיים כל הטלה שפוגעת ביותר מאחד — חמישה חיילים חשופים
+   נתנו 112, ועם זה גם משפט הסבר שאמר "112 דרכי פגיעה מתוך 36". */
+function shotsAgainst(s, c) {
+  const blots = [];
+  for (let i = 0; i < 24; i++) if (ownCount(s, i, c) === 1) blots.push(i);
+  if (!blots.length) return 0;
+  let n = 0;
+  for (let d1 = 1; d1 <= 6; d1++) {
+    for (let d2 = d1; d2 <= 6; d2++) {
+      let hit = false;
+      for (const b of blots) if (rollHits(s, -c, b, d1, d2)) { hit = true; break; }
+      if (hit) n += d1 === d2 ? 1 : 2;
+    }
   }
-  return t;
+  return n;
 }
 
 /* ==========================================================================
@@ -679,7 +691,7 @@ function gradeForScore(score) {
 
 function turnFeatures(s, c) {
   return {
-    shots: totalShotsAgainst(s, c),
+    shots: shotsAgainst(s, c),
     oppBar: s.bar[-c],
     off: s.off[c],
     points: madePointsCount(s, c),
