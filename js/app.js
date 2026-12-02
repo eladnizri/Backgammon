@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.50";
+const APP_VERSION = "1.0.51";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -3117,7 +3117,7 @@ const APP_VERSION = "1.0.50";
         Game.phase = "playerRoll";
         Sfx.place();
         status(`${Game.oppName} מקבל — ההכפלה עומדת על ×${Game.cube}`);
-        updateButtons(); render();
+        render(); armAutoRoll();
         break;
 
       /* היריב סירב להכפלה — אנחנו ניצחנו */
