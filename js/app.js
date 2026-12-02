@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.51";
+const APP_VERSION = "1.0.52";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -3666,6 +3666,12 @@ const APP_VERSION = "1.0.51";
     const r = rateTurn(Game.turnStart, Game.me, Game.dice, Game.state);
     r.turn = 1; r.dice = Game.dice.slice();
     r.before = Game.turnStart; r.myMoves = Game.prefix.slice(); r.myAfter = Game.state; r.color = Game.me;
+    /* באקדמיה תמיד שמור את המהלך הטוב — גם אם שיחקת מושלם, כדי להציג */
+    if (!r.bestMoves && !r.forced) {
+      const tr = generateTurns(Game.turnStart, Game.me, Game.dice);
+      const finals = uniqueFinalStates(tr);
+      if (finals && finals.length > 0) r.bestMoves = finals[0].moves;
+    }
     a.result = r;
     Game.phase = "idle";
     render();
@@ -3691,15 +3697,16 @@ const APP_VERSION = "1.0.51";
     const stars = starsForScore(r.score);
     const starStr = "⭐".repeat(stars) + "☆".repeat(3 - stars);
     const head = stars === 3 ? "🏆 מושלם!" : stars === 2 ? "👏 יפה מאוד" : stars >= 1 ? "🙂 עברת!" : "😅 נסה שוב";
-    const canCoach = coachAvailable(r);
+    const canCoach = !r.forced && r.bestMoves && r.bestMoves.length > 0;
     const nextUnlocked = a.idx + 1 < 100 && (stars >= 1 || academyUnlocked(a.idx + 1));
+    const coachLabel = stars === 3 ? "🎬 ראה את המהלך (ניחשת נכון!)" : "🎬 הצג את המהלך הטוב ביותר";
     showModal(`
       <h3>${head}</h3>
       <p class="daily-score">${r.score}<span>/100</span></p>
       <p class="acad-result-stars">${starStr}</p>
       <p class="acad-result-info">שלב ${a.idx + 1} מתוך 100</p>
       ${stars === 0 ? `<p class="note">צריך לפחות 60 כדי לעבור לשלב הבא</p>` : ""}
-      ${canCoach ? `<div class="actions"><button class="pill-btn wide gold" id="m-acad-coach">🎬 הצג את המהלך הטוב ביותר</button></div>` : ""}
+      ${canCoach ? `<div class="actions"><button class="pill-btn wide gold" id="m-acad-coach">${coachLabel}</button></div>` : ""}
       <div class="actions">
         <button class="pill-btn wide" id="m-acad-retry">🔄 נסה שוב</button>
         ${nextUnlocked ? `<button class="pill-btn wide gold" id="m-acad-next">▶ שלב ${a.idx + 2}</button>` : ""}
