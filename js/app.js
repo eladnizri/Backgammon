@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.56";
+const APP_VERSION = "1.0.57";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -3000,17 +3000,22 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       try { Game.net.tr.close(); } catch (_) {}
       const tr = makeTransport();
       tr.onMessage = onNetMessage;
-      tr.onStatus = () => {};
+      /* כשהחיבור החדש נסגר שוב — מתזמנים ניסיון נוסף */
+      tr.onStatus = s => { if (s === "closed" && Game.net && !Game.net.closing) setTimeout(netReopen, 1500); };
       await tr.open(room, role);
       if (!Game.net || Game.net.closing) { try { tr.close(); } catch (_) {} return; }
       Game.net.tr = tr;
       Game.net.lastSeen = Date.now();
-      /* מכריזים נוכחות: אורח שעדיין לא התחיל מבקש שוב welcome; אחרת ping */
-      if (Game.net.role === "guest" && !Game.net.started) netSend({ t: "hello", name: myName() });
-      else netSend({ t: "ping" });
+      /* מכריזים נוכחות: אורח שעדיין לא התחיל מבקש שוב welcome; אחרת ping + phase */
+      if (Game.net.role === "guest" && !Game.net.started) {
+        netSend({ t: "hello", name: myName() });
+      } else {
+        /* שולחים ping עם ה-phase הנוכחי כדי שהצד השני יוכל לסנכרן */
+        netSend({ t: "ping", phase: Game.phase });
+      }
       $("#net-warn").hidden = true;
     } catch (_) {
-      /* נשאיר לניסיון הבא (watchTimer / חזרה לפוקוס) */
+      /* נשאיר לניסיון הבא (watchTimer / חזרה לפוקוס / online-event) */
     } finally {
       netReopening = false;
     }
@@ -3026,15 +3031,18 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const tr = makeTransport();
     Game.net = { tr, role, room, lastSeen: Date.now(), started: false };
     tr.onMessage = onNetMessage;
+    /* כשהחיבור נסגר (ניתוק) — מתזמנים חיבור-מחדש */
+    tr.onStatus = s => { if (s === "closed" && Game.net && !Game.net.closing) setTimeout(netReopen, 1500); };
     await tr.open(room, role);
 
     Game.net.hbTimer = setInterval(() => netSend({ t: "ping" }), 3000);
     Game.net.watchTimer = setInterval(() => {
       if (!Game.net || Game.net.closing) return;
-      /* ריפוי-עצמי: אם הערוץ נפל (למשל אחרי שהאפליקציה הייתה ברקע) — פותחים מחדש */
+      /* ריפוי-עצמי: אם הערוץ נפל — פותחים מחדש */
       if (Game.net.tr && !Game.net.tr.isOpen()) { netReopen(); return; }
       if (!Game.net.started) return;
       const gap = Date.now() - Game.net.lastSeen;
+      if (gap >= 15000 && !netReopening) netReopen();   // silence > 15 שניות → ניסיון אקטיבי
       $("#net-warn").hidden = gap < 12000;
     }, 2000);
     return tr;
@@ -3173,6 +3181,26 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         if (Game.net.started) {
           $("#net-warn").hidden = false;
           $("#net-warn-text").textContent = `${Game.oppName} עזב את המשחק`;
+        }
+        break;
+
+      /* ping: היריב חזר לחיים אחרי ניתוק.
+         אם שלח phase ואנחנו תקועים ב-remote — ייתכן שהמשחק תקוע; שולחים nudge */
+      case "ping":
+        if (m.phase && Game.net.started && Game.phase !== "over") {
+          const theirPhase = m.phase;
+          /* אם שניהם ב-remote — אחד מהם צריך להיות ב-move; שולחים ping בחזרה עם phase שלנו */
+          if (Game.phase === "remote" && theirPhase === "remote") {
+            /* שניהם מחכים — לא ניתן לפתור אוטומטית, מציגים אזהרה */
+            $("#net-warn").hidden = false;
+            $("#net-warn-text").textContent = "חיבור חודש — ממתין לסנכרון…";
+            netSend({ t: "ping", phase: Game.phase });
+          } else if (Game.phase === "remote" && (theirPhase === "move" || theirPhase === "idle")) {
+            /* הם במהלך/סיום — נחכה, הם ישלחו את התור שלהם */
+            status("חיבור חודש — ממתין למהלך…");
+          } else if ((Game.phase === "move" || Game.phase === "idle") && theirPhase === "remote") {
+            /* אנחנו צריכים לשחק אבל לא שלחנו — לא נעשה כלום, היריב מחכה */
+          }
         }
         break;
     }
@@ -4526,6 +4554,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       const wasLong = Date.now() - netHiddenAt > 12000;
       if (wasLong || !Game.net.tr.isOpen()) netReopen();
     }
+  });
+  /* רשת חזרה (offline → online) — ניסיון חיבור-מחדש מיידי */
+  window.addEventListener("online", () => {
+    if (Game.net && !Game.net.closing) netReopen();
   });
   window.addEventListener("pageshow", fitBoard);
   /* מדידה חוזרת אחרי שהפריסה והגופנים התייצבו */
