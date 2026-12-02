@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.55";
+const APP_VERSION = "1.0.56";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -921,7 +921,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* האם ההכפלה חוקית כרגע מבחינת השחקן — מול המחשב וגם מול חבר */
   function canDoubleNow() {
     return Game.variant === "regular" && Game.phase === "playerRoll" &&
-      !Game.challenge && !Game.academy &&
+      !Game.challenge && !Game.academy && !Game.daily &&
       (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) && Game.cube < 64;
   }
 
@@ -934,11 +934,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     undoBtn.hidden = !(Game.prefix.length > 0 &&
       (Game.phase === "playerMove" || Game.phase === "confirm" || Game.phase === "relocate"));
     /* רמז — רק מול המחשב, כשיש לשחקן מהלך רגיל לבחור */
-    if (hintBtn) hintBtn.hidden = !(Game.mode === "cpu" && Game.phase === "playerMove" && !Game.challenge && !Game.academy);
+    if (hintBtn) hintBtn.hidden = !(Game.mode === "cpu" && Game.phase === "playerMove" && !Game.challenge && !Game.academy && !Game.daily);
     /* קוביית הכפלה — מוצגת תמיד במשחק רגיל כדי שהמקום בסרגל לא יזוז,
        ופעילה רק לפני ההטלה כשזכות ההכפלה בידי השחקן */
     if (cubeBtn) {
-      cubeBtn.hidden = Game.variant !== "regular" || !!Game.academy;
+      cubeBtn.hidden = Game.variant !== "regular" || !!Game.academy || !!Game.daily;
       const canDouble = canDoubleNow();
       cubeBtn.disabled = !canDouble;
       cubeBtn.classList.toggle("can-double", canDouble);
@@ -967,7 +967,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
      נאסף רק בשש-בש רגיל מול המחשב, כמו דירוג המהלכים, ורק כשההכפלה
      חוקית מבחינת הבעלות והתקרה. מודד בנקודות שווי. */
   function cubeLegalForMe() {
-    return Game.variant === "regular" && Game.mode === "cpu" && !Game.challenge && !Game.academy &&
+    return Game.variant === "regular" && Game.mode === "cpu" && !Game.challenge && !Game.academy && !Game.daily &&
       (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) && Game.cube < 64;
   }
 
@@ -1091,6 +1091,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.gen++;
     Game.challenge = null;
     Game.academy = null;
+    Game.daily = null;
     $("#emoji-btn").hidden = Game.mode !== "online";
     Game.turkishAction = null; Game.naturalDouble = false;
     Game.state = initialState();
@@ -1437,6 +1438,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     if (Game.challenge) return finishChallenge();
     if (Game.academy) return finishAcademy();
+    if (Game.daily) return finishDaily();
 
     Stats.add("turns");
     const entry = {
@@ -2216,6 +2218,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       Game.phase = "idle";
       render(); updateButtons();
       showAcademyResult();
+      return;
+    }
+    if (Game.daily) {
+      Game.phase = "idle";
+      render(); updateButtons();
+      showDailyResult();
       return;
     }
     Game.phase = "ai";
@@ -3727,6 +3735,165 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   $("#btn-academy").onclick = () => { showScreen("academy"); renderAcademyGrid(); };
   $("#academy-back").onclick = () => showScreen("home");
+
+  /* ==================== אתגר יומי ==================== */
+
+  const DAILY_KEY = "shesh-besh-daily-v1";
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+  }
+
+  function dailySave(data) {
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify(data)); } catch (_) {}
+  }
+
+  function dailyLoad() {
+    try { return JSON.parse(localStorage.getItem(DAILY_KEY)) || {}; } catch (_) { return {}; }
+  }
+
+  function todayDailyResult() {
+    const d = dailyLoad();
+    return d.date === todayStr() ? d : null;
+  }
+
+  function dailyLevelIndex() {
+    const msPerDay = 86400000;
+    return Math.floor(Date.now() / msPerDay) % DAILY_LEVELS.length;
+  }
+
+  function renderDailyBtn() {
+    const res = todayDailyResult();
+    const sub = $("#daily-sub");
+    if (!sub) return;
+    if (res) {
+      const stars = "⭐".repeat(res.stars) + "☆".repeat(3 - res.stars);
+      sub.textContent = `שיחקת היום · ${stars}`;
+    } else {
+      sub.textContent = "פוזיציה חדשה כל יום";
+    }
+  }
+
+  function startDailyChallenge() {
+    const idx = dailyLevelIndex();
+    const lv = DAILY_LEVELS[idx];
+
+    netTeardown();
+    Game.mode = "cpu";
+    Game.me = WHITE;
+    Game.silentCoach = false;
+    Game.variant = "regular"; setEngineVariant("regular");
+    Game.oppName = "המחשב";
+    layoutPoints();
+    applyStripColors();
+    setOpponentLabel("אתגר יומי", "🎯");
+    setMeLabel();
+    $("#net-warn").hidden = true;
+    $("#emoji-btn").hidden = true;
+    showScreen("game");
+
+    Game.gen++;
+    stopTimer(); clearTimeout(Game.rollTimer);
+    hideToast(); hideModal(); hideSheet();
+    Game.challenge = null;
+    Game.academy = null;
+    Game.daily = { idx, result: null };
+    Game.state = lv.state;
+    Game.view = lv.state;
+    Game.ratings = []; Game.cubeDecisions = []; Game.log = []; Game.replay = null;
+    Game.coach = null; Game.lastCoach = null;
+    Game.cube = 1; Game.cubeOwner = 0;
+    Game.turnNumber = 0;
+    Game.diceUsed = [];
+    Analytics.track("daily_start", { idx });
+    $("#title-level").textContent = `אתגר יומי · ${todayStr()}`;
+    renderDice(true);
+    beginMoveTurn(lv.dice, Game.gen);
+    status(`🎯 אתגר יומי — יצא <b>${lv.dice[0]}-${lv.dice[1]}</b> — מצא את המהלך הכי טוב`);
+    updateButtons();
+  }
+
+  function finishDaily() {
+    const d = Game.daily;
+    const r = rateTurn(Game.turnStart, Game.me, Game.dice, Game.state);
+    r.turn = 1; r.dice = Game.dice.slice();
+    r.before = Game.turnStart; r.myMoves = Game.prefix.slice(); r.myAfter = Game.state; r.color = Game.me;
+    if (!r.bestMoves && !r.forced) {
+      const tr = generateTurns(Game.turnStart, Game.me, Game.dice);
+      const finals = uniqueFinalStates(tr);
+      if (finals && finals.length > 0) r.bestMoves = finals[0].moves;
+    }
+    d.result = r;
+    Game.phase = "idle";
+    render();
+
+    const stars = starsForScore(r.score);
+    const saved = dailyLoad();
+    if (saved.date !== todayStr() || (stars > (saved.stars || 0))) {
+      dailySave({ date: todayStr(), stars, score: r.score });
+    }
+    renderDailyBtn();
+    Analytics.track("daily_done", { score: r.score, stars });
+    r.score >= 90 ? Sfx.win() : null;
+    showToast(r);
+    setTimeout(() => { if (Game.daily === d && Game.phase === "idle") showDailyResult(); }, 1600);
+  }
+
+  function showDailyResult() {
+    const d = Game.daily;
+    if (!d || !d.result) return;
+    const r = d.result;
+    const stars = starsForScore(r.score);
+    const starStr = "⭐".repeat(stars) + "☆".repeat(3 - stars);
+    const head = stars === 3 ? "🏆 מושלם!" : stars === 2 ? "👏 יפה מאוד" : stars >= 1 ? "🙂 עברת!" : "😅 נסה שוב";
+    const canCoach = !r.forced && r.bestMoves && r.bestMoves.length > 0;
+    const coachLabel = stars === 3 ? "🎬 ראה את המהלך (ניחשת נכון!)" : "🎬 הצג את המהלך הטוב ביותר";
+    const shareText = `🎯 אתגר יומי שש-בש ${todayStr()}\n${starStr} · ${r.score}/100\n6besh.site`;
+    showModal(`
+      <h3>${head}</h3>
+      <p class="daily-score">${r.score}<span>/100</span></p>
+      <p class="acad-result-stars">${starStr}</p>
+      <p class="acad-result-info">אתגר יומי · ${todayStr()}</p>
+      ${canCoach ? `<div class="actions"><button class="pill-btn wide gold" id="m-daily-coach">${coachLabel}</button></div>` : ""}
+      <div class="actions">
+        <button class="pill-btn wide" id="m-daily-share">📤 שתף תוצאה</button>
+        <button class="pill-btn wide" id="m-daily-retry">🔄 נסה שוב</button>
+        <button class="pill-btn wide" id="m-daily-home">חזרה לתפריט</button>
+      </div>`);
+    const coachBtn = $("#m-daily-coach");
+    if (coachBtn) coachBtn.onclick = () => { hideModal(); Game.lastCoach = r; openCoach(); $("#coach-close").textContent = "חזרה לתוצאה"; };
+    $("#m-daily-share").onclick = () => {
+      navigator.clipboard.writeText(shareText).catch(() => {});
+      snack("הועתק ללוח ✓");
+    };
+    $("#m-daily-retry").onclick = () => { hideModal(); startDailyChallenge(); };
+    $("#m-daily-home").onclick = () => { Game.daily = null; hideModal(); showScreen("home"); renderDailyBtn(); };
+  }
+
+  $("#btn-daily").onclick = () => {
+    const res = todayDailyResult();
+    if (res) {
+      const stars = "⭐".repeat(res.stars) + "☆".repeat(3 - res.stars);
+      const shareText = `🎯 אתגר יומי שש-בש ${todayStr()}\n${stars} · ${res.score}/100\n6besh.site`;
+      showModal(`
+        <h3>🎯 אתגר יומי</h3>
+        <p class="daily-score">${res.score}<span>/100</span></p>
+        <p class="acad-result-stars">${stars}</p>
+        <p class="acad-result-info">כבר שיחקת היום! חזור מחר לאתגר חדש.</p>
+        <div class="actions">
+          <button class="pill-btn wide gold" id="m-daily2-share">📤 שתף תוצאה</button>
+          <button class="pill-btn wide" id="m-daily2-retry">🔄 שחק שוב</button>
+        </div>`);
+      $("#m-daily2-share").onclick = () => {
+        navigator.clipboard.writeText(shareText).catch(() => {});
+        snack("הועתק ללוח ✓");
+        hideModal();
+      };
+      $("#m-daily2-retry").onclick = () => { hideModal(); startDailyChallenge(); };
+    } else {
+      startDailyChallenge();
+    }
+  };
 
   /* ---------- אימוג'י מול חבר ---------- */
 
