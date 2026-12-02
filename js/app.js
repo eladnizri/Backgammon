@@ -1,6 +1,7 @@
 "use strict";
 
-const APP_VERSION = "1.0.52";
+const APP_VERSION = "1.0.53";
+const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
    app.js — ממשק המשתמש ובקרת המשחק.
@@ -3545,7 +3546,11 @@ const APP_VERSION = "1.0.52";
 
   function academyData() {
     const st = Profiles.active().stats;
-    st.academy = st.academy || { levels: {} };
+    st.academy = st.academy || { levels: {}, version: ACADEMY_VERSION };
+    if (st.academy.version !== ACADEMY_VERSION) {
+      st.academy = { levels: {}, version: ACADEMY_VERSION };
+      Profiles.save();
+    }
     return st.academy;
   }
 
