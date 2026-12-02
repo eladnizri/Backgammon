@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.54";
+const APP_VERSION = "1.0.55";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -938,7 +938,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     /* קוביית הכפלה — מוצגת תמיד במשחק רגיל כדי שהמקום בסרגל לא יזוז,
        ופעילה רק לפני ההטלה כשזכות ההכפלה בידי השחקן */
     if (cubeBtn) {
-      cubeBtn.hidden = Game.variant !== "regular";
+      cubeBtn.hidden = Game.variant !== "regular" || !!Game.academy;
       const canDouble = canDoubleNow();
       cubeBtn.disabled = !canDouble;
       cubeBtn.classList.toggle("can-double", canDouble);
