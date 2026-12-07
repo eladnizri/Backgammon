@@ -289,10 +289,10 @@ class PeerTransport {
 
   isOpen() {
     if (!this.peer || this.peer.destroyed) return false;
-    /* המארח נחשב פתוח כל עוד הוא רשום אצל המתווך, גם לפני שהאורח הגיע.
-       האורח תלוי בחיבור עצמו — וכך הוא זה שיוזם חיבור-מחדש אם הוא נפל. */
-    if (this.role === "guest") return !!(this.conn && this.conn.open);
-    return true;
+    /* אם יש חיבור פעיל — בודקים שהוא אכן פתוח (conn.open יהפוך false אחרי ניתוק).
+       אם אין חיבור כלל, המארח "מוכן" (ממתין לאורח) והאורח לא (ניסיון חיבור נכשל). */
+    if (this.conn) return this.conn.open;
+    return this.role === "host";
   }
 
   send(msg) {

@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.57";
+const APP_VERSION = "1.0.58";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -3042,7 +3042,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       if (Game.net.tr && !Game.net.tr.isOpen()) { netReopen(); return; }
       if (!Game.net.started) return;
       const gap = Date.now() - Game.net.lastSeen;
-      if (gap >= 15000 && !netReopening) netReopen();   // silence > 15 שניות → ניסיון אקטיבי
+      if (gap >= 10000 && !netReopening) netReopen();   // silence > 10 שניות → ניסיון אקטיבי
       $("#net-warn").hidden = gap < 12000;
     }, 2000);
     return tr;
@@ -4551,7 +4551,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (document.hidden) { netHiddenAt = Date.now(); return; }
     fitBoardSoon();
     if (Game.net && !Game.net.closing) {
-      const wasLong = Date.now() - netHiddenAt > 12000;
+      /* 3 שניות ברקע מספיקות כדי שמובייל יקפיא WebSocket */
+      const wasLong = Date.now() - netHiddenAt > 3000;
       if (wasLong || !Game.net.tr.isOpen()) netReopen();
     }
   });

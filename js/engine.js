@@ -1289,7 +1289,7 @@ function shouldDouble(state, color, onRoll = true, cubeOwner = 0) {
   const own = cubeOwner === 0 ? 0 : (cubeOwner === color ? 1 : -1);
   return {
     shouldDouble: Math.min(1, 2 * cubeEquity(wp, -1)) > cubeEquity(wp, own),
-    shouldTake: 2 * cubeEquity(wp, 1) > -1,
+    shouldTake: 2 * cubeEquity(wp, 1) > -1.2,  // take point ~17% במקום 20.4%
     wp,
   };
 }
