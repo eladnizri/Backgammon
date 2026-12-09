@@ -371,8 +371,15 @@ function gamEquity(s, c) {
 function gamAfterMove(s, c) {
   if (s.off[c] === 15) return winKind(s, c);        // 1 / 2 / 3 נקודות
   if (s.off[-c] === 15) return -winKind(s, -c);
-  return -equityOf(gamOut(s, -c));
+  const o = gamOut(s, -c);
+  /* o[1], o[2] הם המארסים של היריב, כלומר הפסדי המארס של c */
+  return -(2 * o[0] + AI_GAMMON_FEAR.now * (o[1] + o[2]) - o[3] - o[4] - 1);
 }
+
+/* הרשת מגזימה בסיכוי להפסיד במארס, והמחשב ויתר על ניצחונות כדי לברוח
+   ממנו. בבחירת המהלך של המחשב בלבד הפסד מארס שוקל 75%; המאמן ממשיך
+   לדרג את השחקן בשווי המלא. */
+const AI_GAMMON_FEAR = { now: 1, ai: 0.75 };
 
 /* הסתברות הניצחון של c בעמדה s כשתורו של c להטיל */
 function netValue(s, c) {
@@ -445,6 +452,12 @@ const CHAMPION_WIDTH = 0.02;
 /* avgSoFar = ממוצע ציוני המהלכים הלא-כפויים של המחשב עד כה במשחק (או null).
    מאפשר לכוון: אם המחשב שיחק חזק מדי מהטווח — הפעם ישחק חלש יותר, ולהפך. */
 function chooseAiTurn(state, color, dice, level, turnsResult, avgSoFar) {
+  AI_GAMMON_FEAR.now = AI_GAMMON_FEAR.ai;
+  try { return chooseAiTurnInner(state, color, dice, level, turnsResult, avgSoFar); }
+  finally { AI_GAMMON_FEAR.now = 1; }
+}
+
+function chooseAiTurnInner(state, color, dice, level, turnsResult, avgSoFar) {
   const tr = turnsResult || generateTurns(state, color, dice);
   const finals = uniqueFinalStates(tr);
   if (finals.length === 1) { finals[0].aiScore = null; return finals[0]; }  // כפוי — לא נספר
