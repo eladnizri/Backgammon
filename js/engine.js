@@ -282,7 +282,8 @@ function evalNet() {
    "לפחות שניים", "לפחות שלושה" ועוד (n-3)/2 לעודף, לשני הצדדים.
    הנקודות מסודרות לפי מרחקן מהבית של מי שתורו, ולכן אותו קידוד משרת
    את שני הצבעים. */
-const _nx = new Float64Array(NET_IN);
+const NET_FX = 17;                                 // ראו netFeatures
+const _nx = new Float64Array(NET_IN + NET_FX);
 const _nz = [];
 function netEncode(s, c) {
   _nx.fill(0);
@@ -312,6 +313,83 @@ function netEncode(s, c) {
   for (let k = 0; k < NET_IN; k++) if (_nx[k] !== 0) _nz.push(k);
 }
 
+/* ---- קלטים מחושבים לרשת המארסים ----
+   מיקום החיילים לבדו מחייב את הרשת להסיק לבד דברים כמו "כמה יריות
+   יש עליי" או "כמה רחוק אני מלהיכנס הביתה". כאן הם מחושבים מראש,
+   כמו ב-GNU Backgammon. אותה פונקציה משמשת את tools/train-gammon.js,
+   ולכן הקידוד באימון ובאפליקציה זהה. 8 קלטים לכל צד ועוד דגל מרוץ. */
+
+/* ספירת יריות מהירה, בקואורדינטות פיפ של התוקף (25 = בר). בודקת
+   חסימות בנקודות הביניים; את חוקי הכניסה מהבר היא מקרבת. */
+const _fxA = new Int8Array(26), _fxB = new Uint8Array(26), _fxBlots = [];
+function fxShots(s, c) {
+  const a = -c;
+  _fxBlots.length = 0;
+  for (let q = 0; q < 26; q++) { _fxA[q] = 0; _fxB[q] = 0; }
+  for (let i = 0; i < 24; i++) {
+    const q = pipOf(i, a);
+    _fxA[q] = ownCount(s, i, a);
+    const m = ownCount(s, i, c);
+    if (m >= 2) _fxB[q] = 1;
+    else if (m === 1) _fxBlots.push(q);
+  }
+  if (!_fxBlots.length) return 0;
+  _fxA[25] = s.bar[a];
+  const fromBar = s.bar[a] > 0, manyOnBar = s.bar[a] >= 2;
+  let n = 0;
+  for (let d1 = 1; d1 <= 6; d1++) {
+    for (let d2 = d1; d2 <= 6; d2++) {
+      let hit = false;
+      for (let p = fromBar ? 25 : 24; p >= 1 && !hit; p--) {
+        if (!_fxA[p] || (fromBar && p !== 25)) continue;
+        for (const q of _fxBlots) {
+          const dist = p - q;
+          if (dist <= 0) continue;
+          if (d1 !== d2) {
+            if (dist === d1 || dist === d2) { hit = true; break; }
+            if (dist === d1 + d2 && !manyOnBar &&
+                (!_fxB[p - d1] || !_fxB[p - d2])) { hit = true; break; }
+          } else if (dist % d1 === 0 && dist / d1 <= 4) {
+            let ok = true;
+            for (let j = 1; j < dist / d1; j++) if (_fxB[p - d1 * j]) { ok = false; break; }
+            if (ok) { hit = true; break; }
+          }
+        }
+      }
+      if (hit) n += d1 === d2 ? 1 : 2;
+    }
+  }
+  return n;
+}
+
+function fxSide(s, c, x, o) {
+  let back = s.bar[c], rear = s.bar[c] ? 25 : 0, outside = s.bar[c], toHome = s.bar[c] * 19;
+  let home = 0, run = 0, prime = 0;
+  for (let p = 1; p <= 24; p++) {
+    const i = c === WHITE ? p - 1 : 24 - p;
+    const m = ownCount(s, i, c);
+    if (m >= 2) { run++; if (run > prime) prime = run; if (p <= 6) home++; } else run = 0;
+    if (!m) continue;
+    if (p > rear) rear = p;
+    if (p >= 19) back += m;
+    if (p > 6) { outside += m; toHome += m * (p - 6); }
+  }
+  x[o] = pipCount(s, c) / 150;
+  x[o + 1] = fxShots(s, c) / 36;
+  x[o + 2] = prime / 6;
+  x[o + 3] = home / 6;
+  x[o + 4] = Math.min(1, back / 4);
+  x[o + 5] = rear / 25;
+  x[o + 6] = outside / 15;
+  x[o + 7] = toHome / 100;
+}
+
+function netFeatures(s, c, x, o) {
+  fxSide(s, c, x, o);
+  fxSide(s, -c, x, o + 8);
+  x[o + 16] = isRace(s) ? 1 : 0;
+}
+
 /* ==========================================================================
    רשת המארסים — חמישה פלטים, והשווי בנקודות
    ==========================================================================
@@ -328,8 +406,9 @@ let _ngam = null;
 function gamNet() {
   if (_ngam) return _ngam;
   const d = (typeof NET_GAMMON !== "undefined") ? NET_GAMMON : null;
-  if (!d || d.inputs !== NET_IN || d.outputs !== NG_OUT) return null;
-  _ngam = { H: d.hidden, w1: Float64Array.from(d.w1), b1: Float64Array.from(d.b1),
+  if (!d || (d.inputs !== NET_IN && d.inputs !== NET_IN + NET_FX) || d.outputs !== NG_OUT) return null;
+  _ngam = { H: d.hidden, nin: d.inputs, fx: d.inputs > NET_IN,
+            w1: Float64Array.from(d.w1), b1: Float64Array.from(d.b1),
             w2: Float64Array.from(d.w2), b2: Float64Array.from(d.b2) };
   return _ngam;
 }
@@ -342,10 +421,12 @@ const _ngh = new Float64Array(128);
 function gamOut(s, c) {
   const net = gamNet();
   netEncode(s, c);
+  if (net.fx) netFeatures(s, c, _nx, NET_IN);
   for (let j = 0; j < net.H; j++) {
     let z = net.b1[j];
-    const row = j * NET_IN;
+    const row = j * net.nin;
     for (let t = 0; t < _nz.length; t++) z += net.w1[row + _nz[t]] * _nx[_nz[t]];
+    if (net.fx) for (let k = NET_IN; k < net.nin; k++) z += net.w1[row + k] * _nx[k];
     _ngh[j] = 1 / (1 + Math.exp(-z));
   }
   for (let o = 0; o < NG_OUT; o++) {

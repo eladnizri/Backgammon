@@ -28,12 +28,12 @@ const vm = require("vm");
 const ROOT = path.join(__dirname, "..");
 const src = ["js/rules.js", "js/engine.js"]
   .map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
-const ctx = { console, Math, Float64Array, Float32Array, Array, JSON, Map, Set, Date };
+const ctx = { console, Math, Float64Array, Float32Array, Int8Array, Uint8Array, Int32Array, Array, JSON, Map, Set, Date };
 vm.createContext(ctx);
 vm.runInContext(src, ctx);
 const { WHITE, BLACK, initialState, generateTurns, uniqueFinalStates,
-        isRace, ownCount, pipOf, winKind, evaluate } = vm.runInContext(
-  `({WHITE,BLACK,initialState,generateTurns,uniqueFinalStates,isRace,ownCount,pipOf,winKind,evaluate})`, ctx);
+        isRace, ownCount, pipOf, winKind, evaluate, netFeatures, NET_FX } = vm.runInContext(
+  `({WHITE,BLACK,initialState,generateTurns,uniqueFinalStates,isRace,ownCount,pipOf,winKind,evaluate,netFeatures,NET_FX})`, ctx);
 
 /* רשת המשחק הנוכחית, לשמש יריב במדידה */
 let BASE_NET = null;
@@ -48,15 +48,16 @@ const roll = () => [1 + (Math.random() * 6 | 0), 1 + (Math.random() * 6 | 0)];
 
 /* פחות מדידות וגדולות יותר. 600 משחקים נותנים ±0.12 נקודות למשחק,
    וזה הסתיר את השיפור האמיתי בריצה הקודמת; 1500 נותנים ±0.077. */
-const BENCH_EVERY = 20000, BENCH_GAMES = 1500;
+let BENCH_EVERY = 20000, BENCH_GAMES = 1500;
 
 /* ---------------- קידוד הלוח ----------------
    זהה לרשת הקודמת: לכל נקודה שמונה יחידות, בשיטת TD-Gammon, מסודרות
    לפי מרחק מהבית של מי שתורו — ולכן אותו קידוד משרת את שני הצבעים. */
-const N_IN = 24 * 8 + 4;                       // 196
+const N_IN = 24 * 8 + 4;                       // 196 — קידוד הלוח
 const N_OUT = 5;
 
-function encode(s, c, x) {
+/* fx: הרשת מקבלת גם את NET_FX הקלטים המחושבים של netFeatures ב-engine.js */
+function encode(s, c, x, fx) {
   x.fill(0);
   for (let i = 0; i < 24; i++) {
     const base = (pipOf(i, c) - 1) * 8;
@@ -79,14 +80,16 @@ function encode(s, c, x) {
   x[193] = s.bar[-c] / 2;
   x[194] = s.off[c] / 15;
   x[195] = s.off[-c] / 15;
+  if (fx) netFeatures(s, c, x, N_IN);
 }
 
 /* ---------------- הרשת ---------------- */
-function makeNet(H) {
+function makeNet(H, fx) {
   const r = () => (Math.random() - 0.5) * 0.2;
+  const nin = fx ? N_IN + NET_FX : N_IN;
   return {
-    H,
-    w1: Float64Array.from({ length: H * N_IN }, r),
+    H, nin, fx: !!fx,
+    w1: Float64Array.from({ length: H * nin }, r),
     b1: new Float64Array(H),
     w2: Float64Array.from({ length: N_OUT * H }, r),
     b2: new Float64Array(N_OUT),
@@ -96,8 +99,8 @@ function makeNet(H) {
 function loadNet(file) {
   const txt = fs.readFileSync(file, "utf8");
   const d = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));
-  if (d.inputs !== N_IN || d.outputs !== N_OUT) throw new Error("shape mismatch");
-  return { H: d.hidden, w1: Float64Array.from(d.w1), b1: Float64Array.from(d.b1),
+  if ((d.inputs !== N_IN && d.inputs !== N_IN + NET_FX) || d.outputs !== N_OUT) throw new Error("shape mismatch");
+  return { H: d.hidden, nin: d.inputs, fx: d.inputs > N_IN, w1: Float64Array.from(d.w1), b1: Float64Array.from(d.b1),
            w2: Float64Array.from(d.w2), b2: Float64Array.from(d.b2), startedAt: d.games };
 }
 
@@ -106,10 +109,10 @@ const sigmoid = z => 1 / (1 + Math.exp(-z));
 /* מעבר קדימה. השכבה החבויה משותפת לכל הפלטים, ולכן התוספת על פני
    פלט יחיד היא 4 מכפלות לכל נוירון — זניח מול יצירת המהלכים. */
 function forward(net, x, nz, h, out) {
-  const { H, w1, b1, w2, b2 } = net;
+  const { H, w1, b1, w2, b2, nin } = net;
   for (let j = 0; j < H; j++) {
     let z = b1[j];
-    const row = j * N_IN;
+    const row = j * nin;
     for (let t = 0; t < nz.length; t++) z += w1[row + nz[t]] * x[nz[t]];
     h[j] = sigmoid(z);
   }
@@ -124,15 +127,15 @@ function forward(net, x, nz, h, out) {
 
 function nonzeros(x, nz) {
   nz.length = 0;
-  for (let k = 0; k < N_IN; k++) if (x[k] !== 0) nz.push(k);
+  for (let k = 0; k < x.length; k++) if (x[k] !== 0) nz.push(k);
   return nz;
 }
 
 function makeEvaluator(net) {
-  const x = new Float64Array(N_IN), h = new Float64Array(net.H),
+  const x = new Float64Array(net.nin), h = new Float64Array(net.H),
         out = new Float64Array(N_OUT), nz = [];
   return (s, c) => {
-    encode(s, c, x);
+    encode(s, c, x, net.fx);
     nonzeros(x, nz);
     forward(net, x, nz, h, out);
     return { p: out, x, nz, h };
@@ -161,15 +164,15 @@ function whiteView(p, mover, dst) {
    העלות: e2 הוא 5×5×40 מספרים — זניח מול e1 שהוא 5×40×196. */
 const SWAP = [0, 3, 4, 1, 2];          // חילוף פלטים כשהתור של היריב
 
-function makeTraces(H) {
-  return { e1: new Float64Array(N_OUT * H * N_IN), eb1: new Float64Array(N_OUT * H),
+function makeTraces(H, nin) {
+  return { e1: new Float64Array(N_OUT * H * nin), eb1: new Float64Array(N_OUT * H),
            e2: new Float64Array(N_OUT * N_OUT * H), eb2: new Float64Array(N_OUT * N_OUT) };
 }
 function resetTraces(t) { t.e1.fill(0); t.eb1.fill(0); t.e2.fill(0); t.eb2.fill(0); }
 
 /* e ← λ·e + ∇y, כאשר y הוא הווקטור מנקודת מבט הלבן */
 function accumulate(net, tr, ev, mover, lambda) {
-  const { H, w2 } = net;
+  const { H, w2, nin } = net;
   const { e1, eb1, e2, eb2 } = tr;
   const { p, x, nz, h } = ev;
   const white = mover === WHITE;
@@ -188,12 +191,12 @@ function accumulate(net, tr, ev, mover, lambda) {
     eb2[eb2base + src] += dOut;
 
     /* המסלול אל השכבה החבויה עובר דרך שורת w2 של הפלט הפעיל */
-    const w2row = src * H, eb1row = o * H, e1base = o * H * N_IN;
+    const w2row = src * H, eb1row = o * H, e1base = o * H * nin;
     for (let j = 0; j < H; j++) {
       const dh = dOut * w2[w2row + j] * h[j] * (1 - h[j]);
       eb1[eb1row + j] = lambda * eb1[eb1row + j] + dh;
-      const row = e1base + j * N_IN;
-      for (let k = 0; k < N_IN; k++) e1[row + k] *= lambda;
+      const row = e1base + j * nin;
+      for (let k = 0; k < nin; k++) e1[row + k] *= lambda;
       for (let t = 0; t < nz.length; t++) e1[row + nz[t]] += dh * x[nz[t]];
     }
   }
@@ -201,7 +204,7 @@ function accumulate(net, tr, ev, mover, lambda) {
 
 /* w ← w + α·δ·e, כאשר δ הוא הפרש הווקטורים מנקודת מבט הלבן */
 function applyUpdate(net, tr, alpha, delta) {
-  const { H, w1, b1, w2, b2 } = net;
+  const { H, w1, b1, w2, b2, nin } = net;
   const { e1, eb1, e2, eb2 } = tr;
   for (let o = 0; o < N_OUT; o++) {
     const step = alpha * delta[o];
@@ -212,11 +215,11 @@ function applyUpdate(net, tr, alpha, delta) {
       for (let j = 0; j < H; j++) w2[wrow + j] += step * e2[erow + j];
       b2[s2] += step * eb2[eb2base + s2];
     }
-    const eb1row = o * H, e1base = o * H * N_IN;
+    const eb1row = o * H, e1base = o * H * nin;
     for (let j = 0; j < H; j++) {
       b1[j] += step * eb1[eb1row + j];
-      const row = e1base + j * N_IN, wrow = j * N_IN;
-      for (let k = 0; k < N_IN; k++) w1[wrow + k] += step * e1[row + k];
+      const row = e1base + j * nin, wrow = j * nin;
+      for (let k = 0; k < nin; k++) w1[wrow + k] += step * e1[row + k];
     }
   }
 }
@@ -246,18 +249,18 @@ function terminalTarget(s, winner, dst) {
 }
 
 /* ---------------- אימון ---------------- */
-function train(games, H, alpha, lambda, outPath, resumeFrom) {
-  const net = resumeFrom ? loadNet(resumeFrom) : makeNet(H);
+function train(games, H, alpha, lambda, outPath, resumeFrom, fx) {
+  const net = resumeFrom ? loadNet(resumeFrom) : makeNet(H, fx);
   const base = net.startedAt || 0;
   if (resumeFrom) console.log(`resuming from ${resumeFrom} (${base} games, ${net.H} hidden)`);
   H = net.H;
-  const tr = makeTraces(H);
+  const tr = makeTraces(H, net.nin);
   const value = makeEvaluator(net);
   const grad = makeEvaluator(net);
   /* עוגן המדידה: עותק מוקפא של הרשת כפי שהיא בתחילת הריצה.
      מדידה מול יריב קבוע וחלש מגיעה לרוויה ומסתירה שיפור אמיתי —
      זה בדיוק מה שקרה כשמדדנו מול הרשת הישנה. */
-  const anchor = { H, w1: net.w1.slice(), b1: net.b1.slice(),
+  const anchor = VS_NET || { H, nin: net.nin, fx: net.fx, w1: net.w1.slice(), b1: net.b1.slice(),
                    w2: net.w2.slice(), b2: net.b2.slice(), outs: N_OUT, games: base };
   const y = new Float64Array(N_OUT), yNext = new Float64Array(N_OUT),
         delta = new Float64Array(N_OUT), target = new Float64Array(N_OUT);
@@ -316,7 +319,7 @@ function train(games, H, alpha, lambda, outPath, resumeFrom) {
    הוא שניצחון אחד שווה לפעמים שתיים או שלוש. */
 function baseValue(s, c) {
   const x = new Float64Array(N_IN), h = new Float64Array(BASE_NET.H), nz = [];
-  encode(s, c, x); nonzeros(x, nz);
+  encode(s, c, x, false); nonzeros(x, nz);
   let out = BASE_NET.b2;
   for (let j = 0; j < BASE_NET.H; j++) {
     let z = BASE_NET.b1[j];
@@ -379,7 +382,7 @@ function pubevalPick(finals, c, from) {
 function save(net, outPath, games, log) {
   const r = a => Array.from(a, v => Math.round(v * 1e5) / 1e5);
   const body = {
-    inputs: N_IN, outputs: N_OUT, hidden: net.H, games,
+    inputs: net.nin, outputs: N_OUT, hidden: net.H, games,
     w1: r(net.w1), b1: r(net.b1), w2: r(net.w2), b2: r(net.b2),
   };
   fs.writeFileSync(outPath,
@@ -403,18 +406,27 @@ const resumeFrom = resumeArg === true ? out : resumeArg;
 const ALPHA = Number(arg("alpha", 0.1));
 const LAMBDA = Number(arg("lambda", 0.7));
 const benchOnly = Number(arg("bench", 0));
+const FX = !!arg("fx", false);
+BENCH_EVERY = Number(arg("every", BENCH_EVERY));
+BENCH_GAMES = Number(arg("probe", BENCH_GAMES));
+/* יריב המדידה: רשת המארסים שנשלחת היום באפליקציה (או --vs=קובץ) */
+const vsArg = arg("vs", path.join(ROOT, "js", "eval-gammon.js"));
+let VS_NET = null;
+if (vsArg !== "none") {
+  try { VS_NET = loadNet(String(vsArg)); VS_NET.games = VS_NET.startedAt; } catch (_) {}
+}
 
 if (benchOnly) {
   if (!resumeFrom) throw new Error("--bench requires --resume=<file>");
   const net = loadNet(resumeFrom);
-  const b = benchmark(net, benchOnly);
+  const b = benchmark(net, benchOnly, VS_NET);
   const se = Math.sqrt(b.winRate * (1 - b.winRate) / benchOnly);
   console.log(`${resumeFrom}: ${net.startedAt} games, ${net.H} hidden`);
   console.log(`מול הרשת הנוכחית על ${benchOnly} משחקים: ${(100 * b.winRate).toFixed(1)}% ± ` +
     `${(100 * 1.96 * se).toFixed(1)}%  ·  נקודות למשחק ${b.ppg >= 0 ? "+" : ""}${b.ppg.toFixed(3)}` +
     `  ·  מארסים ${(100 * b.gammonRate).toFixed(1)}%`);
 } else {
-  console.log(`training ${games} games, ${hidden} hidden, alpha=${ALPHA}, lambda=${LAMBDA}` +
-    (BASE_NET ? `  (יריב המדידה: הרשת הנוכחית, ${BASE_NET.games} משחקים)` : "  (יריב המדידה: pubeval)"));
-  train(games, hidden, ALPHA, LAMBDA, out, resumeFrom);
+  console.log(`training ${games} games, ${hidden} hidden, alpha=${ALPHA}, lambda=${LAMBDA}, features=${FX}` +
+    (VS_NET ? `  (יריב המדידה: ${vsArg}, ${VS_NET.H} נוירונים)` : "  (יריב המדידה: עוגן קפוא)"));
+  train(games, hidden, ALPHA, LAMBDA, out, resumeFrom, FX);
 }
