@@ -2266,3 +2266,113 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 .inline-confirm { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 10px 0; }
 .inline-confirm .confirm-msg { font-size: .88rem; color: var(--text-dim); }
 .inline-confirm .pill-btn { min-width: 70px; font-size: .85rem; padding: 8px 14px; }
+
+/* ===== אונליין: חזרה למשחק, מצב חיבור, משחקון, חברים ===== */
+
+.home-btn.resume {
+  justify-content: flex-start;
+  text-align: start;
+  border-color: rgba(78, 203, 130, .45);
+  background: linear-gradient(180deg, rgba(78, 203, 130, .14), rgba(78, 203, 130, .05));
+}
+.resume-dot {
+  flex: none;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #4ecb82;
+  box-shadow: 0 0 0 0 rgba(78, 203, 130, .6);
+  animation: resume-pulse 1.6s ease-out infinite;
+}
+@keyframes resume-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(78, 203, 130, .6); }
+  100% { box-shadow: 0 0 0 9px rgba(78, 203, 130, 0); }
+}
+
+/* נקודת חיבור על האווטאר של היריב */
+#strip-ai .avatar { position: relative; }
+#strip-ai.net-ok .avatar::after,
+#strip-ai.net-slow .avatar::after,
+#strip-ai.net-off .avatar::after {
+  content: "";
+  position: absolute;
+  bottom: -2px; inset-inline-end: -2px;
+  width: 9px; height: 9px; border-radius: 50%;
+  border: 2px solid var(--bg-1);
+}
+#strip-ai.net-ok .avatar::after { background: #4ecb82; }
+#strip-ai.net-slow .avatar::after { background: #f0b545; }
+#strip-ai.net-off .avatar::after { background: #e2504c; animation: net-blink 1s steps(2) infinite; }
+@keyframes net-blink { 50% { opacity: .3; } }
+
+.match-chip {
+  display: inline-flex; align-items: baseline; gap: 3px;
+  margin-top: 2px;
+  font-size: .72rem; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  direction: rtl;
+}
+.match-chip b { color: var(--gold-hi); font-size: .82rem; }
+.match-chip span { color: var(--text-dim); }
+.match-chip small { color: var(--text-dim); font-weight: 500; margin-inline-start: 4px; }
+
+/* לוח המשחקון וההשוואה בסוף משחק */
+.match-board, .coach-vs {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.mb-cap, .cv-title { font-size: .78rem; color: var(--text-dim); text-align: center; margin-bottom: 6px; }
+.mb-row, .cv-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.mb-side, .cv-side { display: flex; flex-direction: column; align-items: center; min-width: 74px; }
+.mb-side b, .cv-n { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.mb-side small, .cv-nm { font-size: .74rem; color: var(--text-dim); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-side.lead b, .cv-side.lead .cv-n { color: #4ecb82; }
+.mb-dash, .cv-vs { color: var(--text-dim); font-size: .85rem; }
+.cv-worst, .cv-cap { font-size: .76rem; color: var(--text-dim); text-align: center; margin-top: 6px; line-height: 1.45; }
+.cv-cap b { color: var(--text); }
+
+/* חברים בלובי */
+.friends { width: 100%; margin-top: 22px; text-align: start; }
+.fr-title { font-size: .82rem; font-weight: 600; color: var(--gold-hi); margin: 14px 2px 8px; }
+.week-board, .friends-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.week-board li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  grid-template-areas: "n s b" "w w c";
+  align-items: center; column-gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface);
+}
+.wb-name { grid-area: n; font-weight: 700; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-who { grid-area: s; font-size: .74rem; color: var(--text-dim); }
+.week-board b { grid-area: b; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.week-board small { grid-area: c; font-size: .72rem; color: var(--text-dim); }
+.week-board li.lead { border-color: rgba(78, 203, 130, .4); }
+.week-board li.lead b { color: #4ecb82; }
+.week-board li.trail { border-color: rgba(226, 80, 76, .4); }
+.week-board li.trail b { color: #e2504c; }
+.week-board li.wb-empty { display: block; text-align: center; font-size: .82rem; color: var(--text-dim); }
+
+.friends-list li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface);
+}
+.fr-av {
+  flex: none;
+  width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--surface-2);
+  font-weight: 700; color: var(--gold-hi);
+}
+.fr-txt { flex: 1; min-width: 0; font-weight: 700; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-txt small { display: block; font-weight: 400; font-size: .74rem; color: var(--text-dim); }
+.fr-inv { flex: none; min-height: 40px; padding-inline: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .resume-dot, #strip-ai.net-off .avatar::after { animation: none; }
+}
+.cv-worst { list-style: none; margin: 8px 0 0; padding: 0; }
