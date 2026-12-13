@@ -980,7 +980,9 @@ function raceCrossovers(s, c) {
 
 /* פיפים אפקטיביים למרוץ. המקדמים כוילו על 420 עמדות מרוץ מול 300
    הרצות כל אחת, ואומתו בפיצול הנתונים לשניים: השגיאה על נתונים
-   שלא השתתפו בכיול היא 1.1%-2.5%, מול 3.3%-4.3% של המודל הקודם. */
+   שלא השתתפו בכיול היא 1.1%-2.5%, מול 3.3%-4.3% של המודל הקודם.
+   כיול מחדש של שני המקדמים על 800 עמדות דייק עוד את ההסתברות, אבל
+   שיחק מעט פחות טוב במשחקים מזווגים, ולכן נשארו כמו שהם. */
 const RACE_W = 2, RACE_X = 1;
 function raceEffPips(s, c) {
   return pipCount(s, c) + RACE_W * raceWastage(s, c) + RACE_X * raceCrossovers(s, c);
@@ -1316,15 +1318,17 @@ function raceWinProb(state, color, onRoll) {
     const A = boDist(me), B = boDist(op);
     return onRoll ? boRaceP(A, B) : 1 - boRaceP(B, A);
   }
-  /* לא כולם בבית: מודל רציף על פיפים אפקטיביים. השיפוע הוא 1.7/σ,
-     כאשר σ ≈ 1.47·√(סך הפיפים) — במרוץ קצר פיפ שווה יותר. השיפוע
-     והזיכוי על התור כוילו יחד עם המקדמים של raceEffPips. */
+  /* לא כולם בבית: מודל רציף על פיפים אפקטיביים. במרוץ קצר פיפ שווה
+     יותר, ולכן השיפוע יורד עם אורך המרוץ (בחזקת 0.8 שנמדדה, קרוב
+     לשורש). השיפוע והזיכוי על התור כוילו על 800 עמדות מרוץ מול 1,000
+     משחקים כל אחת; שגיאה על חצי הבדיקה 1.9% מול 2.4% בנוסחת השורש
+     הקודמת, ובמרוצים של 150+ פיפים 1.9% מול 4.3%. */
   const my = raceEffPips(state, color);
   const opp = raceEffPips(state, -color);
   if (my <= 0) return 1;
   if (opp <= 0) return 0;
-  const lead = (opp - my) + (onRoll ? 4.5 : -4.5);
-  return 1 / (1 + Math.exp(-(1.65 / Math.sqrt(my + opp)) * lead));
+  const lead = (opp - my) + (onRoll ? 5 : -5);
+  return 1 / (1 + Math.exp(-(6.39 / Math.pow(my + opp, 0.81)) * lead));
 }
 
 /* השווי בנקודות במרוץ.
@@ -1397,9 +1401,11 @@ function shouldDouble(state, color, onRoll = true, cubeOwner = 0) {
      ההכפלה היא 72.7% ונקודת הקבלה 20.4% (קוביה במרכז). */
   const wp = cubeProb(state, color, onRoll);
   const own = cubeOwner === 0 ? 0 : (cubeOwner === color ? 1 : -1);
+  /* מי שתורו להטיל הוא המכפיל — לפי אורך המרוץ שלו נקבעת יעילות הקוביה */
+  const x = cubeLife(state, onRoll ? color : -color);
   return {
-    shouldDouble: Math.min(1, 2 * cubeEquity(wp, -1)) > cubeEquity(wp, own),
-    shouldTake: 2 * cubeEquity(wp, 1) > -1.2,  // take point ~17% במקום 20.4%
+    shouldDouble: onRoll ? cubeOffer(state, color, own).right : false,
+    shouldTake: 2 * cubeEquity(wp, 1, x) > -1.2,  // take point ~17% במקום 20.4%
     wp,
   };
 }
@@ -1417,6 +1423,14 @@ function shouldDouble(state, color, onRoll = true, cubeOwner = 0) {
    המקובל למשחק כסף. */
 const CUBE_LIFE = 0.68;
 
+/* יעילות הקוביה לפי סוג העמדה, כמו ב-GNU Backgammon: במגע 0.68, ובמרוץ
+   0.55 + 0.00125 × הפיפים של מי שתורו, בין 0.6 ל-0.7. במרוץ קצר נותרות
+   פחות הטלות שבהן הקוביה שימושית, ולכן היא שווה פחות. */
+function cubeLife(state, onRollColor) {
+  if (_variant === "turkish" || !isRace(state)) return CUBE_LIFE;
+  return Math.max(0.6, Math.min(0.7, 0.55 + 0.00125 * pipCount(state, onRollColor)));
+}
+
 /* ההסתברות שמוזנת למודל הקוביה.
    מודל Janowski בנוי על משחק בלי מארסים, שבו השווי הוא 2p-1. עם
    מארסים השווי שונה לגמרי: עמדה עם 60% ניצחון ושליש מארסים שווה
@@ -1425,26 +1439,48 @@ const CUBE_LIFE = 0.68;
    קוביה זהה. זה קירוב: מודל קוביה שמכיר מארסים במפורש הוא השלב
    הבא, אבל ההתעלמות המוחלטת מהם הייתה שגיאה גדולה בהרבה. */
 function cubeProb(state, color, onRoll) {
-  if (_variant !== "turkish" && gamNet()) {
-    /* במרוץ עוברים דרך raceEquity כמו כל שאר המנוע: שם המסד מדויק
-       והרשת חלשה. בלי השורה הזו מרוץ עם 78% ניצחון קיבל 64.5%. */
-    const e = isRace(state) ? raceEquity(state, color, onRoll)
-            : onRoll ? gamEquity(state, color) : -gamEquity(state, -color);
-    return Math.max(0, Math.min(1, (e + 1) / 2));
-  }
-  return winProbability(state, color, onRoll);
+  const e = cubelessEquity(state, color, onRoll);
+  if (e == null) return winProbability(state, color, onRoll);
+  return Math.max(0, Math.min(1, (e + 1) / 2));
+}
+
+/* השווי בלי קוביה, כולל מארסים (null כשאין רשת מארסים) */
+function cubelessEquity(state, color, onRoll) {
+  if (_variant === "turkish" || !gamNet()) return null;
+  /* במרוץ עוברים דרך raceEquity כמו כל שאר המנוע: שם המסד מדויק
+     והרשת חלשה. בלי השורה הזו מרוץ עם 78% ניצחון קיבל 64.5%. */
+  return isRace(state) ? raceEquity(state, color, onRoll)
+       : onRoll ? gamEquity(state, color) : -gamEquity(state, -color);
+}
+
+/* החלטת ההכפלה עצמה, משותפת למחשב ולמאמן. color על התור.
+   שני מקרי קצה שהמודל לבדו מפספס:
+   • "חזק מדי" — כשהשווי בלי קוביה עולה על נקודה (בזכות מארסים), הכפלה
+     רק תגרום ליריב לפרוש ולוותר על המארס. נכון להמשיך לשחק בלי להכפיל.
+   • שוויון — בעמדה שכמעט בטוח מנצחים בה בלי מארסים, להכפיל ולשחק הלאה
+     שווים בדיוק נקודה. המוסכמה המקצועית: מכפילים והיריב פורש. */
+function cubeOffer(state, color, own) {
+  const p = cubeProb(state, color, true);
+  const e = cubelessEquity(state, color, true);
+  if (e != null && e > 1.0005) return { p, e, eKeep: e, eDouble: 1, right: false, tooGood: true };
+  const x = cubeLife(state, color);
+  const eKeep = cubeEquity(p, own, x);
+  /* אחרי ההכפלה הקוביה עוברת ליריב ומכפילה את ערכה. אם השווי עובר
+     +1 היריב פורש ואני מקבל בדיוק נקודה אחת. */
+  const eDouble = Math.min(1, 2 * cubeEquity(p, -1, x));
+  return { p, e, eKeep, eDouble, right: eDouble >= eKeep - 1e-9, tooGood: false };
 }
 
 /* own: 1 = הקוביה בידי, -1 = בידי היריב, 0 = במרכז.
    השווי ביחידות ערך הקוביה הנוכחי, מנקודת מבטו של בעל ההסתברות p. */
-function cubeEquity(p, own) {
+function cubeEquity(p, own, x = CUBE_LIFE) {
   const dead = 2 * p - 1;
   let live;
   if (own === 0) live = (p - 0.5) / 0.3;          // 20% → -1, 80% → +1
   else if (own === 1) live = (p - 0.375) / 0.375; //  0% → -1, 75% → +1
   else live = (p - 0.625) / 0.375;                // 25% → -1, 100% → +1
   live = Math.max(-1, Math.min(1, live));
-  return CUBE_LIFE * live + (1 - CUBE_LIFE) * dead;
+  return x * live + (1 - x) * dead;
 }
 
 /* סולם טעויות הקוביה, בנקודות שווי — אותו סולם שבו נמדדות טעויות
@@ -1462,19 +1498,19 @@ function cubeGradeOf(err) {
 /* החלטת הצעה: האם היה נכון להכפיל. color נמצא לפני ההטלה שלו.
    cubeOwner: 0 מרכז, אחרת הצבע שמחזיק. doubled: מה שנעשה בפועל. */
 function rateCubeOffer(state, color, cubeOwner, cube, doubled) {
-  const p = cubeProb(state, color, true);
   const own = cubeOwner === 0 ? 0 : (cubeOwner === color ? 1 : -1);
-  const eKeep = cubeEquity(p, own);
-  /* אחרי ההכפלה הקוביה עוברת ליריב ומכפילה את ערכה. אם השווי עובר
-     +1 היריב פורש ואני מקבל בדיוק נקודה אחת. */
-  const eDouble = Math.min(1, 2 * cubeEquity(p, -1));
-  const right = eDouble > eKeep;
+  const { p, eKeep, eDouble, right, tooGood } = cubeOffer(state, color, own);
   const err = Math.max(0, (right ? eDouble - eKeep : eKeep - eDouble)) * (doubled === right ? 0 : 1);
   return {
-    kind: "offer", p, doubled, right,
+    kind: "offer", p, doubled, right, tooGood,
     error: err * cube,
     grade: cubeGradeOf(err * cube),
-    explanation: doubled === right
+    explanation: doubled !== right && err < 0.0005
+      ? `שקול: ${Math.round(p * 100)}% סיכוי לנצח — להכפיל או להמשיך שווים כאן נקודה אחת. המקובל: להכפיל, והיריב פורש.`
+      : tooGood
+      ? (doubled ? `חזק מדי להכפלה: עם סיכויי המארס שלך עדיף היה להמשיך לשחק — היריב פשוט פורש ונותן נקודה אחת.`
+                 : `נכון לא להכפיל — העמדה חזקה מדי: משחקים על מארס.`)
+      : doubled === right
       ? (right ? `הכפלה נכונה — ${Math.round(p * 100)}% סיכוי לנצח.`
                : `נכון לא להכפיל — ${Math.round(p * 100)}% סיכוי עדיין לא מצדיק.`)
       : (right ? `פספסת הכפלה: היית ב-${Math.round(p * 100)}% סיכוי לנצח, וזה כבר מצדיק להכפיל.`
@@ -1486,7 +1522,7 @@ function rateCubeOffer(state, color, cubeOwner, cube, doubled) {
    והוא אינו על התור — המכפיל יטיל אחרי הקבלה. cube הוא הערך שלפני. */
 function rateCubeTake(state, color, cube, took) {
   const q = cubeProb(state, color, false);
-  const eTake = 2 * cubeEquity(q, 1);               // המקבל מחזיק בקוביה
+  const eTake = 2 * cubeEquity(q, 1, cubeLife(state, -color));               // המקבל מחזיק בקוביה
   const ePass = -1;
   const right = eTake > ePass;
   const err = Math.abs(eTake - ePass) * (took === right ? 0 : 1);
@@ -1497,7 +1533,7 @@ function rateCubeTake(state, color, cube, took) {
     explanation: took === right
       ? (right ? `קבלה נכונה — ${Math.round(q * 100)}% סיכוי לנצח מצדיק לשחק על הכפול.`
                : `נכון לוותר — ${Math.round(q * 100)}% סיכוי זה מתחת לנקודת הקבלה.`)
-      : (right ? `ויתרת מוקדם: ${Math.round(q * 100)}% סיכוי לנצח מצדיק לקבל — מעל 25% כדאי לשחק.`
+      : (right ? `ויתרת מוקדם: ${Math.round(q * 100)}% סיכוי לנצח מצדיק לקבל — עם הקוביה בידך כדאי לקבל כבר מעל כ-21%.`
                : `קבלה שגויה: ${Math.round(q * 100)}% סיכוי לנצח נמוך מדי, עדיף היה לספוג נקודה אחת.`),
   };
 }
