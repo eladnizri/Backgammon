@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.64";
+const APP_VERSION = "1.0.65";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -1997,7 +1997,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#rating-grade").textContent = r.forced ? "מהלך כפוי" : `${r.grade.label} · ${r.score}${cost}`;
     $("#rating-expl").textContent = r.explanation;
     const best = $("#rating-best");
-    if (r.bestMoves) { best.innerHTML = "עדיף היה: " + movesHtml(r.bestMoves); best.hidden = false; }
+    if (r.bestMoves && !r.bestIsMine) { best.innerHTML = "עדיף היה: " + movesHtml(r.bestMoves); best.hidden = false; }
     else best.hidden = true;
 
     /* מול המחשב, כשיש מהלך טוב יותר — אפשר להקיש כדי לראות אותו בשידור חוזר */
@@ -4251,12 +4251,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const r = rateTurn(Game.turnStart, Game.me, Game.dice, Game.state);
     r.turn = 1; r.dice = Game.dice.slice();
     r.before = Game.turnStart; r.myMoves = Game.prefix.slice(); r.myAfter = Game.state; r.color = Game.me;
-    /* באקדמיה תמיד שמור את המהלך הטוב — גם אם שיחקת מושלם, כדי להציג */
-    if (!r.bestMoves && !r.forced) {
-      const tr = generateTurns(Game.turnStart, Game.me, Game.dice);
-      const finals = uniqueFinalStates(tr);
-      if (finals && finals.length > 0) r.bestMoves = finals[0].moves;
-    }
+    /* כששיחקת את המהלך הטוב ביותר rateTurn לא מחזיר מהלך מומלץ נפרד —
+       המהלך שלך הוא ההמלצה. (קודם נלקח כאן המהלך הראשון ברשימת המהלכים
+       החוקיים, שהוא שרירותי ולעתים הגרוע ביותר, והוצג כ"מומלץ".) */
+    if (!r.bestMoves && !r.forced) { r.bestMoves = r.myMoves; r.bestIsMine = true; }
     a.result = r;
     Game.phase = "idle";
     render();
@@ -4390,11 +4388,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const r = rateTurn(Game.turnStart, Game.me, Game.dice, Game.state);
     r.turn = 1; r.dice = Game.dice.slice();
     r.before = Game.turnStart; r.myMoves = Game.prefix.slice(); r.myAfter = Game.state; r.color = Game.me;
-    if (!r.bestMoves && !r.forced) {
-      const tr = generateTurns(Game.turnStart, Game.me, Game.dice);
-      const finals = uniqueFinalStates(tr);
-      if (finals && finals.length > 0) r.bestMoves = finals[0].moves;
-    }
+    /* כששיחקת את המהלך הטוב ביותר rateTurn לא מחזיר מהלך מומלץ נפרד —
+       המהלך שלך הוא ההמלצה. (קודם נלקח כאן המהלך הראשון ברשימת המהלכים
+       החוקיים, שהוא שרירותי ולעתים הגרוע ביותר, והוצג כ"מומלץ".) */
+    if (!r.bestMoves && !r.forced) { r.bestMoves = r.myMoves; r.bestIsMine = true; }
     d.result = r;
     Game.phase = "idle";
     render();
@@ -5204,6 +5201,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Tutorial, TUT_STEPS, CoachOnboard, COACH_STEPS, performSwap, showDoubleChooser,
     offerDraw, drawEnd, showDrawOfferModal,
     autoMove: () => { const f = uniqueFinalStates(Game.turnsResult); if (f.length) autoPlay(f[0].moves, Game.gen); },
+    autoPlay: moves => autoPlay(moves, Game.gen),
     playerDouble, cubeAccept,
     openCoach, closeCoach, coachShow,
     setVariant: v => { pendingVariant = v; onlineVariant = v; Game.variant = v; setEngineVariant(v); },
