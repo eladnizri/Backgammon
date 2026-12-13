@@ -39,10 +39,19 @@ function playVec(s, toMove, who, y) {
       const p = E.raceWinProb(s, who, c === who);
       y[0] += p; return;
     }
-    s = pick(s, c, [d6(), d6()]);
+    /* STRAT: שתי ההטלות הראשונות לא אקראיות — g עובר על כל 36 ההטלות
+       הראשונות, והשנייה מוזזת בכל בלוק של 36 (ריבוע לטיני). כך כל עמדה
+       מקבלת פיזור שווה של ההטלות הכי משפיעות, וזה מקטין את הרעש בלי עלות. */
+    let dice;
+    if (STRAT >= 0 && t < 2) {
+      const k = t === 0 ? STRAT % 36 : (STRAT + 5 * Math.floor(STRAT / 36)) % 36;
+      dice = [k % 6 + 1, Math.floor(k / 6) + 1];
+    } else dice = [d6(), d6()];
+    s = pick(s, c, dice);
     c = -c;
   }
 }
+let STRAT = -1;
 const [shard, nSh] = process.argv.slice(2, 4).map(Number);
 const inF = process.argv[4], outF = process.argv[5], N = +process.argv[6] || 200;
 const arr = JSON.parse(require("fs").readFileSync(inF, "utf8"));
@@ -57,6 +66,7 @@ for (let i = shard; i < arr.length; i += nSh, k++) {
   const y = [0, 0, 0, 0, 0];
   for (let g = 0; g < N; g++) {
     setSeed(1e6 + i * 7919 + g * 104729);
+    if (process.env.STRAT) STRAT = g;
     playVec(E.cloneState(s), c, c, y);
   }
   out.push({ s: arr[i].s, c, cat: arr[i].cat, y: y.map(v => v / N), n: N });
