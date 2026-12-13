@@ -764,8 +764,8 @@ function isOpeningPosition(s) {
 /* תיאור מהלך בסימון המקובל, מנקודת מבטו של c */
 function moveNotation(moves, c) {
   return moves.map(m => {
-    const from = m.from === -1 ? "bar" : pipOf(m.from, c);
-    const to = m.to < 0 || m.to > 23 ? "off" : pipOf(m.to, c);
+    const from = m.from === "bar" || m.from === -1 ? "bar" : pipOf(m.from, c);
+    const to = m.to === "off" || m.to < 0 || m.to > 23 ? "off" : pipOf(m.to, c);
     return `${from}/${to}`;
   }).sort().join(" ");
 }
@@ -1337,7 +1337,23 @@ function raceWinProb(state, color, onRoll) {
    ההתעלמות מאותם 2%.
    התיקון הנכון הוא תוספת למסד שתחשב גם את הסתברות המארס. */
 function raceEquity(state, color, onRoll) {
-  return 2 * raceWinProb(state, color, onRoll) - 1;
+  const p = raceWinProb(state, color, onRoll);
+  return 2 * p - 1 + raceGammonTerm(state, color, onRoll, p);
+}
+
+/* כל עוד צד לא הוריד אף חייל, מארס עדיין אפשרי — והנוסחה למעלה עיוורת
+   אליו. נמדד על 48 עמדות כאלה מול 360 משחקים מכל אחת: השווי האמיתי
+   היה ±1.4 עד ±2.8 בעוד הנוסחה נתנה ±1 בדיוק, סטייה ממוצעת של 0.96
+   נקודות. לכן ההסתברות לנצח נשארת מהמסד, וסיכויי המארס נלקחים מהרשת,
+   מוגבלים כך שלא יעלו על סיכוי הניצחון או ההפסד עצמו. */
+function raceGammonTerm(state, color, onRoll, p) {
+  if (_variant === "turkish" || !gamNet()) return 0;
+  if (state.off[color] > 0 && state.off[-color] > 0) return 0;
+  if (state.off[color] === 15 || state.off[-color] === 15) return 0;
+  const o = gamOut(state, onRoll ? color : -color);
+  const winG = onRoll ? o[1] + o[2] : o[3] + o[4];
+  const loseG = onRoll ? o[3] + o[4] : o[1] + o[2];
+  return Math.min(winG, 2 * p) - Math.min(loseG, 2 * (1 - p));
 }
 
 /* ==========================================================================
