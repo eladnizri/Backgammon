@@ -712,13 +712,29 @@ const ROLLOUT_TOP = 5, ROLLOUT_GAMES = 72, ROLLOUT_PLIES = 6;
    את החישוב על פני כמה פריימים. אחרי 36 המשחקים הראשונים (סבב מלא של
    הזריקה הראשונה) בודקים: אם כל 72 צפויים לחרוג מ-capMs, מסתפקים בהם. */
 function* rolloutSearch(state, color, tr, capMs = 2000) {
-  if (_variant === "turkish" || !ROLLOUT_KINDS.has(positionKind(state, color))) return null;
+  const top = rolloutCands(state, color, tr);
+  if (!top) return null;
+  yield* rolloutRun(top.slice(0, ROLLOUT_TOP), color, capMs);
+  return top.slice(0, ROLLOUT_TOP).reduce((a, b) => b.sum > a.sum ? b : a).f;
+}
+
+/* האם העמדה (לפני המהלך של color) היא מהסוג שבו בודקים במשחקים קצרים */
+function rolloutApplies(state, color) {
+  return _variant !== "turkish" && ROLLOUT_KINDS.has(positionKind(state, color));
+}
+
+/* המועמדים לפי פלאי אחד, או null כשהעמדה אינה מהסוג החלש */
+function rolloutCands(state, color, tr) {
+  if (!rolloutApplies(state, color)) return null;
   const finals = uniqueFinalStates(tr);
   if (finals.length < 2 || finals.some(f => f.state.off[color] === 15)) return null;
   const race = isRace(state);
-  const top = finals.map(f => ({ f, v: evaluate(f.state, color, race), sum: 0 }))
-    .sort((a, b) => b.v - a.v).slice(0, ROLLOUT_TOP);
+  return finals.map(f => ({ f, v: evaluate(f.state, color, race), sum: 0, games: 0 }))
+    .sort((a, b) => b.v - a.v);
+}
 
+/* מריץ את המשחקים הקצרים; x.sum צובר את התוצאות מנקודת המבט של color */
+function* rolloutRun(cands, color, capMs) {
   let seed = (Math.random() * 4294967296) >>> 0;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; let t = seed ^ (seed >>> 15); t = Math.imul(t, 0x2c1b3c6d) >>> 0; t ^= t >>> 12; return (t >>> 0) / 4294967296; };
   const d6r = () => 1 + Math.floor(rnd() * 6);
@@ -735,7 +751,7 @@ function* rolloutSearch(state, color, tr, capMs = 2000) {
 
   let games = 0;
   for (let g = 0; g < ROLLOUT_GAMES; g++) {
-    for (const x of top) {
+    for (const x of cands) {
       seed = (base + g * 131) >>> 0;        // אותן קוביות לכל המועמדים
       let s = x.f.state, c = -color, res = null;
       for (let t = 0; t < ROLLOUT_PLIES; t++) {
@@ -751,13 +767,44 @@ function* rolloutSearch(state, color, tr, capMs = 2000) {
         if (w) res = (w === color ? 1 : -1) * winKind(s, w);
         else { const e = isRace(s) ? raceEquity(s, c, true) : gamEquity(s, c); res = c === color ? e : -e; }
       }
-      x.sum += res;
+      x.sum += res; x.games++;
     }
     games++;
     const elapsed = yield games;
     if (games === 36 && 2 * elapsed > capMs) break;
   }
-  return top.reduce((a, b) => b.sum > a.sum ? b : a).f;
+}
+
+/* המאמן באותן עמדות: אחרי rateTurn (המהיר) בודקים במשחקים קצרים את
+   חמשת המועמדים, את ההמלצה של החיפוש בעומק ואת המהלך ששוחק, ומעדכנים
+   את הדירוג. ההפסד בשווי מתורגם להפסד הסתברות כמו ב-PR (שווי = 2p-1).
+   מחזיר את הדירוג המעודכן (אותו אובייקט), או null כשאין מה לבדוק. */
+function* rolloutRate(prevState, color, dice, finalState, r, capMs = 2000) {
+  if (!r || r.forced || r.noMoves || r.score == null || (r.opening && r.opening.played)) return null;
+  const tr = generateTurns(prevState, color, dice);
+  const all = rolloutCands(prevState, color, tr);
+  if (!all) return null;
+  const chosenKey = stateKey(finalState);
+  const deepKey = r.bestMoves ? stateKey(r.bestMoves.reduce((st, m) => applyMove(st, color, m).state, prevState)) : chosenKey;
+  const cands = all.filter((x, i) => i < ROLLOUT_TOP || [chosenKey, deepKey].includes(stateKey(x.f.state)));
+  const mine = cands.find(x => stateKey(x.f.state) === chosenKey);
+  if (!mine) return null;
+  yield* rolloutRun(cands, color, capMs);
+
+  const best = cands.reduce((a, b) => b.sum > a.sum ? b : a);
+  const race = isRace(prevState);
+  const dp = Math.max(0, (best.sum - mine.sum) / mine.games / 2);
+  const score = best === mine ? 100 : scoreFromProbLoss(dp, race);
+  const bestState = best.f.state, chosenState = mine.f.state;
+  r.score = score;
+  r.grade = gradeForScore(score);
+  r.probLoss = best === mine ? 0 : dp;
+  r.bestMoves = score < 100 ? best.f.moves : null;
+  r.errorKind = score >= 100 ? null : classifyError(prevState, color, chosenState, bestState, race);
+  r.explanation = buildExplanation(prevState, color, chosenState, bestState, score, race,
+    effectivePips(chosenState, color) - effectivePips(bestState, color));
+  r.rollout = { games: mine.games, cands: cands.length };
+  return r;
 }
 
 /* ---- הערכה עמוקה לדירוג ----

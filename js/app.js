@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.66";
+const APP_VERSION = "1.0.67";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -1466,22 +1466,37 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         r.myAfter = Game.state;
         r.color = Game.me;
         Game.ratings.push(r);
-        if (r.forced) {
-          Stats.add("forced");
-        } else {
-          Stats.add("rated");
-          Stats.add("scoreSum", r.score);
-          Stats.d.dist[r.grade.cls] = (Stats.d.dist[r.grade.cls] || 0) + 1;
+        const counted = () => {
+          if (r.forced) {
+            Stats.add("forced");
+          } else {
+            Stats.add("rated");
+            Stats.add("scoreSum", r.score);
+            Stats.d.dist[r.grade.cls] = (Stats.d.dist[r.grade.cls] || 0) + 1;
+          }
+          /* מול חבר המאמן שותק תוך כדי משחק — הציון נאסף ומוצג רק בסיום */
+          if (!Game.silentCoach) showToast(r);
+          updateAvgChip();
+          Stats.save();
+        };
+        const refining = refineRating(r, Game.turnStart, Game.me, Game.dice, Game.state, g);
+        /* מול המחשב ממתינים לבדיקה לפני תור המחשב; ברשת המהלך נשלח מיד
+           והציון מתעדכן ברקע */
+        if (refining && Game.mode !== "online") {
+          updateWinBar(); Stats.save(); render();
+          return refining.then(() => { if (stale(g)) return; counted(); endPlayerTurnRest(noMoves, g); });
         }
-        /* מול חבר המאמן שותק תוך כדי משחק — הציון נאסף ומוצג רק בסיום */
-        if (!Game.silentCoach) showToast(r);
-        updateAvgChip();
+        if (refining) refining.then(() => { if (!stale(g)) counted(); });
+        else counted();
       }
     }
     updateWinBar();        // אחרי המהלך שלי, כדי שרואים את השפעתו
     Stats.save();
     render();
+    endPlayerTurnRest(noMoves, g);
+  }
 
+  function endPlayerTurnRest(noMoves, g) {
     const extra = Game.naturalDouble && Game.variant === "turkish";
     if (Game.mode === "online" && Game.net) {
       Game.net.seq++;
@@ -1603,6 +1618,21 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       return runSliced(it, Game.gen).then(f => f ? f.moves : choice.moves);
     }
     return choice.moves;
+  }
+
+  /* בעמדות שבהן הרשת חלשה המאמן בודק את הדירוג במשחקים קצרים (engine.js,
+     rolloutRate). מחזיר הבטחה שמתמלאת כשהדירוג r עודכן, או null כשאין
+     מה לבדוק. אם הבדיקה נמשכת מעבר ל-300ms מוצגת הודעה. */
+  function refineRating(r, before, color, dice, after, g) {
+    if (!r || r.forced || r.noMoves || !rolloutApplies(before, color)) return null;
+    let shown = false;
+    const slow = Game.mode === "online" ? null
+      : setTimeout(() => { if (!stale(g)) { shown = true; status("המאמן בודק את המהלך…"); } }, 300);
+    return runSliced(rolloutRate(before, color, dice, after, r), g).then(x => {
+      clearTimeout(slow);
+      if (shown && !stale(g)) status("");
+      return x;
+    });
   }
 
   /* מריץ מחולל בפרוסות של כ-12ms כדי שהמסך לא ייתקע */
@@ -4097,10 +4127,18 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   function finishChallenge() {
-    const c = Game.challenge;
     const r = rateTurn(Game.turnStart, Game.me, Game.dice, Game.state);
     r.turn = 1; r.dice = Game.dice.slice();
     r.before = Game.turnStart; r.myMoves = Game.prefix.slice(); r.myAfter = Game.state; r.color = Game.me;
+    Game.phase = "idle";
+    const g = Game.gen;
+    const refining = refineRating(r, Game.turnStart, Game.me, Game.dice, Game.state, g);
+    if (refining) return refining.then(() => { if (!stale(g)) finishChallengeRest(r); });
+    finishChallengeRest(r);
+  }
+
+  function finishChallengeRest(r) {
+    const c = Game.challenge;
     c.result = r;
     Game.phase = "idle";
     render();
@@ -4277,10 +4315,18 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   function finishAcademy() {
-    const a = Game.academy;
     const r = rateTurn(Game.turnStart, Game.me, Game.dice, Game.state);
     r.turn = 1; r.dice = Game.dice.slice();
     r.before = Game.turnStart; r.myMoves = Game.prefix.slice(); r.myAfter = Game.state; r.color = Game.me;
+    Game.phase = "idle";
+    const g = Game.gen;
+    const refining = refineRating(r, Game.turnStart, Game.me, Game.dice, Game.state, g);
+    if (refining) return refining.then(() => { if (!stale(g)) finishAcademyRest(r); });
+    finishAcademyRest(r);
+  }
+
+  function finishAcademyRest(r) {
+    const a = Game.academy;
     /* כששיחקת את המהלך הטוב ביותר rateTurn לא מחזיר מהלך מומלץ נפרד —
        המהלך שלך הוא ההמלצה. (קודם נלקח כאן המהלך הראשון ברשימת המהלכים
        החוקיים, שהוא שרירותי ולעתים הגרוע ביותר, והוצג כ"מומלץ".) */
@@ -4414,10 +4460,18 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   function finishDaily() {
-    const d = Game.daily;
     const r = rateTurn(Game.turnStart, Game.me, Game.dice, Game.state);
     r.turn = 1; r.dice = Game.dice.slice();
     r.before = Game.turnStart; r.myMoves = Game.prefix.slice(); r.myAfter = Game.state; r.color = Game.me;
+    Game.phase = "idle";
+    const g = Game.gen;
+    const refining = refineRating(r, Game.turnStart, Game.me, Game.dice, Game.state, g);
+    if (refining) return refining.then(() => { if (!stale(g)) finishDailyRest(r); });
+    finishDailyRest(r);
+  }
+
+  function finishDailyRest(r) {
+    const d = Game.daily;
     /* כששיחקת את המהלך הטוב ביותר rateTurn לא מחזיר מהלך מומלץ נפרד —
        המהלך שלך הוא ההמלצה. (קודם נלקח כאן המהלך הראשון ברשימת המהלכים
        החוקיים, שהוא שרירותי ולעתים הגרוע ביותר, והוצג כ"מומלץ".) */
