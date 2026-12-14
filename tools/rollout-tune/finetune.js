@@ -3,7 +3,8 @@
    node finetune.js train.json val.json out.js [epochs] [lr] [l2anchor] */
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const R = path.join(__dirname, "..", "..");
-const src = ["js/eval-net.js", "js/eval-gammon.js", "js/rules.js", "js/engine.js"].map(f => fs.readFileSync(path.join(R, f), "utf8")).join("\n");
+/* NET=file מתחיל מרשת אחרת (למשל רשת שהורחבה ב-widen.js) */
+const src = ["js/eval-net.js", "js/eval-gammon.js", "js/rules.js", "js/engine.js"].map(f => (f === "js/eval-gammon.js" && process.env.NET) ? fs.readFileSync(process.env.NET, "utf8") : fs.readFileSync(path.join(R, f), "utf8")).join("\n");
 const ctx = { console, Math, Float64Array, Float32Array, Int8Array, Uint8Array, Int32Array, Array, JSON, Map, Set, Date };
 vm.createContext(ctx); vm.runInContext(src, ctx);
 const { netEncode, _nx, _nz, NET_GAMMON, NET_IN } = vm.runInContext(`({ netEncode, _nx, _nz, NET_GAMMON, NET_IN })`, ctx);
