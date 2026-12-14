@@ -1535,6 +1535,13 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       await delay(160);
     }
     if (stale(g)) return;
+    if (moves && typeof moves.then === "function") {
+      const slow = setTimeout(() => { if (!stale(g)) status(intro + " · חושב…"); }, 400);
+      moves = await moves;
+      clearTimeout(slow);
+      if (stale(g)) return;
+      status(intro);
+    }
 
     if (!moves.length) {
       status(`${label} הטיל <b>${dice[0]}-${dice[1]}</b> — אין לו מהלך`);
@@ -1589,7 +1596,30 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (tr.maxLen === 0) return [];
     const choice = chooseAiTurn(Game.state, -Game.me, dice, Game.level, tr, aiAvg());
     if (choice.aiScore != null) Game.aiScores.push(choice.aiScore);
+    /* מאסטר, בעמדות שבהן הרשת חלשה: מכריעים במשחקים קצרים. החישוב רץ
+       בזמן אנימציית הקוביות ומחזיר הבטחה; playOpponentTurn ממתין לה. */
+    if (Game.level === "champion" && Game.variant !== "turkish") {
+      const it = rolloutSearch(Game.state, -Game.me, tr);
+      return runSliced(it, Game.gen).then(f => f ? f.moves : choice.moves);
+    }
     return choice.moves;
+  }
+
+  /* מריץ מחולל בפרוסות של כ-12ms כדי שהמסך לא ייתקע */
+  function runSliced(it, g) {
+    const t0 = performance.now();
+    return new Promise(res => {
+      const step = () => {
+        if (stale(g)) return res(null);
+        const end = performance.now() + 12;
+        let r;
+        do { r = it.next(performance.now() - t0); } while (!r.done && performance.now() < end);
+        if (r.done) res(r.value); else setTimeout(step, 0);
+      };
+      const first = it.next(0);              // סינון מהיר: לא עמדה חלשה — מיד
+      if (first.done) return res(first.value);
+      setTimeout(step, 0);
+    });
   }
 
   /* בדיקה אם שחקן חסום לגמרי — על הבר וכל 6 נקודות הכניסה תפוסות */

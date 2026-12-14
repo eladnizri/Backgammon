@@ -678,6 +678,88 @@ function championMove(scored, color, race) {
   return best;
 }
 
+/* ---- גלגולים קצרים בעמדות שבהן הרשת חלשה ----
+   בשלושה סוגי עמדות הרשת טועה בשיטתיות, וגם חיפוש בעומק שני לא
+   מציל אותה: עמדות לא מאוזנות (פער של 50 פיפ ומעלה בקשר), הוצאה מול
+   עוגנים, והתקפה / לוח סגור. שם המאסטר מכריע בין חמשת המועמדים
+   המובילים ב-72 משחקים קצרים של 6 תורות כל אחד, ואחריהם הערכת הרשת.
+   נמדד על 75 עמדות כאלה מול 648 משחקים מלאים לכל מועמד: ההפסד הממוצע
+   ירד מ-0.030 ל-0.014 למהלך, והטעויות מעל 0.05 מ-16 ל-6. בפריים
+   ובמשחק אחורי לא היה שיפור, ולכן הם נשארים בחיפוש הרגיל.
+   הסיווג זהה לזה של tools/rollout-tune/lib.js, שעליו נמדד. */
+function positionKind(s, c) {
+  const o = -c;
+  const pc = pipCount(s, c), po = pipCount(s, o);
+  if (isRace(s)) return "race";
+  const homeOrOff = x => { let n = s.off[x]; for (let i = 0; i < 24; i++) { const k = ownCount(s, i, x); if (k && pipOf(i, x) <= 6) n += k; } return n; };
+  const back = x => { let n = s.bar[x]; for (let i = 0; i < 24; i++) { const k = ownCount(s, i, x); if (k && pipOf(i, x) >= 19) n += k; } return n; };
+  const anchors = x => { let n = 0; for (let i = 0; i < 24; i++) if (ownCount(s, i, x) >= 2 && pipOf(i, x) >= 19) n++; return n; };
+  for (const x of [c, o]) {
+    if (homeOrOff(x) >= 14 && back(-x) >= 1 && s.bar[x] === 0) return back(-x) <= 2 ? "bearoff-vs-straggler" : "bearoff-vs-anchors";
+  }
+  for (const x of [c, o]) if (s.bar[x] >= 2 || (s.bar[x] >= 1 && homeBoardPoints(s, -x) >= 5)) return "blitz";
+  for (const x of [c, o]) if (anchors(x) >= 2 && pipCount(s, x) - pipCount(s, -x) >= 50) return "backgame";
+  if (longestPrime(s, c) >= 5 || longestPrime(s, o) >= 5) return "prime";
+  if (pc + po > 290) return "opening";
+  if (Math.abs(pc - po) >= 50) return "lopsided";
+  return "middlegame";
+}
+const ROLLOUT_KINDS = new Set(["blitz", "bearoff-vs-anchors", "lopsided"]);
+const ROLLOUT_TOP = 5, ROLLOUT_GAMES = 72, ROLLOUT_PLIES = 6;
+
+/* מחולל: מחזיר את המהלך שנבחר, או null כשהעמדה אינה מהסוג הזה. אחרי
+   כל משחק הוא עוצר (yield) ומקבל את הזמן שעבר, כדי שהממשק יוכל לפרוס
+   את החישוב על פני כמה פריימים. אחרי 36 המשחקים הראשונים (סבב מלא של
+   הזריקה הראשונה) בודקים: אם כל 72 צפויים לחרוג מ-capMs, מסתפקים בהם. */
+function* rolloutSearch(state, color, tr, capMs = 2000) {
+  if (_variant === "turkish" || !ROLLOUT_KINDS.has(positionKind(state, color))) return null;
+  const finals = uniqueFinalStates(tr);
+  if (finals.length < 2 || finals.some(f => f.state.off[color] === 15)) return null;
+  const race = isRace(state);
+  const top = finals.map(f => ({ f, v: evaluate(f.state, color, race), sum: 0 }))
+    .sort((a, b) => b.v - a.v).slice(0, ROLLOUT_TOP);
+
+  let seed = (Math.random() * 4294967296) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; let t = seed ^ (seed >>> 15); t = Math.imul(t, 0x2c1b3c6d) >>> 0; t ^= t >>> 12; return (t >>> 0) / 4294967296; };
+  const d6r = () => 1 + Math.floor(rnd() * 6);
+  const base = seed;
+  const greedy = (s, c, d) => {
+    const fs = uniqueFinalStates(generateTurns(s, c, d));
+    if (!fs.length) return s;
+    if (fs.length === 1) return fs[0].state;
+    const r = isRace(s);
+    let b = fs[0].state, bv = -Infinity;
+    for (const f of fs) { const v = evaluate(f.state, c, r); if (v > bv) { bv = v; b = f.state; } }
+    return b;
+  };
+
+  let games = 0;
+  for (let g = 0; g < ROLLOUT_GAMES; g++) {
+    for (const x of top) {
+      seed = (base + g * 131) >>> 0;        // אותן קוביות לכל המועמדים
+      let s = x.f.state, c = -color, res = null;
+      for (let t = 0; t < ROLLOUT_PLIES; t++) {
+        const w = winner(s);
+        if (w) { res = (w === color ? 1 : -1) * winKind(s, w); break; }
+        /* שתי הזריקות הראשונות מרובדות: כל 36 הצירופים מופיעים באותה מידה */
+        const k = t === 0 ? g % 36 : t === 1 ? (g + 5 * Math.floor(g / 36)) % 36 : -1;
+        const d = k >= 0 ? [k % 6 + 1, Math.floor(k / 6) + 1] : [d6r(), d6r()];
+        s = greedy(s, c, d); c = -c;
+      }
+      if (res === null) {
+        const w = winner(s);
+        if (w) res = (w === color ? 1 : -1) * winKind(s, w);
+        else { const e = isRace(s) ? raceEquity(s, c, true) : gamEquity(s, c); res = c === color ? e : -e; }
+      }
+      x.sum += res;
+    }
+    games++;
+    const elapsed = yield games;
+    if (games === 36 && 2 * elapsed > capMs) break;
+  }
+  return top.reduce((a, b) => b.sum > a.sum ? b : a).f;
+}
+
 /* ---- הערכה עמוקה לדירוג ----
    המאמן דירג עד כה בפלאי אחד בזמן שהאלוף משחק בשני פלאי. נמדד על
    5,159 תורות: ההמלצה הייתה שונה מהמהלך של האלוף ב-19.4% מהתורות
