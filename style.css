@@ -2376,3 +2376,80 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   .resume-dot, #strip-ai.net-off .avatar::after { animation: none; }
 }
 .cv-worst { list-style: none; margin: 8px 0 0; padding: 0; }
+
+/* ---------- החברים שלי (social.js) ---------- */
+.social { margin-top: 14px; }
+.sf-av { position: relative; font-size: 1.15rem; }
+.sf-dot {
+  position: absolute; inset-inline-start: -1px; bottom: -1px;
+  width: 11px; height: 11px; border-radius: 50%;
+  border: 2px solid var(--bg-1); background: #6b5c4c;
+}
+.sf-dot.on { background: #4ecb82; }
+.sf-dot.play { background: var(--gold-hi); }
+.sf-st.on { color: #4ecb82; }
+.sf-st.play { color: var(--gold-hi); }
+.sf-more {
+  flex: none; min-width: 40px; min-height: 40px;
+  border: 0; background: none; color: var(--text-dim); font-size: 1.2rem; cursor: pointer;
+  border-radius: 10px;
+}
+.sf-more:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.sf-empty { font-size: .82rem; color: var(--text-dim); line-height: 1.55; text-align: center; margin: 6px 4px 10px; }
+.s-notif {
+  display: flex; align-items: center; gap: 10px;
+  margin: 10px 0 0; padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 10%, var(--surface));
+  font-size: .84rem; line-height: 1.45;
+}
+.s-notif span { flex: 1; }
+.s-notif .pill-btn { flex: none; min-height: 40px; }
+.s-me {
+  margin-top: 10px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.s-me-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.s-me-cap { font-size: .8rem; color: var(--text-dim); }
+#s-code { font-size: 1.25rem; letter-spacing: .14em; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.s-me-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.s-me-actions .pill-btn { flex: 1 1 140px; min-height: 44px; }
+.s-add { display: flex; gap: 8px; margin-top: 10px; }
+#s-add-input {
+  flex: 1; min-width: 0; min-height: 44px;
+  font: inherit; font-size: 1.1rem; letter-spacing: .14em; text-align: center; text-transform: uppercase;
+  color: var(--text); background: var(--bg-0);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+#s-add-input:focus-visible { border-color: var(--gold); outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.s-add .pill-btn { min-height: 44px; }
+.s-add-status { font-size: .8rem; color: var(--text-dim); min-height: 1.2em; margin: 8px 0 0; }
+.lobby-or { margin-top: 22px; }
+
+/* חלון הזמנה נכנסת והדרכת התקנה */
+#modal .inv-av { font-size: 2.6rem; line-height: 1; margin-bottom: 8px; }
+#modal .ios-steps { list-style: none; margin: 14px 0 4px; padding: 0; text-align: start; display: flex; flex-direction: column; gap: 10px; }
+#modal .ios-steps li { display: flex; align-items: center; gap: 10px; font-size: .9rem; line-height: 1.45; }
+#modal .ios-steps .n {
+  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--surface-2); color: var(--gold-hi); font-weight: 800; font-size: .85rem;
+}
+#modal .ios-steps svg { width: 20px; height: 20px; vertical-align: -4px; color: #4aa3ff; }
+.s-link {
+  display: block; width: 100%; margin-top: 6px; min-height: 44px;
+  border: 0; background: none; color: var(--gold-hi); font: inherit; font-size: .82rem;
+  text-align: start; cursor: pointer; padding: 0 2px;
+}
+.s-link:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; border-radius: 8px; }
+.s-move { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+.s-move-note { font-size: .78rem; color: var(--text-dim); line-height: 1.5; margin: 0; }
+#s-move-input {
+  flex: 1; min-width: 0; min-height: 44px;
+  font: inherit; font-size: 1.05rem; letter-spacing: .12em; text-align: center; text-transform: uppercase;
+  color: var(--text); background: var(--bg-0);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+#s-move-input:focus-visible { border-color: var(--gold); outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+#s-move-input::placeholder { letter-spacing: 0; }
+#modal .xfer-code { display: inline-block; font-size: 1.4rem; letter-spacing: .16em; color: var(--gold-hi); direction: ltr; }

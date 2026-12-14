@@ -336,10 +336,10 @@
     <div id="lobby-choose">
       <div class="intro-hero">
         <img src="icon-512.png" class="logo-lg" alt="6besh">
-        <p>שחקו מול חבר בזמן אמת. אחד פותח חדר ומוסר את הקוד, השני מכניס אותו.</p>
+        <p>הזמינו חבר מהרשימה והוא יקבל התראה — או פתחו חדר ושלחו לו קוד.</p>
       </div>
       <div class="lobby-variant">
-        <span class="seg-lbl">סוג משחק (למי שפותח חדר)</span>
+        <span class="seg-lbl">סוג משחק (למי שמזמין)</span>
         <div class="seg wide-seg" id="online-variant-seg">
           <button data-v="regular" class="on">רגיל</button>
           <button data-v="turkish">טורקי</button>
@@ -354,6 +354,45 @@
           <button data-m="7">עד 7</button>
         </div>
       </div>
+      <!-- החברים שלי: נוכחות והזמנה בלחיצה (social.js) -->
+      <section class="friends social" id="social-box" hidden>
+        <h3 class="fr-title">החברים שלי</h3>
+        <ul class="friends-list" id="sfriends"></ul>
+        <p class="sf-empty" id="sfriends-empty" hidden>עוד אין לך חברים כאן. שלח לחבר את קישור ההוספה שלך — ומאותו רגע תוכלו להזמין אחד את השני למשחק בלחיצה, עם התראה לטלפון.</p>
+        <div class="s-notif" id="s-notif" hidden></div>
+        <div class="s-me" id="s-me">
+          <div class="s-me-row">
+            <span class="s-me-cap">קוד החבר שלי</span>
+            <b dir="ltr" id="s-code">······</b>
+          </div>
+          <div class="s-me-actions">
+            <button class="pill-btn gold" id="s-share">📤 שלח קישור הוספה</button>
+            <button class="pill-btn" id="s-add-toggle">הזן קוד של חבר</button>
+          </div>
+          <div class="s-add" id="s-add" hidden>
+            <input id="s-add-input" dir="ltr" inputmode="latin" autocomplete="off" autocorrect="off"
+                   spellcheck="false" maxlength="6" placeholder="ABC123" aria-label="קוד החבר">
+            <button class="pill-btn gold" id="s-add-go">הוסף</button>
+          </div>
+          <p class="s-add-status" id="s-add-status" role="status"></p>
+          <button class="s-link" id="s-move-toggle">🔁 מעבר לטלפון אחר / לאפליקציה המותקנת</button>
+          <div class="s-move" id="s-move" hidden>
+            <p class="s-move-note">בטלפון הישן: צור קוד. בטלפון החדש: הזן אותו כאן. החברים, השם והסטטיסטיקה עוברים.</p>
+            <div class="s-me-actions">
+              <button class="pill-btn" id="s-move-make">צור קוד העברה</button>
+            </div>
+            <div class="s-add">
+              <input id="s-move-input" dir="ltr" inputmode="latin" autocomplete="off" autocorrect="off"
+                     spellcheck="false" maxlength="6" placeholder="קוד העברה" aria-label="קוד העברה">
+              <button class="pill-btn gold" id="s-move-go">העבר לכאן</button>
+            </div>
+            <p class="s-add-status" id="s-move-status" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <p class="sf-empty" id="social-off" hidden>מתחבר לשרת החברים…</p>
+
+      <h3 class="fr-title lobby-or">או משחק עם קוד חדר</h3>
       <div class="home-actions">
         <button class="home-btn primary" id="lobby-host-btn">פתח חדר חדש</button>
         <button class="home-btn" id="lobby-join-btn">הצטרף עם קוד</button>
@@ -363,7 +402,7 @@
       <section class="friends" id="friends-box" hidden>
         <h3 class="fr-title">השבוע מול החברים</h3>
         <ul class="week-board" id="week-board"></ul>
-        <h3 class="fr-title">חברים</h3>
+        <h3 class="fr-title" id="friends-hist-title">שיחקת מול</h3>
         <ul class="friends-list" id="friends-list"></ul>
       </section>
     </div>
@@ -575,6 +614,7 @@
      למצב מקומי, וכל השאר ממשיך לעבוד כרגיל. -->
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1/dist/peerjs.min.js"></script>
 <script src="js/net.js"></script>
+<script src="js/social.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

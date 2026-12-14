@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.68";
+const APP_VERSION = "1.0.69";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -2438,6 +2438,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const won = winColor === Game.me;
     Analytics.track("game_end", { won, level: Game.level, kind, variant: Game.variant, mode: Game.mode, turns: Game.log.length, avgScore: sum.count ? sum.avg : null });
     const online = Game.mode === "online";
+    if (online) setTimeout(socialNudge, 2500);
     const lvl = online ? { g: 0, w: 0 }
       : (Stats.d.byLevel[Game.level] || (Stats.d.byLevel[Game.level] = { g: 0, w: 0 }));
     Stats.add("games");
@@ -3186,12 +3187,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
      להעביר ברשת קוביות ומהלכים. המארח מגריל מי פותח ומודיע לאורח. */
 
   const myName = () => Profiles.active().name;
+  let hostInvite = null;       // הזמנה ששלחתי וממתינה: { id, to, name }
 
   function netSend(msg) {
     if (Game.net && Game.net.tr) { try { Game.net.tr.send(msg); } catch (_) {} }
   }
 
   function netTeardown() {
+    cancelHostInvite();
     if (!Game.net) return;
     Game.net.closing = true;               // מונע ניסיון חיבור-מחדש בזמן סגירה יזומה
     clearInterval(Game.net.hbTimer);
@@ -3227,7 +3230,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       Game.net.lastSeen = Date.now();
       /* מכריזים נוכחות: אורח שעדיין לא התחיל מבקש שוב welcome; אחרת ping + phase */
       if (Game.net.role === "guest" && !Game.net.started) {
-        netSend({ t: "hello", v: NET_PROTO, name: myName() });
+        netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid() });
       } else {
         netPing();
       }
@@ -3278,6 +3281,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       case "hello":
         /* רק המארח מגריל, וגם אם ההודעה חוזרת פעמיים לא מתחילים משחק שני */
         Game.net.theirName = m.name || "יריב";
+        socialMet(m.pid);
         if (Game.net.role !== "host" || Game.net.started) {
           if (Game.net.role === "host") netSend(welcomeMsg());
           return;
@@ -3285,6 +3289,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         if (m.v !== NET_PROTO) { protoMismatch(); return; }
         Game.net.first = Math.random() < 0.5 ? WHITE : BLACK;
         Game.net.started = true;
+        hostInvite = null;                   // החבר הגיע — ההזמנה מומשה
         Game.net.matchLen = onlineMatchLen;
         startMatch(onlineMatchLen);
         netSend(welcomeMsg());
@@ -3296,6 +3301,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         if (m.v !== NET_PROTO) { protoMismatch(); return; }
         clearInterval(Game.net.helloTimer);   // המארח ענה — מפסיקים להכריז
         Game.net.theirName = m.name || "יריב";
+        socialMet(m.pid);
         Game.net.started = true;
         Game.variant = m.variant === "turkish" ? "turkish" : "regular";
         setEngineVariant(Game.variant);
@@ -3455,7 +3461,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function welcomeMsg() {
     return { t: "welcome", v: NET_PROTO, first: Game.net.first, name: myName(),
-             variant: Game.variant, match: Game.net.matchLen || 0 };
+             variant: Game.variant, match: Game.net.matchLen || 0, pid: socialPid() };
   }
 
   function protoMismatch() {
@@ -3864,7 +3870,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       let tries = 0;
       const announce = () => {
         if (!Game.net || Game.net.started) { clearInterval(Game.net && Game.net.helloTimer); return; }
-        if (Game.net.tr.isOpen()) netSend({ t: "hello", v: NET_PROTO, name: myName() });
+        if (Game.net.tr.isOpen()) netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid() });
         if (++tries === 6) $("#join-status").textContent = "אין תשובה — בדקו את הקוד, או שהחבר יפתח את החדר מחדש";
       };
       announce();
@@ -3941,7 +3947,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           <small>${k.g} ${k.g === 1 ? "משחק" : "משחקים"}</small></li>`;
     }).join("") : `<li class="wb-empty">עוד לא שיחקת השבוע — הזמן חבר 👇</li>`;
 
-    const fr = names.sort((a, b) => (last[b] || 0) - (last[a] || 0));
+    const real = new Set(Social.friends().map(f => f.name));
+    const fr = names.filter(n => !real.has(n)).sort((a, b) => (last[b] || 0) - (last[a] || 0));
+    $("#friends-hist-title").hidden = !fr.length;
     $("#friends-list").innerHTML = fr.map(n => {
       const pt = recPts(Stats.d.vs[n]);
       return `<li>
@@ -4002,6 +4010,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   };
 
   let pendingJoin = normalizeRoomCode(new URLSearchParams(location.search).get("join") || "");
+  /* קישור הוספת חבר (?f=CODE) והזמנה מהתראה (?invite=ID) */
+  let pendingFriend = normalizeRoomCode(new URLSearchParams(location.search).get("f") || "");
+  let pendingInvite = (new URLSearchParams(location.search).get("invite") || "").toLowerCase();
+  if (!/^[0-9a-f-]{36}$/.test(pendingInvite)) pendingInvite = "";
+  try {
+    if (pendingFriend) sessionStorage.setItem("pending-friend", pendingFriend);
+    else pendingFriend = sessionStorage.getItem("pending-friend") || "";
+    if (pendingInvite) sessionStorage.setItem("pending-invite", pendingInvite);
+    else pendingInvite = sessionStorage.getItem("pending-invite") || "";
+  } catch (_) {}
   /* ההתקנה הראשונה של ה-service worker טוענת את הדף מחדש — שומרים את הקוד כדי שלא ילך לאיבוד */
   try {
     if (pendingJoin) sessionStorage.setItem("pending-join", pendingJoin);
@@ -4017,6 +4035,359 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     lobbyState("join");
     $("#join-input").value = code;
     joinRoom();
+  }
+
+  /* ---------- החברים שלי: זהות, נוכחות, הזמנות והתראות (social.js) ----------
+     כל שחקן מקבל זהות קבועה בשרת בלי הרשמה. חברים נוספים בקישור הוספה,
+     בקוד חבר, או אוטומטית אחרי משחק משותף. הזמנה למשחק מגיעה לחבר מיד
+     אם הוא באפליקציה, וכהתראה לטלפון אם לא. */
+  const socialPid = () => { const m = Social.me(); return m ? m.id : undefined; };
+  const socialMet = pid => { if (typeof pid === "string" && /^[0-9a-f-]{36}$/.test(pid)) Social.addById(pid); };
+  const shownInvites = new Set();
+  let openInvite = null;       // ההזמנה שמוצגת עכשיו בחלון
+
+  function socialBoot() {
+    if (!Social.ready()) return;
+    Social.start(Profiles.active(), () => Profiles.save()).then(me => {
+      if (!me) return;
+      if (pendingFriend) addFriendFromLink();
+      if (pendingInvite) { const id = pendingInvite; pendingInvite = ""; try { sessionStorage.removeItem("pending-invite"); } catch (_) {} openInviteById(id); }
+    });
+  }
+
+  const onlineScreenOn = () => $("#screen-online").classList.contains("on");
+  Social.on("me", () => { if (onlineScreenOn()) renderSocial(); });
+  Social.on("friends", () => { if (onlineScreenOn()) { renderSocial(); renderFriends(); } });
+  Social.on("presence", () => { if (onlineScreenOn()) renderSocial(); });
+  Social.on("push", () => { if (onlineScreenOn()) renderSocial(); });
+  Social.on("inbox", onInbox);
+  Social.on("pending", list => {
+    const inv = list.find(i => i.fresh && !shownInvites.has(i.id));
+    if (inv) receiveInvite(inv);
+  });
+
+  function presenceText(f) {
+    const p = Social.presence(f.id);
+    if (p === "playing") return { cls: "play", txt: "באמצע משחק" };
+    if (p) return { cls: "on", txt: "מחובר עכשיו" };
+    const t = f.last_seen ? Date.parse(f.last_seen) : 0;
+    return { cls: "", txt: (t ? "היה מחובר " + ago(t) : "לא מחובר") + (f.push ? " · יקבל התראה 🔔" : "") };
+  }
+
+  function renderSocial() {
+    const me = Social.me();
+    const ok = Social.ready() && !!me;
+    $("#social-box").hidden = !ok;
+    $("#social-off").hidden = ok || !Social.ready();
+    if (!ok) return;
+    $("#s-code").textContent = me.code;
+
+    const rank = f => { const p = Social.presence(f.id); return p === "idle" ? 0 : p === "playing" ? 1 : 2; };
+    const list = Social.friends().slice().sort((a, b) =>
+      rank(a) - rank(b) || (Date.parse(b.last_seen || 0) - Date.parse(a.last_seen || 0)));
+    $("#sfriends-empty").hidden = list.length > 0;
+    /* כשיש חברים, ההזמנה מהרשימה היא הפעולה הראשית — החדר עם קוד משני */
+    $("#lobby-host-btn").classList.toggle("primary", list.length === 0);
+    $("#sfriends").innerHTML = list.map(f => {
+      const st = presenceText(f);
+      return `<li data-id="${escapeHtml(f.id)}">
+          <span class="fr-av sf-av" aria-hidden="true">${escapeHtml(f.avatar || "🙂")}<i class="sf-dot ${st.cls}"></i></span>
+          <span class="fr-txt">${escapeHtml(f.name)}<small class="sf-st ${st.cls}">${st.txt}</small></span>
+          <button class="pill-btn gold fr-inv" data-sinv>הזמן</button>
+          <button class="sf-more" data-sdel aria-label="הסר את ${escapeHtml(f.name)} מהחברים">⋯</button></li>`;
+    }).join("");
+    renderNotifCard();
+    /* אייפון, אפליקציה מותקנת ועדיין בלי חברים — כנראה הגיע עכשיו מספארי */
+    if (Social.isIOS() && Social.isStandalone() && !list.length && !$("#s-move").dataset.auto) {
+      $("#s-move").dataset.auto = "1";
+      $("#s-move").hidden = false;
+      $("#s-move-status").textContent = "עברת מספארי? הזן כאן את קוד ההעברה מההוראות";
+    }
+  }
+
+  function renderNotifCard() {
+    const el = $("#s-notif");
+    const st = Social.pushState();
+    let html = "";
+    if (st === "off") html = `<span>🔔 קבל התראה לטלפון כשחבר מזמין אותך</span><button class="pill-btn gold" id="s-push-on">הפעל התראות</button>`;
+    else if (st === "ios-install") html = `<span>📱 באייפון, התראות עובדות רק כשהאפליקציה מותקנת במסך הבית</span><button class="pill-btn gold" id="s-ios-how">איך מתקינים?</button>`;
+    else if (st === "denied") html = `<span>🔕 ההתראות חסומות. כדי לקבל הזמנות: הגדרות הדפדפן ← הגדרות אתר ← 6besh.site ← התראות ← אפשר.</span>`;
+    el.innerHTML = html;
+    el.hidden = !html;
+    const on = $("#s-push-on");
+    if (on) on.onclick = async () => {
+      on.disabled = true;
+      try {
+        const ok = await Social.enablePush();
+        snack(ok ? "מעולה! מעכשיו תקבל התראה כשחבר מזמין אותך 🔔" : "ההתראות לא אושרו");
+        if (ok) Analytics.track("push_enabled");
+      } catch (_) { snack("לא הצלחתי להפעיל התראות — נסה שוב"); }
+      renderSocial();
+    };
+    const how = $("#s-ios-how");
+    if (how) how.onclick = showIosGuide;
+  }
+
+  /* קוד העברה: הפרופיל (שם, אווטאר, סטטיסטיקה) נוסע יחד עם הזהות */
+  const transferBlob = () => { const p = Profiles.active(); return { name: p.name, avatar: p.avatar, stats: p.stats }; };
+
+  async function showIosGuide() {
+    const share = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>`;
+    let code = "";
+    try { code = await Social.createTransfer(transferBlob()); } catch (_) {}
+    showModal(`
+      <h2>התקנה למסך הבית 📱</h2>
+      <div class="win-kind">כך תקבל התראה כשחבר מזמין אותך</div>
+      <ol class="ios-steps">
+        <li><span class="n">1</span><span>בספארי, הקש על כפתור השיתוף ${share} בתחתית המסך</span></li>
+        <li><span class="n">2</span><span>גלול ובחר <b>"הוספה למסך הבית"</b>, ואז <b>"הוסף"</b></span></li>
+        <li><span class="n">3</span><span>פתח את שש-בש <b>מהאייקון החדש</b>, היכנס ל"שחק עם חבר" ← "מעבר לטלפון אחר"${code ? ` והזן את הקוד <b class="xfer-code">${code}</b>` : ""}</span></li>
+        <li><span class="n">4</span><span>הקש <b>"הפעל התראות"</b> ואשר</span></li>
+      </ol>
+      <p class="note">${code ? "הקוד מעביר את החברים, השם והסטטיסטיקה. בתוקף 15 דקות. " : ""}נדרש iOS 16.4 ומעלה.</p>
+      <div class="actions"><button class="pill-btn wide gold" id="m-ios-ok">הבנתי</button></div>`);
+    $("#m-ios-ok").onclick = hideModal;
+    Analytics.track("ios_guide_opened");
+  }
+
+  $("#s-move-toggle").onclick = () => {
+    const box = $("#s-move");
+    box.hidden = !box.hidden;
+    $("#s-move-status").textContent = "";
+  };
+  $("#s-move-input").oninput = e => { e.target.value = normalizeRoomCode(e.target.value); };
+  $("#s-move-input").onkeydown = e => { if (e.key === "Enter") claimTransfer(); };
+  guardClick($("#s-move-make"), async () => {
+    const st = $("#s-move-status");
+    st.textContent = "יוצר קוד…";
+    try {
+      const code = await Social.createTransfer(transferBlob());
+      st.innerHTML = `הקוד שלך: <b class="xfer-code" dir="ltr">${code}</b> — הזן אותו במכשיר החדש תוך 15 דקות`;
+      Analytics.track("transfer_created");
+    } catch (_) { st.textContent = "לא הצלחתי ליצור קוד — בדוק את החיבור"; }
+  }, 1500);
+  guardClick($("#s-move-go"), claimTransfer, 1500);
+
+  async function claimTransfer() {
+    const code = normalizeRoomCode($("#s-move-input").value);
+    const st = $("#s-move-status");
+    if (code.length !== 6) { st.textContent = "קוד העברה הוא 6 תווים"; return; }
+    st.textContent = "מעביר…";
+    try {
+      const t = await Social.claimTransfer(code);
+      const p = Profiles.active();
+      const b = t.blob || {};
+      p.name = String(b.name || t.name || p.name).slice(0, 14);
+      if (b.avatar) p.avatar = b.avatar;
+      if (b.stats) p.stats = Object.assign(Stats.blank(), b.stats);
+      Profiles.save();
+      await Social.adopt(p, t, () => Profiles.save());
+      $("#s-move-input").value = "";
+      $("#s-move").hidden = true;
+      $("#s-add-status").textContent = `ברוך הבא בחזרה, ${p.name}! החשבון הועבר ✓`;
+      renderHomeQuick(); renderSocial(); renderFriends();
+      Analytics.track("transfer_claimed");
+    } catch (e) {
+      st.textContent = ((e && e.message) || "").includes("bg_no_such_transfer")
+        ? "הקוד לא נמצא או שפג תוקפו — צור קוד חדש" : "ההעברה נכשלה — בדוק את החיבור";
+    }
+  }
+
+  /* ---------- הוספת חבר ---------- */
+  const friendLink = code => `${location.origin}${location.pathname}?f=${code}`;
+
+  $("#s-share").onclick = async () => {
+    const me = Social.me();
+    if (!me) return;
+    const url = friendLink(me.code);
+    const text = `${me.name} מזמין אותך להיות חברים בשש-בש 🎲 — ככה נוכל להזמין אחד את השני למשחק בלחיצה:`;
+    Analytics.track("friend_link_shared");
+    if (navigator.share) { try { await navigator.share({ title: "שש-בש", text, url }); } catch (_) {} return; }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); $("#s-add-status").textContent = "הקישור הועתק — הדבק אותו לחבר בוואטסאפ ✓"; }
+    catch (_) { $("#s-add-status").textContent = url; }
+  };
+  $("#s-add-toggle").onclick = () => {
+    const box = $("#s-add");
+    box.hidden = !box.hidden;
+    if (!box.hidden) $("#s-add-input").focus();
+  };
+  $("#s-add-input").oninput = e => { e.target.value = normalizeRoomCode(e.target.value); };
+  $("#s-add-input").onkeydown = e => { if (e.key === "Enter") addFriendByCode(); };
+  guardClick($("#s-add-go"), addFriendByCode, 1200);
+
+  function friendErr(e) {
+    const m = (e && e.message) || "";
+    if (m.includes("bg_no_such_code")) return "לא מצאתי חבר עם הקוד הזה — בדוק שוב";
+    if (m.includes("bg_self")) return "זה הקוד שלך 🙂";
+    return "לא הצלחתי להוסיף — בדוק את החיבור לאינטרנט";
+  }
+
+  async function addFriendByCode() {
+    const code = normalizeRoomCode($("#s-add-input").value);
+    const st = $("#s-add-status");
+    if (code.length !== 6) { st.textContent = "קוד חבר הוא 6 תווים"; return; }
+    st.textContent = "מוסיף…";
+    try {
+      const f = await Social.addByCode(code);
+      st.textContent = `${f.name} נוסף לחברים שלך ✓`;
+      $("#s-add-input").value = "";
+      $("#s-add").hidden = true;
+      Analytics.track("friend_added", { via: "code" });
+    } catch (e) { st.textContent = friendErr(e); }
+  }
+
+  async function addFriendFromLink() {
+    const code = pendingFriend;
+    pendingFriend = "";
+    try { sessionStorage.removeItem("pending-friend"); } catch (_) {}
+    try {
+      const f = await Social.addByCode(code);
+      Analytics.track("friend_added", { via: "link" });
+      showModal(`
+        <div class="inv-av">${escapeHtml(f.avatar || "🙂")}</div>
+        <h2>${escapeHtml(f.name)} נוסף לחברים שלך ✓</h2>
+        <p class="note">מעכשיו אפשר להזמין אחד את השני למשחק בלחיצה — והחבר יקבל התראה.</p>
+        <div class="actions">
+          <button class="pill-btn wide gold" id="m-fr-play">הזמן אותו למשחק</button>
+          <button class="pill-btn wide" id="m-fr-close">אחר כך</button>
+        </div>`);
+      $("#m-fr-close").onclick = hideModal;
+      $("#m-fr-play").onclick = () => {
+        hideModal();
+        $("#btn-online").onclick();
+        const full = Social.friends().find(x => x.id === f.id) || f;
+        inviteFriend(full);
+      };
+    } catch (e) {
+      const m = (e && e.message) || "";
+      if (!m.includes("bg_self")) snack(friendErr(e));
+    }
+  }
+
+  /* רשימת החברים: הזמנה / הסרה */
+  $("#sfriends").onclick = e => {
+    const li = e.target.closest("li[data-id]");
+    if (!li) return;
+    const f = Social.friends().find(x => x.id === li.dataset.id);
+    if (!f) return;
+    if (e.target.closest("[data-sinv]")) { inviteFriend(f); return; }
+    const del = e.target.closest("[data-sdel]");
+    if (del) inlineConfirm(li, `להסיר את ${escapeHtml(f.name)} מהחברים?`, () => {
+      Social.removeFriend(f.id).catch(() => snack("ההסרה נכשלה — נסה שוב"));
+    });
+  };
+
+  /* ---------- הזמנה יוצאת ---------- */
+  async function inviteFriend(f) {
+    const code = makeRoomCode();
+    hostRoom(code);
+    const st = $("#host-status");
+    st.textContent = `שולח הזמנה ל${f.name}…`;
+    Analytics.track("invite_sent");
+    try {
+      const r = await Social.invite(f, code, onlineMatchLen, onlineVariant);
+      if (!Game.net || Game.net.room !== code) { Social.cancelInvite(r.id, f.id); return; }
+      hostInvite = { id: r.id, to: f.id, name: f.name };
+      st.textContent = r.online ? `${f.name} מחובר — ממתין שיאשר…`
+        : r.sent ? `נשלחה התראה ל${f.name} 🔔 ממתין שיצטרף…`
+        : `${f.name} לא מחובר כרגע ואין לו התראות — שלח לו גם את הקישור 👇`;
+    } catch (e) {
+      const m = (e && e.message) || "";
+      st.textContent = m.includes("bg_rate") ? "יותר מדי הזמנות בדקה האחרונה — חכה רגע"
+        : "ההזמנה לא נשלחה — אפשר לשלוח לחבר את הקישור 👇";
+    }
+  }
+
+  function cancelHostInvite() {
+    if (!hostInvite) return;
+    Social.cancelInvite(hostInvite.id, hostInvite.to);
+    hostInvite = null;
+  }
+
+  /* ---------- הודעות נכנסות ---------- */
+  function onInbox(m) {
+    if (!m || typeof m !== "object") return;
+    if (m.t === "invite") { receiveInvite(m); return; }
+    if (m.t === "cancel") {
+      if (openInvite && openInvite.id === m.id) { openInvite = null; hideModal(); snack("החבר ביטל את ההזמנה"); }
+      return;
+    }
+    if ((m.t === "declined" || m.t === "busy") && hostInvite && hostInvite.id === m.id) {
+      const name = hostInvite.name;
+      hostInvite = null;
+      if (Game.net && !Game.net.started) {
+        $("#host-status").textContent = m.t === "busy" ? `${name} באמצע משחק אחר כרגע` : `${name} לא יכול עכשיו`;
+      }
+      return;
+    }
+    if (m.t === "accepted" && hostInvite && hostInvite.id === m.id && Game.net && !Game.net.started) {
+      $("#host-status").textContent = `${hostInvite.name} מצטרף…`;
+    }
+  }
+
+  const inOnlineGame = () => Game.mode === "online" && Game.net && Game.net.started && Game.phase !== "over";
+
+  function receiveInvite(inv) {
+    if (!inv || !inv.id || shownInvites.has(inv.id)) return;
+    shownInvites.add(inv.id);
+    if (inOnlineGame()) { Social.respond(inv, "busy"); return; }
+    openInvite = inv;
+    const kind = (inv.variant === "turkish" ? "שש-בש טורקי · " : "") +
+      ({ 0: "משחק בודד", 3: "משחק עד 3", 5: "משחק עד 5", 7: "משחק עד 7" }[inv.match_len] || "משחק בודד");
+    const busyCpu = $("#screen-game").classList.contains("on") && Game.mode === "cpu" && Game.phase !== "over" && Game.phase !== "idle";
+    Sfx.pop && Sfx.pop();
+    buzz([60, 40, 60]);
+    showModal(`
+      <div class="inv-av">${escapeHtml(inv.from_avatar || "🙂")}</div>
+      <h2>${escapeHtml(inv.from_name || "חבר")} מזמין אותך!</h2>
+      <div class="win-kind">${kind}</div>
+      ${busyCpu ? `<p class="note">המשחק הנוכחי מול המחשב ייסגר.</p>` : ""}
+      <div class="actions">
+        <button class="pill-btn wide gold" id="m-inv-yes">הצטרף למשחק</button>
+        <button class="pill-btn wide" id="m-inv-no">לא עכשיו</button>
+      </div>`);
+    $("#m-inv-yes").onclick = () => { hideModal(); acceptInvite(inv); };
+    $("#m-inv-no").onclick = () => { hideModal(); openInvite = null; Social.respond(inv, "declined"); Analytics.track("invite_declined"); };
+  }
+
+  function acceptInvite(inv) {
+    openInvite = null;
+    Social.respond(inv, "accepted");
+    Analytics.track("invite_accepted");
+    if (Game.mode !== "online" || !Game.net) Game.gen++;
+    stopTimer();
+    clearTimeout(Game.rollTimer);
+    netTeardown();
+    Game.phase = "idle";
+    hideSheet(); hideToast();
+    $("#btn-online").onclick();
+    lobbyState("join");
+    $("#join-input").value = inv.room;
+    joinRoom();
+  }
+
+  /* אחרי משחק מול חבר — הרגע שבו התראות שוות משהו: הצעה חד-פעמית */
+  function socialNudge() {
+    const p = Profiles.active();
+    const st = Social.pushState();
+    if (p.pushNudged || (st !== "off" && st !== "ios-install")) return;
+    p.pushNudged = true;
+    Profiles.save();
+    snack(st === "ios-install"
+      ? "רוצה התראה כשחבר מזמין אותך? התקן את האפליקציה למסך הבית — ההסבר במסך 'שחק עם חבר' 📱"
+      : "רוצה התראה כשחבר מזמין אותך? הפעל התראות במסך 'שחק עם חבר' 🔔");
+  }
+
+  /* הקשה על התראה: ההקשה עצמה היא ההסכמה — מצטרפים ישר */
+  async function openInviteById(id) {
+    if (!Social.me()) { pendingInvite = id; return; }
+    const inv = await Social.getInvite(id);
+    if (!inv) return;
+    shownInvites.add(inv.id);
+    if (!inv.fresh) { snack(inv.status === "cancelled" ? "החבר ביטל את ההזמנה" : "ההזמנה כבר לא בתוקף"); return; }
+    if (inOnlineGame()) { snack("אתה באמצע משחק — סיים אותו קודם"); return; }
+    hideModal();
+    acceptInvite(inv);
   }
 
   document.addEventListener("gesturestart", e => e.preventDefault());
@@ -4584,6 +4955,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     hideModal(); hideSheet(); hideProfiles();
     $("#dbl-bar").hidden = true;
     SCREENS.forEach(s => $("#screen-" + s).classList.toggle("on", s === name));
+    Social.setStatus(name === "game" ? "playing" : "idle");
+    if (name === "online") renderSocial();
     if (name === "home") { renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
     if (name === "stats") renderStatsScreen();
     if (name === "game") fitBoard();
@@ -4808,6 +5181,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Sfx.boot();                 // המחווה הראשונה — מרשה לדפדפן להשמיע צליל
     showScreen("home");
     joinFromLink();
+    socialBoot();
   }
 
   /* ---------- ניהול פרופילים ---------- */
@@ -4846,7 +5220,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!btn) return;
     const id = btn.closest(".prof-row").dataset.id;
     const act = btn.dataset.act;
-    if (act === "pick") { Profiles.setActive(id); hideProfiles(); renderHomeQuick(); return; }
+    if (act === "pick") { Profiles.setActive(id); hideProfiles(); renderHomeQuick(); socialBoot(); return; }
     if (act === "avatar") Profiles.cycleAvatar(id);
     if (act === "rename") {
       const cur = Profiles.d.list.find(p => p.id === id);
@@ -4859,6 +5233,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
     renderProfiles();
     renderHomeQuick();
+    if (id === Profiles.active().id) Social.syncProfile();
   };
 
   $("#btn-play").onclick = () => { syncVariantNote(); $("#level-backdrop").hidden = false; };
@@ -5237,6 +5612,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
         /* קבלת גרסה מה-SW לאחר הפעלה */
         navigator.serviceWorker.addEventListener("message", e => {
+          if (e.data && e.data.type === "INVITE" && e.data.id) { openInviteById(e.data.id); return; }
           if (e.data && e.data.type === "VERSION") {
             const lbl = $("#app-version-lbl");
             if (lbl) lbl.textContent = "גרסה " + e.data.version;
@@ -5255,7 +5631,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   Game.view = Game.state;
   render();
   showScreen(Profiles.isNew ? "welcome" : "home");
-  if (!Profiles.isNew) joinFromLink();
+  if (!Profiles.isNew) { joinFromLink(); socialBoot(); }
 
   /* מילוי מסד ההוצאה ברקע. ההסתברות בשלב ההוצאות מחושבת מטבלה של
      54 אלף עמדות; היא נבנית בפרוסות של כ-12ms בזמן שהדפדפן פנוי, ועד

@@ -1,6 +1,6 @@
 /* Service worker — מאפשר לפתוח את המשחק גם בלי אינטרנט.
    בכל עדכון: מעלים את VERSION ב-1 — זה מה שגורם לדפדפן לזהות גרסה חדשה. */
-const VERSION = "1.0.68";
+const VERSION = "1.0.69";
 const CACHE = "shesh-besh-" + VERSION;
 
 const SHELL = [
@@ -14,6 +14,7 @@ const SHELL = [
   "./js/academy-levels.js",
   "./js/daily-levels.js",
   "./js/net.js",
+  "./js/social.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./favicon.png",
@@ -60,4 +61,42 @@ self.addEventListener("fetch", e => {
       })
       .catch(() => caches.match(req).then(hit => hit || caches.match("./index.html")))
   );
+});
+
+/* ---------- התראות: הזמנה למשחק מחבר ----------
+   ההתראה נשלחת מפונקציית השרת bg-push. הקשה עליה פותחת את האפליקציה
+   (או מעבירה אליה את ההזמנה אם היא כבר פתוחה) ומצטרפת ישר למשחק. */
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "שש-בש", body: e.data ? e.data.text() : "" }; }
+  const title = d.title || "שש-בש";
+  const opts = {
+    body: d.body || "",
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    tag: d.type === "invite" ? "bg-invite" : "bg",
+    renotify: true,
+    lang: "he",
+    dir: "rtl",
+    data: { url: d.url || "./", id: d.id || null, type: d.type || null },
+  };
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(title, opts),
+    self.navigator && self.navigator.setAppBadge ? self.navigator.setAppBadge(1).catch(() => {}) : null,
+  ]));
+});
+
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const data = e.notification.data || {};
+  const url = new URL(data.url || "./", self.registration.scope).href;
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const win = all.find(c => c.url.startsWith(self.registration.scope));
+    if (win) {
+      if (data.type === "invite" && data.id) win.postMessage({ type: "INVITE", id: data.id });
+      return win.focus();
+    }
+    return self.clients.openWindow(url);
+  })());
 });
