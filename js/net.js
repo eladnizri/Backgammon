@@ -164,6 +164,7 @@ class SupabaseTransport {
   }
 
   close() {
+    this.onStatus = () => {};          // סגירה יזומה אינה ניתוק
     clearInterval(this.hb);
     if (this.ws) { try { this.ws.close(); } catch (_) {} }
     this.ws = null;
@@ -199,6 +200,7 @@ class PeerTransport {
     this.id = netId();
     this.peer = null;
     this.conn = null;
+    this.conns = new Set();    // כל החיבורים הפתוחים מול הצד השני
     this.role = "host";
     this.retry = null;
     this.onMessage = () => {};
@@ -222,15 +224,28 @@ class PeerTransport {
       let idTries = 0;
 
       /* אורח: מנסה להתחבר שוב ושוב עד לפקיעת הזמן, כדי שגם מארח
-         שחזר לאפליקציה כמה שניות מאוחר יותר עדיין ייתפס */
+         שחזר לאפליקציה כמה שניות מאוחר יותר עדיין ייתפס.
+         ניסיון אחד בכל פעם: ברשת סלולרית חיבור יכול לקחת יותר משתי
+         שניות, וניסיונות מקבילים יצרו כמה חיבורים — המארח ענה על אחד
+         שהאורח לא הקשיב לו, וסגירת העודף נראתה אצלו כנפילת החיבור */
+      let inflight = null, inflightAt = 0;
       const tryConnect = () => {
         if (settled || !this.peer || this.peer.destroyed) return;
+        if (inflight && Date.now() - inflightAt < 7000) return;
+        if (inflight) { try { inflight.close(); } catch (_) {} }
         let conn;
         try { conn = this.peer.connect(hostId, { reliable: true }); } catch (_) { return; }
         if (!conn) return;
-        conn.on("open", () => { this.attach(conn); done(); });
-        conn.on("error", () => {});
+        inflight = conn; inflightAt = Date.now();
+        conn.on("open", () => {
+          if (settled) { try { conn.close(); } catch (_) {} return; }
+          inflight = null;
+          this.attach(conn);
+          done();
+        });
+        conn.on("error", () => { if (inflight === conn) inflight = null; });
       };
+      this.peerUnavailable = () => { inflight = null; };
 
       const start = () => {
         try {
@@ -253,7 +268,7 @@ class PeerTransport {
         this.peer.on("error", err => {
           const type = err && err.type;
           /* המארח עוד לא נרשם — ממשיכים לנסות עד לפקיעת הזמן */
-          if (type === "peer-unavailable") return;
+          if (type === "peer-unavailable") { this.peerUnavailable && this.peerUnavailable(); return; }
           /* הרישום הקודם של אותו חדר עוד לא שוחרר אצל המתווך */
           if (type === "unavailable-id" && this.role === "host" && ++idTries < PEER_ID_TRIES) {
             try { this.peer.destroy(); } catch (_) {}
@@ -277,22 +292,37 @@ class PeerTransport {
     });
   }
 
+  /* המארח עונה תמיד בחיבור שממנו האורח דיבר לאחרונה. חיבור עודף
+     שנסגר לא נחשב ניתוק — רק סגירת החיבור הפעיל, כשאין אחר פתוח */
   attach(conn) {
-    this.conn = conn;
+    this.conns.add(conn);
+    const adopt = () => { if (!this.conn || !this.conn.open) this.conn = conn; };
+    if (!this.conn) this.conn = conn;
+    if (conn.open) adopt(); else conn.on("open", adopt);
     conn.on("data", d => {
       if (!d || d.from === this.id) return;
+      this.conn = conn;
       this.onMessage(d);
     });
-    conn.on("close", () => this.onStatus("closed"));
+    conn.on("close", () => {
+      this.conns.delete(conn);
+      if (this.conn !== conn) return;
+      const alt = [...this.conns].find(c => c.open);
+      if (alt) { this.conn = alt; return; }
+      /* מארח: החדר עדיין רשום אצל המתווך והאורח פשוט יתחבר שוב.
+         רישום מחדש כאן רק היה מעלים את החדר בדיוק כשהאורח מחפש אותו */
+      if (this.role === "host" && this.peer && !this.peer.destroyed) return;
+      this.onStatus("closed");
+    });
     conn.on("error", () => {});
   }
 
   isOpen() {
     if (!this.peer || this.peer.destroyed) return false;
-    /* אם יש חיבור פעיל — בודקים שהוא אכן פתוח (conn.open יהפוך false אחרי ניתוק).
-       אם אין חיבור כלל, המארח "מוכן" (ממתין לאורח) והאורח לא (ניסיון חיבור נכשל). */
-    if (this.conn) return this.conn.open;
-    return this.role === "host";
+    /* חיבור פעיל — פתוח. בלעדיו, מארח שעדיין רשום אצל המתווך "מוכן"
+       (ממתין שהאורח יתחבר או יחזור), ואורח לא. */
+    if (this.conn && this.conn.open) return true;
+    return this.role === "host" && !this.peer.disconnected;
   }
 
   send(msg) {
@@ -302,8 +332,13 @@ class PeerTransport {
   }
 
   close() {
+    /* סגירה יזומה לא מדווחת "נסגר" — אחרת היא מפעילה חיבור-מחדש
+       שסוגר את החיבור החדש והתקין, וחוזר חלילה */
+    this.onStatus = () => {};
     clearInterval(this.retry);
     this.retry = null;
+    for (const c of this.conns) { try { c.close(); } catch (_) {} }
+    this.conns.clear();
     if (this.conn) { try { this.conn.close(); } catch (_) {} }
     if (this.peer) { try { this.peer.destroy(); } catch (_) {} }
     this.conn = null;
