@@ -2453,3 +2453,15 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 #s-move-input:focus-visible { border-color: var(--gold); outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 #s-move-input::placeholder { letter-spacing: 0; }
 #modal .xfer-code { display: inline-block; font-size: 1.4rem; letter-spacing: .16em; color: var(--gold-hi); direction: ltr; }
+
+/* כפתור החברים במסך הבית */
+.home-row .row-emo { flex: none; width: 20px; text-align: center; font-size: 1.1rem; line-height: 1; }
+.home-row .row-badge {
+  margin-inline-start: auto; flex: none;
+  min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px;
+  background: #4ecb82; color: #0c1a12; font-size: .75rem; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.home-row .row-badge.inv { background: var(--gold); color: #1a1208; }
+#modal .inv-opts { text-align: start; margin: 6px 0 4px; }
+#modal .inv-opts .lobby-variant { margin: 0 0 12px; }

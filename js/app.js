@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.69";
+const APP_VERSION = "1.0.70";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -3880,14 +3880,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
   }
 
+  let lobbyFromFriends = false;   // החדר נפתח מהזמנה במסך החברים — "ביטול" מחזיר לשם
   $("#btn-online").onclick = () => {
+    lobbyFromFriends = false;
     $("#lobby-mode-note").textContent = netConfigured()
       ? "חיבור ישיר בין המכשירים — אפשר לשחק מכל מקום"
       : "מצב מקומי: עובד בין לשוניות באותו דפדפן. לחיבור דרך האינטרנט צריך חיבור רשת פעיל";
     lobbyState("choose");
-    renderFriends();
     showScreen("online");
   };
+  $("#btn-friends").onclick = () => showScreen("friends");
   $("#lobby-host-btn").onclick = () => hostRoom();
   $("#online-match-seg").onclick = e => {
     const b = e.target.closest("button[data-m]");
@@ -3971,6 +3973,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const text = `${name}, בוא נשחק שש-בש! 🎲`;
     if (navigator.share) navigator.share({ title: "שש-בש", text, url }).catch(() => {});
     else window.open(`https://wa.me/?text=${encodeURIComponent(text + "\n" + url)}`, "_blank", "noopener");
+    $("#btn-online").onclick();
     hostRoom(code);
   };
   $("#lobby-join-btn").onclick = () => { $("#join-status").textContent = ""; lobbyState("join"); };
@@ -3978,7 +3981,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   $("#join-input").oninput = e => { e.target.value = normalizeRoomCode(e.target.value); };
   $("#join-input").onkeydown = e => { if (e.key === "Enter") joinRoom(); };
   document.querySelectorAll("[data-lobby-back]").forEach(b => b.onclick = () => {
-    netTeardown(); lobbyState("choose");
+    netTeardown();
+    if (lobbyFromFriends) { lobbyFromFriends = false; showScreen("friends"); }
+    else lobbyState("choose");
   });
 
   $("#room-copy").onclick = async () => {
@@ -4055,11 +4060,25 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     });
   }
 
-  const onlineScreenOn = () => $("#screen-online").classList.contains("on");
-  Social.on("me", () => { if (onlineScreenOn()) renderSocial(); });
-  Social.on("friends", () => { if (onlineScreenOn()) { renderSocial(); renderFriends(); } });
-  Social.on("presence", () => { if (onlineScreenOn()) renderSocial(); });
-  Social.on("push", () => { if (onlineScreenOn()) renderSocial(); });
+  const friendsScreenOn = () => $("#screen-friends").classList.contains("on");
+  Social.on("me", () => { if (friendsScreenOn()) renderSocial(); });
+  Social.on("friends", () => { renderFriendsBtn(); if (friendsScreenOn()) { renderSocial(); renderFriends(); } });
+  Social.on("presence", () => { renderFriendsBtn(); if (friendsScreenOn()) renderSocial(); });
+  Social.on("push", () => { if (friendsScreenOn()) renderSocial(); });
+
+  /* כפתור החברים במסך הבית: כמה מהם מחוברים עכשיו */
+  function renderFriendsBtn() {
+    const list = Social.ready() && Social.me() ? Social.friends() : [];
+    const on = list.filter(f => Social.presence(f.id));
+    const badge = $("#friends-badge");
+    badge.hidden = !on.length;
+    badge.textContent = on.length;
+    badge.setAttribute("aria-label", `${on.length} מחוברים`);
+    $("#friends-sub").textContent = on.length
+      ? `מחוברים עכשיו: ${on.slice(0, 3).map(f => f.name).join(", ")}${on.length > 3 ? "…" : ""}`
+      : list.length ? `${list.length} ${list.length === 1 ? "חבר" : "חברים"} · הזמן למשחק עם התראה`
+      : "הוסף חברים והזמן אותם למשחק";
+  }
   Social.on("inbox", onInbox);
   Social.on("pending", list => {
     const inv = list.find(i => i.fresh && !shownInvites.has(i.id));
@@ -4086,8 +4105,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const list = Social.friends().slice().sort((a, b) =>
       rank(a) - rank(b) || (Date.parse(b.last_seen || 0) - Date.parse(a.last_seen || 0)));
     $("#sfriends-empty").hidden = list.length > 0;
-    /* כשיש חברים, ההזמנה מהרשימה היא הפעולה הראשית — החדר עם קוד משני */
-    $("#lobby-host-btn").classList.toggle("primary", list.length === 0);
     $("#sfriends").innerHTML = list.map(f => {
       const st = presenceText(f);
       return `<li data-id="${escapeHtml(f.id)}">
@@ -4141,7 +4158,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       <ol class="ios-steps">
         <li><span class="n">1</span><span>בספארי, הקש על כפתור השיתוף ${share} בתחתית המסך</span></li>
         <li><span class="n">2</span><span>גלול ובחר <b>"הוספה למסך הבית"</b>, ואז <b>"הוסף"</b></span></li>
-        <li><span class="n">3</span><span>פתח את שש-בש <b>מהאייקון החדש</b>, היכנס ל"שחק עם חבר" ← "מעבר לטלפון אחר"${code ? ` והזן את הקוד <b class="xfer-code">${code}</b>` : ""}</span></li>
+        <li><span class="n">3</span><span>פתח את שש-בש <b>מהאייקון החדש</b>, היכנס ל"חברים 👤" ← "מעבר לטלפון אחר"${code ? ` והזן את הקוד <b class="xfer-code">${code}</b>` : ""}</span></li>
         <li><span class="n">4</span><span>הקש <b>"הפעל התראות"</b> ואשר</span></li>
       </ol>
       <p class="note">${code ? "הקוד מעביר את החברים, השם והסטטיסטיקה. בתוקף 15 דקות. " : ""}נדרש iOS 16.4 ומעלה.</p>
@@ -4254,7 +4271,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       $("#m-fr-close").onclick = hideModal;
       $("#m-fr-play").onclick = () => {
         hideModal();
-        $("#btn-online").onclick();
         const full = Social.friends().find(x => x.id === f.id) || f;
         inviteFriend(full);
       };
@@ -4277,9 +4293,48 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     });
   };
 
-  /* ---------- הזמנה יוצאת ---------- */
-  async function inviteFriend(f) {
+  /* ---------- הזמנה יוצאת ----------
+     קודם בוחרים סוג ואורך משחק (נזכר מהפעם הקודמת), ואז נפתח חדר
+     במסך "שחק עם חבר" וההזמנה נשלחת */
+  function inviteFriend(f) {
+    let v = onlineVariant, m = onlineMatchLen;
+    const segV = [["regular", "רגיל"], ["turkish", "טורקי"]]
+      .map(([k, t]) => `<button data-v="${k}" class="${k === v ? "on" : ""}">${t}</button>`).join("");
+    const segM = [[0, "בודד"], [3, "עד 3"], [5, "עד 5"], [7, "עד 7"]]
+      .map(([k, t]) => `<button data-m="${k}" class="${k === m ? "on" : ""}">${t}</button>`).join("");
+    showModal(`
+      <div class="inv-av">${escapeHtml(f.avatar || "🙂")}</div>
+      <h2>להזמין את ${escapeHtml(f.name)}?</h2>
+      <div class="inv-opts">
+        <div class="lobby-variant"><span class="seg-lbl">סוג משחק</span><div class="seg wide-seg" id="m-inv-v">${segV}</div></div>
+        <div class="lobby-variant"><span class="seg-lbl">אורך המשחק</span><div class="seg wide-seg" id="m-inv-m">${segM}</div></div>
+      </div>
+      <div class="actions">
+        <button class="pill-btn wide gold" id="m-inv-send">שלח הזמנה</button>
+        <button class="pill-btn wide" id="m-inv-cancel">ביטול</button>
+      </div>`);
+    const pick = (id, attr, set) => $(id).onclick = e => {
+      const b = e.target.closest(`button[${attr}]`);
+      if (!b) return;
+      set(b.getAttribute(attr));
+      [...e.currentTarget.children].forEach(c => c.classList.toggle("on", c === b));
+    };
+    pick("#m-inv-v", "data-v", x => { v = x; });
+    pick("#m-inv-m", "data-m", x => { m = +x; });
+    $("#m-inv-cancel").onclick = hideModal;
+    $("#m-inv-send").onclick = () => {
+      onlineVariant = v; onlineMatchLen = m;
+      document.querySelectorAll("#online-variant-seg button").forEach(c => c.classList.toggle("on", c.dataset.v === v));
+      document.querySelectorAll("#online-match-seg button").forEach(c => c.classList.toggle("on", +c.dataset.m === m));
+      hideModal();
+      sendInvite(f);
+    };
+  }
+
+  async function sendInvite(f) {
     const code = makeRoomCode();
+    $("#btn-online").onclick();
+    lobbyFromFriends = true;
     hostRoom(code);
     const st = $("#host-status");
     st.textContent = `שולח הזמנה ל${f.name}…`;
@@ -4374,8 +4429,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     p.pushNudged = true;
     Profiles.save();
     snack(st === "ios-install"
-      ? "רוצה התראה כשחבר מזמין אותך? התקן את האפליקציה למסך הבית — ההסבר במסך 'שחק עם חבר' 📱"
-      : "רוצה התראה כשחבר מזמין אותך? הפעל התראות במסך 'שחק עם חבר' 🔔");
+      ? "רוצה התראה כשחבר מזמין אותך? התקן את האפליקציה למסך הבית — ההסבר במסך 'חברים 👤' 📱"
+      : "רוצה התראה כשחבר מזמין אותך? הפעל התראות במסך 'חברים 👤' 🔔");
   }
 
   /* הקשה על התראה: ההקשה עצמה היא ההסכמה — מצטרפים ישר */
@@ -4949,15 +5004,15 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* ---------- ניווט בין מסכים ---------- */
 
-  const SCREENS = ["welcome", "home", "game", "stats", "online", "about", "academy"];
+  const SCREENS = ["welcome", "home", "game", "stats", "online", "friends", "about", "academy"];
   function showScreen(name) {
     /* שכבות צפות שייכות למסך שממנו יצאנו — אחרת הן נשארות תלויות מעליו */
     hideModal(); hideSheet(); hideProfiles();
     $("#dbl-bar").hidden = true;
     SCREENS.forEach(s => $("#screen-" + s).classList.toggle("on", s === name));
     Social.setStatus(name === "game" ? "playing" : "idle");
-    if (name === "online") renderSocial();
-    if (name === "home") { renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
+    if (name === "friends") { renderSocial(); renderFriends(); }
+    if (name === "home") { renderFriendsBtn(); renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
     if (name === "stats") renderStatsScreen();
     if (name === "game") fitBoard();
   }
@@ -5144,7 +5199,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     pa: r.pa != null ? r.pa : (r.l || 0),
   });
 
-  $("#home-rivals").onclick = () => $("#btn-online").onclick();
+  $("#home-rivals").onclick = () => showScreen("friends");
 
   /* ---------- מסך הפתיחה (הפעלה ראשונה) ---------- */
 

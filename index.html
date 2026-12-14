@@ -89,6 +89,11 @@
           <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><path d="M12 4 2.5 8.5 12 13l9.5-4.5L12 4z"/><path d="M6.5 10.8V15c0 1.6 2.5 2.9 5.5 2.9s5.5-1.3 5.5-2.9v-4.2"/><path d="M21.5 8.5v5"/></svg>
           <span class="row-txt">אקדמיה<small id="academy-sub">100 שלבים עם קושי עולה</small></span>
         </button>
+        <button class="home-row" id="btn-friends">
+          <span class="row-emo" aria-hidden="true">👤</span>
+          <span class="row-txt">חברים<small id="friends-sub">הזמן חבר למשחק עם התראה</small></span>
+          <span class="row-badge" id="friends-badge" hidden></span>
+        </button>
         <button class="home-row" id="btn-online">
           <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 6.2a3 3 0 0 1 0 5.6M19.4 3.6a6.5 6.5 0 0 1 0 10.8"/></svg>
           <span class="row-txt">שחק עם חבר</span>
@@ -314,7 +319,7 @@
 
     <div class="about-section">
       <h3>פרטיות</h3>
-      <p>האפליקציה לא שולחת מידע לשום שרת. כל הנתונים — סטטיסטיקות, הגדרות ופרופילים — נשמרים רק במכשיר שלך.</p>
+      <p>הסטטיסטיקות, ההגדרות והפרופילים נשמרים רק במכשיר שלך. כדי שחברים יוכלו להזמין אותך, השם, האווטאר ורשימת החברים נשמרים בשרת — בלי אימייל, טלפון או סיסמה.</p>
     </div>
 
     <div class="about-section about-footer">
@@ -323,37 +328,14 @@
   </div>
 </div>
 
-<div id="screen-online" class="screen">
+<!-- ============================== חברים ============================== -->
+<div id="screen-friends" class="screen">
   <header class="sub-top">
     <button class="ghost-btn back" data-home aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="title">שחק עם חבר</div>
+    <div class="title">חברים 👤</div>
     <span class="ghost-spacer"></span>
   </header>
-
   <div class="sub-scroll">
-
-    <!-- בחירה: ליצור חדר או להצטרף -->
-    <div id="lobby-choose">
-      <div class="intro-hero">
-        <img src="icon-512.png" class="logo-lg" alt="6besh">
-        <p>הזמינו חבר מהרשימה והוא יקבל התראה — או פתחו חדר ושלחו לו קוד.</p>
-      </div>
-      <div class="lobby-variant">
-        <span class="seg-lbl">סוג משחק (למי שמזמין)</span>
-        <div class="seg wide-seg" id="online-variant-seg">
-          <button data-v="regular" class="on">רגיל</button>
-          <button data-v="turkish">טורקי</button>
-        </div>
-      </div>
-      <div class="lobby-variant">
-        <span class="seg-lbl">אורך המשחק</span>
-        <div class="seg wide-seg" id="online-match-seg">
-          <button data-m="0" class="on">בודד</button>
-          <button data-m="3">עד 3</button>
-          <button data-m="5">עד 5</button>
-          <button data-m="7">עד 7</button>
-        </div>
-      </div>
       <!-- החברים שלי: נוכחות והזמנה בלחיצה (social.js) -->
       <section class="friends social" id="social-box" hidden>
         <h3 class="fr-title">החברים שלי</h3>
@@ -392,19 +374,52 @@
       </section>
       <p class="sf-empty" id="social-off" hidden>מתחבר לשרת החברים…</p>
 
-      <h3 class="fr-title lobby-or">או משחק עם קוד חדר</h3>
-      <div class="home-actions">
-        <button class="home-btn primary" id="lobby-host-btn">פתח חדר חדש</button>
-        <button class="home-btn" id="lobby-join-btn">הצטרף עם קוד</button>
-      </div>
-      <p class="home-foot" id="lobby-mode-note"></p>
-
       <section class="friends" id="friends-box" hidden>
         <h3 class="fr-title">השבוע מול החברים</h3>
         <ul class="week-board" id="week-board"></ul>
         <h3 class="fr-title" id="friends-hist-title">שיחקת מול</h3>
         <ul class="friends-list" id="friends-list"></ul>
       </section>
+  </div>
+</div>
+
+<div id="screen-online" class="screen">
+  <header class="sub-top">
+    <button class="ghost-btn back" data-home aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="title">שחק עם חבר</div>
+    <span class="ghost-spacer"></span>
+  </header>
+
+  <div class="sub-scroll">
+
+    <!-- בחירה: ליצור חדר או להצטרף -->
+    <div id="lobby-choose">
+      <div class="intro-hero">
+        <img src="icon-512.png" class="logo-lg" alt="6besh">
+        <p>פתחו חדר ושלחו לחבר את הקוד או הקישור. רוצים להזמין עם התראה? היכנסו ל<b>חברים 👤</b> במסך הבית.</p>
+      </div>
+      <div class="lobby-variant">
+        <span class="seg-lbl">סוג משחק (למי שפותח חדר)</span>
+        <div class="seg wide-seg" id="online-variant-seg">
+          <button data-v="regular" class="on">רגיל</button>
+          <button data-v="turkish">טורקי</button>
+        </div>
+      </div>
+      <div class="lobby-variant">
+        <span class="seg-lbl">אורך המשחק</span>
+        <div class="seg wide-seg" id="online-match-seg">
+          <button data-m="0" class="on">בודד</button>
+          <button data-m="3">עד 3</button>
+          <button data-m="5">עד 5</button>
+          <button data-m="7">עד 7</button>
+        </div>
+      </div>
+      <div class="home-actions">
+        <button class="home-btn primary" id="lobby-host-btn">פתח חדר חדש</button>
+        <button class="home-btn" id="lobby-join-btn">הצטרף עם קוד</button>
+      </div>
+      <p class="home-foot" id="lobby-mode-note"></p>
+
     </div>
 
     <!-- מארח: מציג קוד וממתין -->
