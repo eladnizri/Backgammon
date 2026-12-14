@@ -53,6 +53,10 @@
 
 <!-- ============================ מסך הבית ============================ -->
 <div id="screen-home" class="screen on">
+  <button class="ghost-btn friends-fab" id="btn-friends" aria-label="חברים">
+    <span aria-hidden="true">👤</span>
+    <span class="fab-badge" id="friends-badge" hidden></span>
+  </button>
   <div class="home-scroll">
     <div class="home-hero">
       <img src="icon-512.png" class="logo-lg" aria-hidden="true" alt="">
@@ -88,11 +92,6 @@
         <button class="home-row" id="btn-academy">
           <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><path d="M12 4 2.5 8.5 12 13l9.5-4.5L12 4z"/><path d="M6.5 10.8V15c0 1.6 2.5 2.9 5.5 2.9s5.5-1.3 5.5-2.9v-4.2"/><path d="M21.5 8.5v5"/></svg>
           <span class="row-txt">אקדמיה<small id="academy-sub">100 שלבים עם קושי עולה</small></span>
-        </button>
-        <button class="home-row" id="btn-friends">
-          <span class="row-emo" aria-hidden="true">👤</span>
-          <span class="row-txt">חברים<small id="friends-sub">הזמן חבר למשחק עם התראה</small></span>
-          <span class="row-badge" id="friends-badge" hidden></span>
         </button>
         <button class="home-row" id="btn-online">
           <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 6.2a3 3 0 0 1 0 5.6M19.4 3.6a6.5 6.5 0 0 1 0 10.8"/></svg>

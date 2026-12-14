@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.70";
+const APP_VERSION = "1.0.71";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -4073,11 +4073,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const badge = $("#friends-badge");
     badge.hidden = !on.length;
     badge.textContent = on.length;
-    badge.setAttribute("aria-label", `${on.length} מחוברים`);
-    $("#friends-sub").textContent = on.length
-      ? `מחוברים עכשיו: ${on.slice(0, 3).map(f => f.name).join(", ")}${on.length > 3 ? "…" : ""}`
-      : list.length ? `${list.length} ${list.length === 1 ? "חבר" : "חברים"} · הזמן למשחק עם התראה`
-      : "הוסף חברים והזמן אותם למשחק";
+    $("#btn-friends").setAttribute("aria-label", on.length
+      ? `חברים — מחוברים עכשיו: ${on.map(f => f.name).join(", ")}` : "חברים");
   }
   Social.on("inbox", onInbox);
   Social.on("pending", list => {

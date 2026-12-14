@@ -2454,14 +2454,20 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 #s-move-input::placeholder { letter-spacing: 0; }
 #modal .xfer-code { display: inline-block; font-size: 1.4rem; letter-spacing: .16em; color: var(--gold-hi); direction: ltr; }
 
-/* כפתור החברים במסך הבית */
-.home-row .row-emo { flex: none; width: 20px; text-align: center; font-size: 1.1rem; line-height: 1; }
-.home-row .row-badge {
-  margin-inline-start: auto; flex: none;
-  min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px;
-  background: #4ecb82; color: #0c1a12; font-size: .75rem; font-weight: 800;
-  display: inline-flex; align-items: center; justify-content: center;
+/* כפתור החברים: עגול וקטן בפינה הימנית העליונה של מסך הבית */
+.friends-fab {
+  position: absolute; z-index: 5;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  border-radius: 50%;
+  font-size: 1.25rem; line-height: 1;
 }
-.home-row .row-badge.inv { background: var(--gold); color: #1a1208; }
+.friends-fab .fab-badge {
+  position: absolute; top: -4px; left: -4px;
+  min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+  background: #4ecb82; color: #0c1a12; font-size: .68rem; font-weight: 800;
+  display: grid; place-items: center;
+  box-shadow: 0 0 0 2px var(--bg-0);
+}
 #modal .inv-opts { text-align: start; margin: 6px 0 4px; }
 #modal .inv-opts .lobby-variant { margin: 0 0 12px; }
