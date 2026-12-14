@@ -2472,3 +2472,23 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 }
 #modal .inv-opts { text-align: start; margin: 6px 0 4px; }
 #modal .inv-opts .lobby-variant { margin: 0 0 12px; }
+
+/* מסך החברים: הרשימה היא העיקר */
+.sf-title { font-size: 1.15rem; font-weight: 800; color: var(--text); margin: 6px 2px 12px; }
+.sf-title small { font-size: .8rem; font-weight: 600; color: #4ecb82; }
+.sf-list { gap: 8px; }
+.sf-list li { padding: 12px 12px; border-radius: 16px; gap: 12px; }
+.sf-list li.on { border-color: rgba(78, 203, 130, .45); background: color-mix(in srgb, #4ecb82 7%, var(--surface)); }
+.sf-list li.play { border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+.sf-list .sf-av { width: 46px; height: 46px; font-size: 1.55rem; }
+.sf-list .sf-dot { width: 13px; height: 13px; }
+.sf-list .fr-txt { font-size: 1.02rem; }
+.sf-list .fr-txt small { font-size: .78rem; margin-top: 2px; }
+.sf-list .fr-inv { min-height: 44px; padding-inline: 20px; font-size: .95rem; }
+.sf-empty-big {
+  font-size: .9rem; padding: 18px 16px; margin: 0;
+  border: 1px dashed color-mix(in srgb, var(--gold) 40%, transparent); border-radius: 16px;
+}
+.social .s-me { margin-top: 16px; }
+.s-move-wrap { margin-top: 26px; padding-top: 6px; border-top: 1px solid var(--line); }
+.s-move-wrap .s-link { color: var(--text-dim); text-align: center; }

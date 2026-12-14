@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.72";
+const APP_VERSION = "1.0.73";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -4094,6 +4094,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const me = Social.me();
     const ok = Social.ready() && !!me;
     $("#social-box").hidden = !ok;
+    $("#s-move-wrap").hidden = !ok;
     $("#social-off").hidden = ok || !Social.ready();
     if (!ok) return;
     $("#s-code").textContent = me.code;
@@ -4102,9 +4103,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const list = Social.friends().slice().sort((a, b) =>
       rank(a) - rank(b) || (Date.parse(b.last_seen || 0) - Date.parse(a.last_seen || 0)));
     $("#sfriends-empty").hidden = list.length > 0;
+    const nOn = list.filter(f => Social.presence(f.id)).length;
+    $("#sf-count").textContent = !list.length ? "" : nOn ? `· ${nOn} ${nOn === 1 ? "מחובר" : "מחוברים"} עכשיו` : `· ${list.length}`;
     $("#sfriends").innerHTML = list.map(f => {
       const st = presenceText(f);
-      return `<li data-id="${escapeHtml(f.id)}">
+      return `<li data-id="${escapeHtml(f.id)}" class="${st.cls}">
           <span class="fr-av sf-av" aria-hidden="true">${escapeHtml(f.avatar || "🙂")}<i class="sf-dot ${st.cls}"></i></span>
           <span class="fr-txt">${escapeHtml(f.name)}<small class="sf-st ${st.cls}">${st.txt}</small></span>
           <button class="pill-btn gold fr-inv" data-sinv>הזמן</button>

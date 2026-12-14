@@ -337,13 +337,12 @@
   <div class="sub-scroll">
       <!-- החברים שלי: נוכחות והזמנה בלחיצה (social.js) -->
       <section class="friends social" id="social-box" hidden>
-        <h3 class="fr-title">החברים שלי</h3>
-        <ul class="friends-list" id="sfriends"></ul>
-        <p class="sf-empty" id="sfriends-empty" hidden>עוד אין לך חברים כאן. שלח לחבר את קישור ההוספה שלך — ומאותו רגע תוכלו להזמין אחד את השני למשחק בלחיצה, עם התראה לטלפון.</p>
-        <div class="s-notif" id="s-notif" hidden></div>
+        <h3 class="sf-title">החברים שלי <small id="sf-count"></small></h3>
+        <ul class="friends-list sf-list" id="sfriends"></ul>
+        <p class="sf-empty sf-empty-big" id="sfriends-empty" hidden>עוד אין לך חברים כאן.<br>שלח לחבר את קישור ההוספה שלך — ומאותו רגע תוכלו להזמין אחד את השני למשחק בלחיצה, עם התראה לטלפון.</p>
         <div class="s-me" id="s-me">
           <div class="s-me-row">
-            <span class="s-me-cap">קוד החבר שלי</span>
+            <span class="s-me-cap">הוסף חבר · הקוד שלי</span>
             <b dir="ltr" id="s-code">······</b>
           </div>
           <div class="s-me-actions">
@@ -356,20 +355,8 @@
             <button class="pill-btn gold" id="s-add-go">הוסף</button>
           </div>
           <p class="s-add-status" id="s-add-status" role="status"></p>
-          <button class="s-link" id="s-move-toggle">🔁 מעבר לטלפון אחר / לאפליקציה המותקנת</button>
-          <div class="s-move" id="s-move" hidden>
-            <p class="s-move-note">בטלפון הישן: צור קוד. בטלפון החדש: הזן אותו כאן. החברים, השם והסטטיסטיקה עוברים.</p>
-            <div class="s-me-actions">
-              <button class="pill-btn" id="s-move-make">צור קוד העברה</button>
-            </div>
-            <div class="s-add">
-              <input id="s-move-input" dir="ltr" inputmode="latin" autocomplete="off" autocorrect="off"
-                     spellcheck="false" maxlength="6" placeholder="קוד העברה" aria-label="קוד העברה">
-              <button class="pill-btn gold" id="s-move-go">העבר לכאן</button>
-            </div>
-            <p class="s-add-status" id="s-move-status" role="status"></p>
-          </div>
         </div>
+        <div class="s-notif" id="s-notif" hidden></div>
       </section>
       <p class="sf-empty" id="social-off" hidden>מתחבר לשרת החברים…</p>
 
@@ -378,6 +365,23 @@
         <ul class="week-board" id="week-board"></ul>
         <h3 class="fr-title" id="friends-hist-title">שיחקת מול</h3>
         <ul class="friends-list" id="friends-list"></ul>
+      </section>
+
+      <!-- נדיר: העברת החשבון — בתחתית, בשקט -->
+      <section class="s-move-wrap" id="s-move-wrap" hidden>
+        <button class="s-link" id="s-move-toggle">🔁 מעבר לטלפון אחר / לאפליקציה המותקנת</button>
+        <div class="s-move" id="s-move" hidden>
+          <p class="s-move-note">בטלפון הישן: צור קוד. בטלפון החדש: הזן אותו כאן. החברים, השם והסטטיסטיקה עוברים.</p>
+          <div class="s-me-actions">
+            <button class="pill-btn" id="s-move-make">צור קוד העברה</button>
+          </div>
+          <div class="s-add">
+            <input id="s-move-input" dir="ltr" inputmode="latin" autocomplete="off" autocorrect="off"
+                   spellcheck="false" maxlength="6" placeholder="קוד העברה" aria-label="קוד העברה">
+            <button class="pill-btn gold" id="s-move-go">העבר לכאן</button>
+          </div>
+          <p class="s-add-status" id="s-move-status" role="status"></p>
+        </div>
       </section>
   </div>
 </div>
