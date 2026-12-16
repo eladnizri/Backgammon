@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.78";
+const APP_VERSION = "1.0.79";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -5085,6 +5085,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (name === "home") { renderFriendsBtn(); renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
     if (name === "stats") renderStatsScreen();
     if (name === "game") fitBoard();
+    setTimeout(armBack, 0);
   }
 
   /* אם יש תוכן מתחת לקו הקיפול — מסמנים את המסך כדי שתופיע דהיית הגלילה.
@@ -5110,6 +5111,43 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     hideSheet(); hideModal(); hideToast();
     showScreen("home");
   }
+
+  /* ---------- כפתור "חזור" של המכשיר ----------
+     בלי רשומת היסטוריה, "חזור" באנדרואיד (או החלקה בדפדפן) סוגר את האפליקציה
+     מכל מסך. כשיש לאן לחזור — שכבה פתוחה או מסך משנה — מחזיקים רשומה אחת
+     בהיסטוריה; "חזור" צורך אותה, מבצע צעד אחורה אחד ומחזיר אותה אם עדיין צריך.
+     במסך הבית בלי שום שכבה פתוחה לא מחזיקים רשומה, כך ש"חזור" יוצא כרגיל. */
+  const shown = el => !!el && !el.hidden && el.offsetParent !== null;
+  function backAction() {
+    if (!$("#modal-backdrop").hidden) return hideModal;
+    if (!$("#level-backdrop").hidden) return () => { $("#level-backdrop").hidden = true; };
+    if (!$("#sheet-backdrop").hidden) return hideSheet;
+    if (!$("#profiles-backdrop").hidden) return hideProfiles;
+    const cur = SCREENS.find(n => $("#screen-" + n).classList.contains("on"));
+    if (!cur || cur === "home" || cur === "welcome") return null;
+    if (cur === "game") {
+      if (!$("#coach-bar").hidden) return closeCoach;
+      /* הצעת הכפלה פתוחה מחייבת תשובה — "חזור" לא עושה כלום, אבל לא יוצא */
+      if (Game.phase === "cubeWait" || Game.phase === "cubeOffer") return () => {};
+      return showSheet;   // התפריט — ממנו אפשר לצאת למסך הבית במפורש
+    }
+    const scr = $("#screen-" + cur);
+    const lobbyBack = [...scr.querySelectorAll("[data-lobby-back]")].find(shown);
+    const btn = lobbyBack || scr.querySelector(".sub-top .back");
+    return btn ? () => btn.click() : () => showScreen("home");
+  }
+  function armBack() {
+    try {
+      if (backAction() && !(history.state && history.state.bgBack)) history.pushState({ bgBack: 1 }, "");
+    } catch (_) {}
+  }
+  window.addEventListener("popstate", () => {
+    const act = backAction();
+    if (act) act();
+    armBack();
+  });
+  /* כל פתיחה של מסך או שכבה קורית מלחיצה — בודקים אחריה אם צריך רשומה */
+  document.addEventListener("click", () => setTimeout(armBack, 0), true);
 
   function startGame(level, forceTutorial = false) {
     netTeardown();
@@ -5558,6 +5596,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   $("#menu-btn").onclick = showSheet;
   $("#sheet-draw").onclick = offerDraw;
   $("#sheet-backdrop").onclick = e => { if (e.target.id === "sheet-backdrop") hideSheet(); };
+  /* לחיצה על התווית של שורת מתג מפעילה את המתג — מטרת לחיצה בכל רוחב השורה */
+  document.querySelectorAll(".row > .toggle").forEach(t => {
+    const lbl = t.parentElement.querySelector(".row-lbl");
+    if (lbl) lbl.addEventListener("click", () => t.click());
+  });
   guardClick($("#sheet-new"), () => { hideSheet(); Game.mode === "online" ? goHome() : newGame(); });
   $("#sheet-home").onclick = goHome;
   $("#avg-chip").onclick = showStatsModal;

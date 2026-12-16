@@ -993,3 +993,34 @@ body[data-board="cafe"] .checker.b .cnt { color: #F4E6CB; }
   .ghost-btn, .stat-chip, .prof-av { outline: 1px solid rgba(62, 39, 21, .5); }
   .obj-txt small, .pipbox span { color: #3A2B1F; }
 }
+
+/* ==========================================================================
+   נגישות ונוחות (בדיקת UX): מטרות לחיצה ≥44px, טקסט משני קריא,
+   מספרי נקודות שנראים על המסגרת
+   ========================================================================== */
+.seg button, .cseg-btn { min-height: 44px; }
+#timer-seg button { min-width: 48px; }
+#level-seg button { font-size: .84rem; }
+.seg button { font-size: .86rem; }
+/* המתג נשאר בגודלו, אבל אזור הלחיצה שלו 62×45 */
+.toggle::before { content: ""; position: absolute; inset: -7px -4px; }
+/* לחיצה על התווית של שורה עם מתג — מפעילה את המתג */
+.row:has(> .toggle) .row-lbl { cursor: pointer; }
+
+.row-lbl { font-size: .95rem; }
+.row-lbl small { font-size: .8rem; }
+.lvl-desc { font-size: .88rem; }
+#coach-desc { font-size: .93rem; }
+.seg-lbl { font-size: .8rem; }
+.seg-note { font-size: .82rem; }
+#home-quick span { font-size: .8rem; }
+.pipbox span { font-size: .72rem; letter-spacing: .04em; }
+#avg-chip .stat-cap { font-size: .72rem; }
+.app-version { font-size: 12px; }
+.sheet .app-version { color: #D7C3A2; }
+
+body[data-board="cafe"] { --pnum: rgba(246, 238, 223, .92); }
+.pnum { font-size: clamp(11px, 1.9vmin, 13px); font-weight: 800; }
+body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
+/* בתצוגה לרוחב הפס מוגבל בגובה — הפתק לא מתכווץ (הטקסט גלש ממנו), הפס נגלל */
+#coach-bar > * { flex-shrink: 0; }
