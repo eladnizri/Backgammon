@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.80";
+const APP_VERSION = "1.0.81";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -711,6 +711,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         else if (sl.loc === "bar") pos = barSlotPos(color, sl.k);
         else pos = slotPos(sl.loc, sl.k, sl.n);
 
+        /* חייל שעובר מקום (לא תיקון גודל של הלוח) — קופץ בדרך */
+        const moved = p.lastLoc !== undefined && p.lastLoc !== sl.loc && sl.loc !== "off" &&
+          !p.el.classList.contains("dragging") && !p.el.classList.contains("flying");
+        p.lastLoc = sl.loc;
+        if (moved && !boardEl.classList.contains("dealing-board") &&
+            !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+          p.el.classList.remove("hop"); void p.el.offsetWidth; p.el.classList.add("hop");
+        }
         p.el.style.left = pos.left + "%";
         p.el.style.top = pos.top + "%";
         p.el.classList.toggle("gone", sl.loc === "off");
@@ -2141,6 +2149,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       $("#rating-hint").hidden = true;
     }
 
+    clearTimeout(Game.toastOutTimer);
+    ratingEl.classList.remove("out");
+    if (!ratingEl.hidden) { ratingEl.style.animation = "none"; void ratingEl.offsetWidth; ratingEl.style.animation = ""; }
     ratingEl.hidden = false;
     statusEl.hidden = true;
     Game.toastTimer = setTimeout(hideToast, (!r.forced && r.score < 70) ? 5200 : 3400);
@@ -2151,7 +2162,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function hideToast() {
     clearTimeout(Game.toastTimer);
-    ratingEl.hidden = true;
+    /* הפתק יוצא באנימציה קצרה; שורת הסטטוס נכנסת באותו תא בזמן הזה */
+    if (!ratingEl.hidden && !ratingEl.classList.contains("out")) {
+      ratingEl.classList.add("out");
+      clearTimeout(Game.toastOutTimer);
+      Game.toastOutTimer = setTimeout(() => { ratingEl.hidden = true; ratingEl.classList.remove("out"); }, 200);
+    }
     statusEl.hidden = false;
     if (Game.pendingAiGen != null) {
       const g = Game.pendingAiGen;
@@ -2268,7 +2284,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function updateAvgChip() {
     const sum = fullSummary();
-    $("#avg-badge").textContent = sum.count ? sum.avg : "—";
+    const avgTxt = sum.count ? String(sum.avg) : "—";
+    if ($("#avg-badge").textContent !== avgTxt && sum.count) {
+      const chip = $("#avg-chip");
+      chip.classList.remove("bump"); void chip.offsetWidth; chip.classList.add("bump");
+    }
+    $("#avg-badge").textContent = avgTxt;
   }
 
   /* ---------- שידור חוזר של המאמן ----------

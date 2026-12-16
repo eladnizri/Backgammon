@@ -1022,3 +1022,95 @@ body[data-board="cafe"] { --pnum: rgba(246, 238, 223, .92); }
 body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 /* בתצוגה לרוחב הפס מוגבל בגובה — הפתק לא מתכווץ (הטקסט גלש ממנו), הפס נגלל */
 #coach-bar > * { flex-shrink: 0; }
+
+/* ==========================================================================
+   מסך המשחק יציב: לאזור הפידבק ולשורת הכפתורים יש גובה קבוע, כך שהופעת
+   פתק המאמן (בגובה משתנה) והחלפת "הטל" ב"סיים תור" לא מזיזות את הלוח.
+   הלוח מתאים את גודלו לשטח הפנוי — כל שינוי בגובה המזח הקפיץ אותו.
+   ========================================================================== */
+#feedback {
+  height: 118px;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+#feedback > * { grid-area: 1 / 1; }
+#actions { min-height: 64px; }
+
+/* פתק קומפקטי: שלוש שורות הסבר לכל היותר, "עדיף היה" ו"הצג" בשורה אחת.
+   ההסבר המלא נמצא בשידור החוזר של המאמן (הקשה על הפתק). */
+#rating { padding: 9px 12px; gap: 12px; max-height: 108px; }
+#rating .score-ring { width: 48px; height: 48px; font-size: 1.6rem; flex: none; }
+#rating .rating-body { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; flex: 1; }
+#rating-grade { flex: 1 1 100%; font-size: 1.3rem; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rating-expl {
+  flex: 1 1 100%;
+  font-size: .8rem; line-height: 1.32;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+#rating-best { flex: 1 1 0; min-width: 0; margin-top: 2px; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rating-hint { flex: none; margin: 2px 0 0; margin-inline-start: 10px; font-size: .78rem; }
+#rating-best[hidden] + #rating-hint { margin-inline-start: 0; }
+
+@media (max-height: 700px) {
+  #feedback { height: 92px; }
+  #actions { min-height: 52px; }
+  #rating { max-height: 84px; padding: 7px 10px; }
+  #rating .score-ring { width: 42px; height: 42px; font-size: 1.4rem; }
+  #rating-grade { font-size: 1.15rem; }
+  #rating-expl { -webkit-line-clamp: 2; line-clamp: 2; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #feedback { height: auto; }
+  #actions { min-height: 48px; }
+  #rating { max-height: none; }
+}
+
+/* ==========================================================================
+   תנועה: הפתק מונח על השולחן, החותמת ננעצת, חייל קופץ ונוחת
+   ========================================================================== */
+#rating:not([hidden]) { animation: slip-in 440ms cubic-bezier(.2, .9, .3, 1.15) both; }
+#rating:not([hidden]) .score-ring { animation: stamp-in 380ms 230ms cubic-bezier(.3, 1.6, .5, 1) both; }
+#rating.out { animation: slip-out 200ms ease-in forwards; pointer-events: none; }
+@keyframes slip-in {
+  0%   { opacity: 0; transform: translateY(-16px) rotate(-3.5deg) scale(1.04); }
+  60%  { opacity: 1; transform: translateY(2px) rotate(-.2deg) scale(1); }
+  100% { opacity: 1; transform: rotate(-.6deg); }
+}
+@keyframes slip-out {
+  from { opacity: 1; transform: rotate(-.6deg); }
+  to   { opacity: 0; transform: translateY(10px) rotate(.6deg) scale(.97); }
+}
+@keyframes stamp-in {
+  0%   { opacity: 0; transform: rotate(-22deg) scale(1.9); }
+  70%  { opacity: .95; transform: rotate(-6deg) scale(.9); }
+  100% { opacity: .92; transform: rotate(-8deg) scale(1); }
+}
+#status-text:not([hidden]) { animation: status-in 260ms ease-out both; }
+@keyframes status-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* חייל בתנועה: מתרומם באמצע הדרך (צל גדל) ונוחת */
+.checker.hop { z-index: 50 !important; animation: hop var(--move) var(--ease); }
+@keyframes hop {
+  0%   { transform: none; }
+  45%  { transform: scale(1.16); box-shadow: 0 12px 18px rgba(0, 0, 0, .45); }
+  85%  { transform: scale(.97); }
+  100% { transform: none; }
+}
+
+/* התור עובר: האוואטר קופץ, הרצועה מתבהרת בהדרגה */
+.strip { transition: background .35s ease, box-shadow .35s ease; }
+.strip.active .avatar { animation: turn-bump 460ms cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes turn-bump { 0% { transform: scale(.85); } 60% { transform: scale(1.12); } 100% { transform: none; } }
+
+/* ציון ממוצע התעדכן */
+#avg-chip.bump .stat-num { animation: chip-bump 420ms cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes chip-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: none; } }
+
+/* קוביית ההטלה נלחצת */
+.roll-btn:active .roll-face { transform: rotate(-25deg) scale(.9); transition: transform .12s; }
+
+@media (prefers-reduced-motion: reduce) {
+  #rating:not([hidden]), #rating:not([hidden]) .score-ring, #rating.out, #status-text:not([hidden]),
+  .checker.hop, .strip.active .avatar, #avg-chip.bump .stat-num { animation: none; }
+}
