@@ -2492,3 +2492,32 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 .social .s-me { margin-top: 16px; }
 .s-move-wrap { margin-top: 26px; padding-top: 6px; border-top: 1px solid var(--line); }
 .s-move-wrap .s-link { color: var(--text-dim); text-align: center; }
+
+/* ---------- סיכויי מרס בסוף משחק מול חבר ---------- */
+#gam-strip {
+  width: calc(100% - 20px); max-width: 440px; margin: 2px auto 0; box-sizing: border-box;
+  padding: 6px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  background: color-mix(in srgb, var(--gold) 9%, var(--surface));
+  font-size: .82rem; line-height: 1.4; text-align: center;
+}
+#gam-strip.risk { border-color: rgba(226, 80, 76, .5); background: color-mix(in srgb, #e2504c 9%, var(--surface)); }
+#gam-strip.saved { border-color: rgba(78, 203, 130, .45); background: color-mix(in srgb, #4ecb82 8%, var(--surface)); }
+#gam-main b { font-size: .95rem; font-variant-numeric: tabular-nums; }
+#gam-strip.lead #gam-main b { color: var(--gold-hi); }
+#gam-strip.risk #gam-main b { color: #ff8a86; }
+.gam-sep { color: var(--text-dim); }
+#gam-outs:empty { display: none; }
+.gam-out { font-size: .76rem; color: var(--text-dim); margin-top: 2px; }
+.gam-out b { color: var(--text); font-variant-numeric: tabular-nums; }
+.gam-rolls { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-inline-start: 6px; vertical-align: 1px; }
+.gam-rolls i {
+  font-style: normal; font-weight: 800; font-size: .72rem; letter-spacing: .02em;
+  padding: 1px 6px; border-radius: 6px; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+@media (min-width: 720px) and (min-aspect-ratio: 5/4) { #gam-strip { max-width: 920px; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  #screen-game.on { grid-template-rows: auto auto auto auto 1fr; grid-template-areas: "board top" "board ai" "board me" "board gam" "board dock"; }
+  #gam-strip { grid-area: gam; width: 100%; margin: 2px 0; padding: 4px 8px; font-size: .72rem; }
+}

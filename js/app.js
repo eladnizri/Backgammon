@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.74";
+const APP_VERSION = "1.0.75";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -813,6 +813,71 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     bar.setAttribute("aria-label", `הסיכוי שלך לנצח כ-${shown} אחוז`);
   }
 
+  /* ---------- סיכויי מרס בסוף המשחק ----------
+     רק מול חבר ורק בשש-בש רגיל. נכנס כשהסיכוי למרס עובר 30% והמוביל
+     כבר כולו בבית או מוריד — כלומר בסוף המשחק — ומשם נשאר עד שהעניין
+     מוכרע (נגמר, ניצל, או צנח מתחת ל-15%), כדי שלא יהבהב סביב הסף.
+     מרס טורקי מצטרף מ-10%: מתחת לזה זה כמעט לא קורה (נמדד ב-8,000
+     משחקים). roller — מי עומד להטיל עכשיו; 0 מסתיר ומאפס. */
+  const GAM_ON = 0.30, GAM_OFF = 0.15, BG_ON = 0.10, BG_OFF = 0.05;
+  function updateGammonStrip(roller) {
+    const el = $("#gam-strip");
+    if (!el) return;
+    const live = roller && Game.mode === "online" && Game.variant === "regular" && Game.state &&
+      Game.phase !== "idle" && Game.phase !== "over" && typeof GammonOdds !== "undefined";
+    if (!live) { el.hidden = true; if (!roller) Game.gam = null; return; }
+    const s = Game.state;
+    const g = Game.gam || (Game.gam = { on: false, leader: 0, bg: false });
+    const opp = escapeHtml(Game.oppName || "היריב");
+
+    /* המפסיד הוריד חייל — המרס ניצל. מציגים את זה תור אחד ונעלמים */
+    if (g.on && s.off[-g.leader] > 0) {
+      g.on = false;
+      el.className = "saved";
+      $("#gam-main").innerHTML = g.leader === Game.me ? `🛡️ ${opp} הציל את המרס` : "🛡️ הצלת את המרס ✓";
+      $("#gam-outs").innerHTML = "";
+      el.hidden = false;
+      return;
+    }
+
+    let r = null;
+    try { r = GammonOdds.odds(s, roller); } catch (_) {}
+    if (!r) { el.hidden = true; return; }
+    if (!g.on) {
+      if (r.pG >= GAM_ON && r.allHome) Object.assign(g, { on: true, leader: r.leader, bg: false });
+    } else if (r.leader !== g.leader) {
+      if (r.pG >= GAM_ON && r.allHome) Object.assign(g, { leader: r.leader, bg: false });
+      else g.on = false;
+    } else if (r.pG < GAM_OFF) g.on = false;
+    if (!g.on) { el.hidden = true; return; }
+    if (!g.bg && r.pBG >= BG_ON) g.bg = true;
+    else if (g.bg && r.pBG < BG_OFF) g.bg = false;
+
+    const pct = p => Math.min(99, Math.max(1, Math.round(p * 100))) + "%";
+    const meLead = g.leader === Game.me;
+    el.className = meLead ? "lead" : "risk";
+    $("#gam-main").innerHTML = (meLead ? "🔥 סיכוי למרס " : "⚠️ סכנת מרס ") + `<b>${pct(r.pG)}</b>` +
+      (g.bg ? ` <span class="gam-sep">·</span> מרס טורקי <b>${pct(r.pBG)}</b>` : "");
+
+    /* אאוטים: כמה מ-36 הזריקות של מי שעומד להטיל מכריעות כבר עכשיו */
+    let o = null;
+    try { o = GammonOdds.outs(s, roller, g.leader); } catch (_) {}
+    const saver = roller !== g.leader;
+    const who = roller === Game.me ? "יש לך" : `ל${opp}`;
+    const line = (x, what) => {
+      if (!x || x.n <= 0 || x.n >= 36) return "";
+      const dice = x.rolls.length <= 6
+        ? `<span class="gam-rolls" dir="ltr">${x.rolls.map(d => `<i>${d}</i>`).join("")}</span>` : "";
+      return `<div class="gam-out">${who} <b dir="ltr">${x.n}/36</b> זריקות ${what}${dice}</div>`;
+    };
+    $("#gam-outs").innerHTML = o
+      ? (g.bg ? line(o.bg, saver ? "להציל את המרס הטורקי" : "לסגור מרס טורקי") : "") +
+        // Every roll that closes a backgammon also closes the gammon — skip the duplicate line.
+        (g.bg && !saver && o.bg.n === o.g.n ? "" : line(o.g, saver ? "להציל את המרס" : "לסגור מרס"))
+      : "";
+    el.hidden = false;
+  }
+
   const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
   function makeDie(value, xPct, yPct, wPct, opts = {}) {
@@ -1120,6 +1185,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     updateButtons();
     Game.winShown = null;
     updateWinBar();
+    updateGammonStrip(0);
     const dealMs = dealOpening();
     const g = Game.gen;
     if (cpuStarts) {
@@ -1491,6 +1557,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       }
     }
     updateWinBar();        // אחרי המהלך שלי, כדי שרואים את השפעתו
+    updateGammonStrip(-Game.me);   // עכשיו תור היריב להטיל
     Stats.save();
     render();
     endPlayerTurnRest(noMoves, g);
@@ -1892,6 +1959,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     updateButtons();
     render();
     updateWinBar();
+    updateGammonStrip(Game.me);
     armAutoRoll();
     status(Game.cubeWindow ? "תורך — <b>הכפל</b> או <b>הטל</b>"
          : Game.autoRoll ? "תורך" : "תורך — <b>הטל קוביות</b>");
@@ -2415,6 +2483,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     hideToast();
     render();
     updateWinBar();
+    updateGammonStrip(0);
     /* פרישה נספרת כניצחון רגיל, בלי לבדוק את הלוח */
     const kind = (reason === "resign" || reason === "cube-drop") ? 1 : winKind(Game.state, winColor);
     const points = kind * Game.cube;  // סוג ניצחון × קוביית הכפלה
@@ -3778,6 +3847,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.prefix = []; Game.chunks = [];
     Game.options = []; Game.sources = new Set(); Game.selected = null;
     Game.startedAt = Date.now();
+    updateGammonStrip(0);                // משחק חדש — סיכויי המרס מתאפסים
 
     layoutPoints();                      // הלוח מסתובב לצד של השחקן
     applyStripColors();
@@ -5718,7 +5788,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     autoMove: () => { const f = uniqueFinalStates(Game.turnsResult); if (f.length) autoPlay(f[0].moves, Game.gen); },
     autoPlay: moves => autoPlay(moves, Game.gen),
     playerDouble, cubeAccept,
-    openCoach, closeCoach, coachShow,
+    openCoach, closeCoach, coachShow, updateGammonStrip,
     setVariant: v => { pendingVariant = v; onlineVariant = v; Game.variant = v; setEngineVariant(v); },
   };
 
