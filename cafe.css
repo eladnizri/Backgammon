@@ -1029,13 +1029,19 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
    הלוח מתאים את גודלו לשטח הפנוי — כל שינוי בגובה המזח הקפיץ אותו.
    ========================================================================== */
 #feedback {
-  height: 118px;
+  height: 62px;
   min-height: 0;
   display: grid;
   place-items: center;
+  position: relative;
+  z-index: 20;
 }
 #feedback > * { grid-area: 1 / 1; }
 #actions { min-height: 64px; }
+/* הפתק לא תופס מקום משלו: הוא מונח מעל הרצועה של השחקן ופס הסיכוי
+   (מעוגן לתחתית אזור הפידבק וגדל כלפי מעלה). הוא מופיע אחרי שסיימת
+   מהלך — בתור של היריב — ונעלם אחרי כמה שניות או בהקשה. */
+#feedback #rating { position: absolute; left: 0; right: 0; bottom: 6px; width: auto; }
 
 /* פתק קומפקטי: שלוש שורות הסבר לכל היותר, "עדיף היה" ו"הצג" בשורה אחת.
    ההסבר המלא נמצא בשידור החוזר של המאמן (הקשה על הפתק). */
@@ -1053,7 +1059,7 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 #rating-best[hidden] + #rating-hint { margin-inline-start: 0; }
 
 @media (max-height: 700px) {
-  #feedback { height: 92px; }
+  #feedback { height: 52px; }
   #actions { min-height: 52px; }
   #rating { max-height: 84px; padding: 7px 10px; }
   #rating .score-ring { width: 42px; height: 42px; font-size: 1.4rem; }
@@ -1064,6 +1070,7 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
   #feedback { height: auto; }
   #actions { min-height: 48px; }
   #rating { max-height: none; }
+  #feedback #rating { position: relative; bottom: auto; }
 }
 
 /* ==========================================================================
