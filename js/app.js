@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.79";
+const APP_VERSION = "1.0.80";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
