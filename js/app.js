@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.76";
+const APP_VERSION = "1.0.77";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -5234,28 +5234,35 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const p = Profiles.active();
     $("#who-av").textContent = p.avatar;
     $("#who-name").textContent = p.name;
+    const prEl = $("#who-pr");
+    if (prEl) prEl.textContent = pr == null ? "" : `· PR ${pr.toFixed(1)}`;
+    /* תחתית הכוס: אחוז הניצחונות ומספר המשחקים */
     const quick = $("#home-quick");
-    /* לפני המשחק הראשון אין מה למדוד — שלושה אפסים לא אומרים כלום,
-       ולכן מופיע במקומם משפט שמסביר מה יופיע כאן. */
     quick.classList.toggle("empty", !d.games);
-    quick.innerHTML = d.games ? `
-      <div class="q"><b>${d.games}</b><span>משחקים</span></div>
-      <div class="q"><b>${Stats.winRate()}%</b><span>ניצחונות</span></div>
-      <div class="q ${pr == null ? "" : prLabel(pr).cls}"><b>${pr == null ? "—" : pr.toFixed(1)}</b><span>PR</span></div>`
-      : `המאמן מתחיל למדוד מהמשחק הראשון — ציון לכל מהלך, ורמה בסולם התחרותי.`;
+    quick.innerHTML = d.games
+      ? `<b>${Stats.winRate()}%</b><span>ניצחונות · ${d.games} משחקים</span>`
+      : `<b>0</b><span>עוד אין משחקים</span>`;
 
-    /* מאזן מול חברים ישר במסך הבית — לחיצה פותחת את הסטטיסטיקות */
+    /* מאזן מול החבר שהכי הרבה שיחקת מולו — ערימות חיילים.
+       בלי יריבים: הזמנה לחבר, כדי שהשולחן לא יישאר עם חור. */
     const rivals = rivalList();
     const host = $("#home-rivals");
-    host.hidden = !rivals.length;
+    host.hidden = false;
+    const stack = (n, cls) => Array.from({ length: Math.min(n, 5) }, (_, i) =>
+      `<i class="${cls}" style="--k:${i}"></i>`).join("");
     if (rivals.length) {
+      const [name, r] = rivals[0];
+      const pt = recPts(r);
+      host.setAttribute("aria-label", `מאזן מול ${name}: ${pt.pf} מול ${pt.pa}. פתח חברים`);
       host.innerHTML =
-        `<span class="rivals-cap">מול חברים · נקודות</span>` +
-        rivals.slice(0, 4).map(([name, r]) => {
-          const pt = recPts(r);
-          return `<span class="rival ${pt.pf > pt.pa ? "lead" : pt.pf < pt.pa ? "trail" : ""}">` +
-          `${escapeHtml(name)} <b dir="ltr">${pt.pf}-${pt.pa}</b></span>`;
-        }).join("");
+        `<span class="stacks" aria-hidden="true"><span class="stk">${stack(pt.pf, "w")}</span><span class="stk">${stack(pt.pa, "b")}</span></span>` +
+        `<span class="obj-txt">מול ${escapeHtml(name)} <b dir="ltr" class="${pt.pf > pt.pa ? "lead" : pt.pf < pt.pa ? "trail" : ""}">${pt.pf}–${pt.pa}</b>` +
+        `<small>${rivals.length > 1 ? `ועוד ${rivals.length - 1} חברים` : "מאזן נקודות"}</small></span>`;
+    } else {
+      host.setAttribute("aria-label", "חברים");
+      host.innerHTML =
+        `<span class="stacks" aria-hidden="true"><span class="stk">${stack(2, "w")}</span><span class="stk">${stack(2, "b")}</span></span>` +
+        `<span class="obj-txt">חברים<small>הזמן חבר למשחק</small></span>`;
     }
   }
 
@@ -5586,7 +5593,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const b = e.target.closest("button[data-v]");
     if (b) setBoardTheme(b.dataset.v);
   };
-  try { setBoardTheme(localStorage.getItem(BOARD_KEY) || "night"); } catch (_) { setBoardTheme("night"); }
+  /* עם המעבר לעיצוב "שולחן בקפה" כולם עוברים פעם אחת ללוח "קפה" שמתאים לו;
+     מכאן והלאה הבחירה בהגדרות נשמרת כרגיל. */
+  const CAFE_KEY = "shesh-besh-cafe-ui";
+  let startTheme = "cafe";
+  try {
+    const saved = localStorage.getItem(BOARD_KEY);
+    if (saved && localStorage.getItem(CAFE_KEY)) startTheme = saved;
+    localStorage.setItem(CAFE_KEY, "1");
+  } catch (_) {}
+  setBoardTheme(startTheme);
 
   $("#timer-seg").onclick = e => {
     const b = e.target.closest("button[data-v]");

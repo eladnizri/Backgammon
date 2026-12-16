@@ -1,12 +1,17 @@
 /* Service worker — מאפשר לפתוח את המשחק גם בלי אינטרנט.
    בכל עדכון: מעלים את VERSION ב-1 — זה מה שגורם לדפדפן לזהות גרסה חדשה. */
-const VERSION = "1.0.76";
+const VERSION = "1.0.77";
 const CACHE = "shesh-besh-" + VERSION;
 
 const SHELL = [
   "./",
   "./index.html",
   "./style.css",
+  "./cafe.css",
+  "./fonts/assistant-he.woff2",
+  "./fonts/assistant-latin.woff2",
+  "./fonts/karantina-he.woff2",
+  "./fonts/karantina-latin.woff2",
   "./js/rules.js",
   "./js/eval-net.js",
   "./js/eval-gammon.js",
