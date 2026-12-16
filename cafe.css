@@ -26,10 +26,11 @@
 
 :root {
   /* השולחן */
-  --bg-0: #E7E1D6;
+  --bg-0: #DBD1C0;
+  --paper: #F6EEDF;
   --bg-1: #EFEAE1;
-  --surface: #FBF7EF;           /* נייר */
-  --surface-2: #F1EADC;
+  --surface: #F6EEDF;           /* נייר */
+  --surface-2: #EDE3D0;
   --line: rgba(62, 39, 21, .14);
   --text: #2E2117;
   --text-dim: #5E4E40;
@@ -73,16 +74,34 @@
 body {
   font-family: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--text);
-  background-color: #E7E1D6;
+  background-color: #DBD1C0;
   background-image:
-    radial-gradient(circle at 12% 18%, #C9BFAF 0 3px, transparent 4px),
-    radial-gradient(circle at 78% 9%, #B5A792 0 2px, transparent 3px),
-    radial-gradient(circle at 55% 41%, #CFC4B2 0 4px, transparent 5px),
-    radial-gradient(circle at 30% 63%, #BBAE9A 0 2px, transparent 3px),
-    radial-gradient(circle at 88% 72%, #C7BBA8 0 3px, transparent 4px),
-    radial-gradient(circle at 18% 91%, #B9AC97 0 3px, transparent 4px),
-    radial-gradient(circle at 64% 86%, #D0C6B5 0 2px, transparent 3px);
+    radial-gradient(circle at 12% 18%, #BCAF9B 0 3px, transparent 4px),
+    radial-gradient(circle at 78% 9%, #A6967E 0 2px, transparent 3px),
+    radial-gradient(circle at 55% 41%, #C3B6A1 0 4px, transparent 5px),
+    radial-gradient(circle at 30% 63%, #AC9E87 0 2px, transparent 3px),
+    radial-gradient(circle at 88% 72%, #B9AB95 0 3px, transparent 4px),
+    radial-gradient(circle at 18% 91%, #AA9B84 0 3px, transparent 4px),
+    radial-gradient(circle at 64% 86%, #C6B9A5 0 2px, transparent 3px);
   background-size: 140px 140px;
+}
+/* הצללה רכה בשולי השולחן — מורידה את הבוהק של המרכז */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(62, 39, 21, .16) 100%);
+}
+/* פס עץ מתחת לשורת הסטטוס באפליקציה המותקנת — כדי שהשעה והסוללה (בלבן) ייקראו */
+body::after {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 9999;
+  pointer-events: none;
+  background: #3E2715;
 }
 :focus-visible { outline: 3px solid #B8892F; outline-offset: 2px; }
 
@@ -265,7 +284,9 @@ body {
 
 /* חלון: פתק נייר על השולחן */
 #modal {
-  background: #FFFDF7;
+  background: var(--paper);
+  background-image: radial-gradient(rgba(62, 39, 21, .035) 1px, transparent 1.3px);
+  background-size: 5px 5px;
   border: 0;
   border-radius: 6px;
   box-shadow: 0 14px 30px rgba(28, 17, 8, .35);
@@ -273,6 +294,18 @@ body {
 }
 #modal h2 { font-family: var(--display); font-weight: 700; font-size: 3rem; line-height: 1; color: #4A2C12; margin-bottom: 6px; }
 #modal .win-kind { color: var(--text-dim); font-weight: 700; }
+#modal .overall {
+  width: 112px; height: 112px;
+  background: transparent;
+  box-shadow: inset 0 0 0 3px var(--grade, #6E4614), inset 0 0 0 7px var(--paper), inset 0 0 0 9px var(--grade, #6E4614);
+  transform: rotate(-6deg);
+}
+#modal .overall .num { font-family: var(--display); font-weight: 700; font-size: 3.4rem; line-height: .9; }
+#modal .overall .lbl { letter-spacing: 0; font-weight: 700; font-size: .72rem; color: var(--grade, var(--text-dim)); }
+#modal .overall-grade { font-family: var(--display); font-weight: 700; font-size: 2rem; line-height: 1; }
+#modal .dist .chip { background: transparent; border-width: 1.5px; font-weight: 800; }
+#modal .worst h3, #modal .top-mistake h3, .kinds h3 { font-family: var(--display); font-weight: 700; font-size: 1.5rem; line-height: 1; color: #4A2C12; letter-spacing: 0; }
+#modal .actions .pill-btn:not(.gold) { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(62, 39, 21, .3); }
 #modal .points-badge { background: #F6EAC9; border: 0; color: #6E4614; box-shadow: 0 2px 0 rgba(122, 90, 28, .3); }
 #modal .points-badge.lost { background: #F6E3DA; color: #8E2A17; box-shadow: 0 2px 0 rgba(142, 42, 23, .25); }
 #modal .worst li, .pr-box, .match-board, .coach-vs, #modal .top-mistake {
@@ -289,7 +322,7 @@ body {
 
 /* חלון העדכון */
 #update-modal { background: rgba(28, 17, 8, .55); }
-#update-card { background: #FFFDF7; color: var(--text); border-radius: 6px; }
+#update-card { background: var(--paper); color: var(--text); border-radius: 6px; }
 #update-card h2 { font-family: var(--display); font-size: 2.6rem; line-height: 1; color: #4A2C12; }
 #update-btn { background: var(--brass-plate); color: #3E2715; box-shadow: 0 3px 0 #7A5A1C; }
 #update-later { color: var(--text-dim); opacity: 1; }
@@ -300,7 +333,7 @@ body {
    מסך הבית — חפצים מפוזרים על השולחן
    ========================================================================== */
 
-#screen-home.more::after { background: linear-gradient(to top, #E7E1D6 10%, transparent); }
+#screen-home.more::after { background: linear-gradient(to top, #DBD1C0 10%, transparent); }
 
 .cafe-home {
   justify-content: flex-start;
@@ -576,7 +609,7 @@ body {
 
 /* כרטיסים ושורות = נייר */
 .stat-card, .stat-rows, .week-board li, .friends-list li, .s-me, .code-box, .match-board, .coach-vs {
-  background: #FFFDF7;
+  background: var(--paper);
   border: 0;
   box-shadow: 0 1px 0 rgba(62, 39, 21, .08), 0 8px 16px -10px rgba(62, 39, 21, .35);
 }
@@ -625,22 +658,22 @@ body {
 /* חברים */
 .sf-title { font-family: var(--display); font-weight: 700; font-size: 2rem; line-height: 1; }
 .sf-title small { font-family: "Assistant", sans-serif; color: var(--green); }
-.sf-list li.on { box-shadow: inset 0 0 0 2px rgba(31, 107, 69, .35), 0 8px 16px -10px rgba(62, 39, 21, .35); background: #FFFDF7; }
+.sf-list li.on { box-shadow: inset 0 0 0 2px rgba(31, 107, 69, .35), 0 8px 16px -10px rgba(62, 39, 21, .35); background: var(--paper); }
 .sf-list li.play { box-shadow: inset 0 0 0 2px rgba(184, 137, 47, .5); }
-.sf-dot { border-color: #FFFDF7; background: #A89A88; }
+.sf-dot { border-color: var(--paper); background: #A89A88; }
 .sf-dot.on, .sf-st.on { --c: #1F7A4A; }
 .sf-dot.on { background: #2F8F5B; }
 .sf-st.on { color: var(--green); }
 .sf-dot.play { background: #B8892F; }
 .sf-st.play { color: #8A5A1C; }
 .fr-av { background: var(--ck-cream); color: var(--ink); box-shadow: 0 2px 0 #B9A17A; }
-.sf-empty-big { border: 2px dashed #C9B48F; background: #FFFDF7; }
+.sf-empty-big { border: 2px dashed #C9B48F; background: var(--paper); }
 .s-me { background: var(--wood-dark); color: #F4E6CB; }
 .s-me .s-me-cap { color: #D7C3A2; }
 #s-code { font-family: var(--display); font-size: 2.6rem; line-height: 1; color: #F1D68E; letter-spacing: .1em; }
 .s-me .pill-btn:not(.gold) { color: #F4E6CB; background: rgba(241, 221, 186, .14); box-shadow: none; }
 .s-me .s-add-status { color: #D7C3A2; }
-#s-add-input, #s-move-input { background: #FFFDF7; color: var(--ink); border: 2px solid #D9CCB2; }
+#s-add-input, #s-move-input { background: var(--paper); color: var(--ink); border: 2px solid #D9CCB2; }
 .s-me #s-add-input { background: rgba(0, 0, 0, .3); color: #F1D68E; border-color: rgba(241, 221, 186, .25); }
 .s-notif { background: #F6EAC9; border: 0; box-shadow: 0 2px 0 rgba(122, 90, 28, .3); }
 .s-link { color: #5C3818; font-weight: 700; }
@@ -682,7 +715,7 @@ body {
 #screen-welcome .home-title { font-family: var(--display); font-weight: 700; font-size: clamp(4rem, 22vw, 6rem); line-height: .85; color: #4A2C12; text-shadow: var(--engrave); }
 #screen-welcome .logo-lg { border-radius: 50%; box-shadow: 0 5px 0 #C2AE88, 0 10px 16px rgba(40, 25, 10, .25); }
 .name-input {
-  background: #FFFDF7;
+  background: var(--paper);
   border: 0;
   border-bottom: 2px dashed #B9A17A;
   border-radius: 4px;
@@ -690,7 +723,7 @@ body {
   font-weight: 800;
   box-shadow: 0 8px 16px -8px rgba(62, 39, 21, .35);
 }
-.av-opt { background: #FFFDF7; border: 0; box-shadow: 0 2px 0 rgba(62, 39, 21, .15); }
+.av-opt { background: var(--paper); border: 0; box-shadow: 0 2px 0 rgba(62, 39, 21, .15); }
 .av-opt.on { background: #F6EAC9; box-shadow: 0 0 0 3px #B8892F; }
 #welcome-go { min-height: 60px; }
 
@@ -725,7 +758,7 @@ body {
   box-shadow: none;
   padding: 5px 10px;
 }
-.strip.active { background: rgba(255, 253, 246, .55); box-shadow: inset 0 0 0 2px rgba(184, 137, 47, .55); }
+.strip.active { background: rgba(246, 238, 223, .45); box-shadow: inset 0 0 0 2px rgba(184, 137, 47, .6); }
 .avatar { width: 32px; height: 32px; border: 0; font-size: .95rem; }
 .avatar.w { background: var(--ck-cream); box-shadow: 0 3px 0 #C2AE88; }
 .avatar.b { background: var(--ck-dark); box-shadow: 0 3px 0 #120B06; }
@@ -735,15 +768,49 @@ body {
 .borne { background: rgba(62, 39, 21, .1); box-shadow: inset 0 1px 2px rgba(62, 39, 21, .25); border: 0; }
 .borne i { background: rgba(62, 39, 21, .1); }
 .borne i.on { background: linear-gradient(180deg, #FFFDF6, #E2D2AE); box-shadow: 0 1px 0 #B9A17A; }
-#strip-ai.net-ok .avatar::after, #strip-ai.net-slow .avatar::after, #strip-ai.net-off .avatar::after { border-color: #E7E1D6; }
+#strip-ai.net-ok .avatar::after, #strip-ai.net-slow .avatar::after, #strip-ai.net-off .avatar::after { border-color: #DBD1C0; }
 .cube-display { background: #FFFDF6; border: 0; color: var(--ink); box-shadow: 0 2px 0 #CDBB9C; border-radius: 6px; }
-#emoji-btn { background: #FFFDF7; box-shadow: 0 2px 0 rgba(62, 39, 21, .15); }
-#emoji-bar { background: #FFFDF7; box-shadow: 0 10px 30px rgba(28, 17, 8, .35); }
+#emoji-btn { background: var(--paper); box-shadow: 0 2px 0 rgba(62, 39, 21, .15); }
+#emoji-bar { background: var(--paper); box-shadow: 0 10px 30px rgba(28, 17, 8, .35); }
 
 /* פס הסיכוי: סרגל עץ, החלק שלך שמנת */
-#win-bar::before { background: #3A2412; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .4); height: 8px; }
-#win-fill { background: linear-gradient(180deg, #FFFDF6, #E2D2AE); height: 8px; box-shadow: inset 0 0 0 1px rgba(62, 39, 21, .25); }
-#win-pct { color: var(--ink); font-size: 11px; font-weight: 800; }
+#win-bar { height: 34px; margin-top: 4px; overflow: visible; }
+#win-bar::before {
+  top: 22px; left: 10px; right: 10px;
+  height: 9px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(91deg, #4A2F19 0 4px, #3E2715 4px 9px, #523419 9px 11px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45);
+}
+#win-fill {
+  top: 22px;
+  height: 9px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #FFFDF6, #E2D2AE);
+  box-shadow: inset 0 0 0 1px rgba(62, 39, 21, .3);
+}
+/* תווית קטנה עם חץ שמצביע על קצה החלק שלך */
+#win-pct {
+  top: 0;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #3E2715;
+  color: #F4E6CB;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#win-pct::after {
+  content: "";
+  position: absolute;
+  left: 50%; bottom: -4px;
+  margin-left: -4px;
+  border: 4px solid transparent;
+  border-bottom: 0;
+  border-top-color: #3E2715;
+}
 
 #net-warn { color: #8E2A17; background: #F6E3DA; border: 0; }
 
@@ -751,12 +818,60 @@ body {
 #board { box-shadow: 0 8px 0 #5C3A1C, 0 16px 26px rgba(40, 25, 10, .35); }
 
 /* כרטיס הדירוג: פתק */
-#rating {
-  background: #FFFDF7;
+#rating, .coach-info, .replay-info {
+  position: relative;
+  background: var(--paper);
   border: 0;
-  border-radius: 4px;
-  box-shadow: 0 8px 16px -8px rgba(62, 39, 21, .4);
-  border-inline-start: 4px solid var(--grade, #888);
+  border-radius: 3px 3px 0 0;
+  padding: 12px 14px;
+  gap: 14px;
+  box-shadow: 0 10px 18px -10px rgba(62, 39, 21, .5);
+  transform: rotate(-.6deg);
+  margin-bottom: 8px;
+}
+/* קצה קרוע בתחתית הפתק */
+#rating::after, .coach-info::after, .replay-info::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -8px;
+  height: 8px;
+  background:
+    linear-gradient(-45deg, transparent 6px, var(--paper) 0),
+    linear-gradient(45deg, transparent 6px, var(--paper) 0);
+  background-size: 12px 12px;
+  background-position: left bottom;
+}
+/* הציון = חותמת דיו */
+#rating .score-ring, .coach-info .score-ring, .replay-info .score-ring {
+  width: 54px; height: 54px;
+  background: transparent;
+  color: var(--grade, #6E4614);
+  box-shadow: inset 0 0 0 2.5px var(--grade, #6E4614), inset 0 0 0 5px var(--paper), inset 0 0 0 6.5px var(--grade, #6E4614);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.85rem;
+  line-height: 1;
+  padding-top: 3px;
+  transform: rotate(-8deg);
+  opacity: .92;
+}
+#rating-grade, #coach-title {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.55rem;
+  line-height: 1;
+  color: var(--grade, #6E4614);
+  margin-bottom: 3px;
+}
+#rating-expl, #coach-expl { font-size: .84rem; line-height: 1.45; }
+#rating-best { font-size: .8rem; }
+#rating-hint {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: .8rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(110, 70, 20, .4);
 }
 #rating-expl { color: var(--text); }
 #rating-best span[dir="ltr"], #rating-hint { color: #6E4614; }
@@ -783,22 +898,15 @@ body {
 .cube-btn { color: #6E4614; background: #FFFDF6; box-shadow: 0 3px 0 #CDBB9C; }
 .cube-btn:disabled { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(62, 39, 21, .2); }
 
-/* שורת המאמן */
-.coach-info, .replay-info {
-  background: #FFFDF7;
-  border: 0;
-  border-radius: 4px;
-  box-shadow: 0 8px 16px -8px rgba(62, 39, 21, .4);
-  border-inline-start: 4px solid #B8892F;
-}
-#coach-title { color: #6E4614; }
+/* שורת המאמן — אותו פתק כמו הדירוג */
+#coach-desc { font-size: .86rem; }
 #coach-desc span[dir="ltr"] { color: #6E4614; }
 .coach-seg { background: var(--brass-plate); border: 0; box-shadow: 0 3px 0 #7A5A1C; }
 .cseg-btn { color: #3E2715; min-height: 36px; }
 .cseg-btn.on { background: #FFFDF6; color: var(--ink); box-shadow: 0 2px 0 #B39D76; }
 
 /* סיכויי מרס */
-#gam-strip { background: #FFFDF7; border: 0; box-shadow: inset 0 0 0 2px rgba(184, 137, 47, .45); }
+#gam-strip { background: var(--paper); border: 0; box-shadow: inset 0 0 0 2px rgba(184, 137, 47, .45); }
 #gam-strip.risk { background: #FBEDE7; box-shadow: inset 0 0 0 2px rgba(154, 59, 34, .4); }
 #gam-strip.saved { background: #EEF6F0; box-shadow: inset 0 0 0 2px rgba(31, 107, 69, .35); }
 #gam-strip.lead #gam-main b { color: #6E4614; }
