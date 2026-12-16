@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.75";
+const APP_VERSION = "1.0.76";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -823,7 +823,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function updateGammonStrip(roller) {
     const el = $("#gam-strip");
     if (!el) return;
-    const live = roller && Game.mode === "online" && Game.variant === "regular" && Game.state &&
+    const live = roller && Game.variant === "regular" && Game.state &&
       Game.phase !== "idle" && Game.phase !== "over" && typeof GammonOdds !== "undefined";
     if (!live) { el.hidden = true; if (!roller) Game.gam = null; return; }
     const s = Game.state;
@@ -863,7 +863,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     let o = null;
     try { o = GammonOdds.outs(s, roller, g.leader); } catch (_) {}
     const saver = roller !== g.leader;
-    const who = roller === Game.me ? "יש לך" : `ל${opp}`;
+    const who = roller === Game.me ? "יש לך" : `ל${opp.replace(/^ה(?=.{2})/, "")}`;   // "למחשב", לא "להמחשב"
     const line = (x, what) => {
       if (!x || x.n <= 0 || x.n >= 36) return "";
       const dice = x.rolls.length <= 6
