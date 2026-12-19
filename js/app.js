@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.82";
+const APP_VERSION = "1.0.83";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -142,9 +142,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           const old = localStorage.getItem(this.OLD_STATS);
           if (old) Object.assign(first.stats, JSON.parse(old));
         } catch (_) {}
-        this.d = { active: first.id, list: [first] };
+        /* הסימון נשמר עד שהשחקן בוחר שם — כך גם טעינה מחדש של הדף
+           (למשל כשה-SW נכנס לפעולה בביקור הראשון) מחזירה למסך הפתיחה */
+        this.d = { active: first.id, list: [first], pendingWelcome: true };
         this.save();
       }
+      if (this.d.pendingWelcome) this.isNew = true;
       /* השלמת שדות חסרים אחרי שדרוג גרסה */
       for (const p of this.d.list) p.stats = Object.assign(Stats.blank(), p.stats || {});
       if (!this.d.list.some(p => p.id === this.d.active)) this.d.active = this.d.list[0].id;
@@ -5368,6 +5371,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     p.name = name.slice(0, 14);
     p.avatar = welcomeAvatar;
     Profiles.isNew = false;
+    delete Profiles.d.pendingWelcome;
     Profiles.save();
     Sfx.boot();                 // המחווה הראשונה — מרשה לדפדפן להשמיע צליל
     showScreen("home");
@@ -5777,6 +5781,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     window.addEventListener("load", async () => {
       try {
+        /* בביקור הראשון אין SW שולט; כשהוא נכנס לפעולה זה לא עדכון,
+           ואסור לטעון את הדף מחדש (זה העלים את מסך הפתיחה באמצע) */
+        const hadController = !!navigator.serviceWorker.controller;
         const reg = await navigator.serviceWorker.register("sw.js");
 
         const updateModal = $("#update-modal");
@@ -5809,7 +5816,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         /* לאחר ש-skipWaiting הופעל — ה-SW החדש נכנס לשימוש, טוענים מחדש */
         let reloading = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (!reloading) { reloading = true; location.reload(); }
+          if (!hadController || reloading) return;
+          reloading = true; location.reload();
         });
 
         /* בדיקת עדכון כל 30 דקות בזמן שהאפליקציה פתוחה */
