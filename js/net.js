@@ -347,11 +347,13 @@ class PeerTransport {
 }
 
 /* ---------- בחירת המנוע ----------
-   ברירת המחדל היא PeerJS: עובד מכל מקום בלי חשבון ובלי שרת משלנו.
-   Supabase נשאר זמין למי שמילא NET_CONFIG ומעדיף ערוץ מתווך.
+   ברירת המחדל היא ערוץ Supabase Realtime שלנו — אותו שרת שמחזיק את
+   החברים וההזמנות, ולכן הוא זמין תמיד כשהאפליקציה מחוברת. שרת התיווך
+   הציבורי של PeerJS הוא שירות חינמי של צד שלישי שנופל מדי פעם, ואז
+   "שחק עם חבר" פשוט לא התחבר; הוא נשאר רק כגיבוי כש-Supabase לא מוגדר.
    מצב מקומי הוא רשת ביטחון שתמיד עובדת בין לשוניות באותו דפדפן. */
 let netForceLocal = false;
-let netEngine = "peer";
+let netEngine = (NET_CONFIG.url && NET_CONFIG.key) ? "supabase" : "peer";
 const setForceLocal = v => { netForceLocal = Boolean(v); };
 const setEngine = e => { netEngine = e === "supabase" ? "supabase" : "peer"; };
 

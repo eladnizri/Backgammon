@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.83";
+const APP_VERSION = "1.0.84";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -3978,7 +3978,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   $("#btn-online").onclick = () => {
     lobbyFromFriends = false;
     $("#lobby-mode-note").textContent = netConfigured()
-      ? "חיבור ישיר בין המכשירים — אפשר לשחק מכל מקום"
+      ? "משחק דרך האינטרנט — אפשר לשחק מכל מקום"
       : "מצב מקומי: עובד בין לשוניות באותו דפדפן. לחיבור דרך האינטרנט צריך חיבור רשת פעיל";
     lobbyState("choose");
     showScreen("online");
