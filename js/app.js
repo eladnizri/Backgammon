@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.84";
+const APP_VERSION = "1.0.85";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -811,7 +811,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!show) { Game.winShown = null; return; }
 
     const myTurn = ["playerMove", "playerRoll", "rolling", "auto", "blocked", "confirm"].includes(Game.phase);
-    const raw = winProbability(Game.state, Game.me, myTurn) * 100;
+    const raw = winProbabilityLook(Game.state, Game.me, myTurn) * 100;
     let shown = Math.round(raw / 5) * 5;
     if (Game.winShown != null && Math.abs(raw - Game.winShown) < 4) shown = Game.winShown;
     Game.winShown = shown;

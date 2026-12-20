@@ -321,29 +321,30 @@ function netEncode(s, c) {
 
 /* ספירת יריות מהירה, בקואורדינטות פיפ של התוקף (25 = בר). בודקת
    חסימות בנקודות הביניים; את חוקי הכניסה מהבר היא מקרבת. */
-const _fxA = new Int8Array(26), _fxB = new Uint8Array(26), _fxBlots = [];
+const _fxA = new Int8Array(26), _fxB = new Uint8Array(26), _fxBlots = [], _fxSrc = [];
 function fxShots(s, c) {
-  const a = -c;
-  _fxBlots.length = 0;
-  for (let q = 0; q < 26; q++) { _fxA[q] = 0; _fxB[q] = 0; }
+  const a = -c, P = s.points;
+  _fxBlots.length = 0; _fxSrc.length = 0;
+  for (let q = 0; q < 26; q++) _fxB[q] = 0;
   for (let i = 0; i < 24; i++) {
-    const q = pipOf(i, a);
-    _fxA[q] = ownCount(s, i, a);
-    const m = ownCount(s, i, c);
-    if (m >= 2) _fxB[q] = 1;
-    else if (m === 1) _fxBlots.push(q);
+    const v = P[i] * c;                       // חיובי — של c, שלילי — של התוקף
+    const q = a === WHITE ? i + 1 : 24 - i;   // pipOf(i, a)
+    if (v >= 2) _fxB[q] = 1;
+    else if (v === 1) _fxBlots.push(q);
   }
   if (!_fxBlots.length) return 0;
-  _fxA[25] = s.bar[a];
   const fromBar = s.bar[a] > 0, manyOnBar = s.bar[a] >= 2;
+  /* נקודות המוצא של התוקף, מהרחוקה לקרובה — כמו הסריקה מ-24 למטה */
+  if (fromBar) _fxSrc.push(25);
+  else for (let q = 24; q >= 1; q--) { const i = a === WHITE ? q - 1 : 24 - q; if (P[i] * a > 0) _fxSrc.push(q); }
   let n = 0;
   for (let d1 = 1; d1 <= 6; d1++) {
     for (let d2 = d1; d2 <= 6; d2++) {
       let hit = false;
-      for (let p = fromBar ? 25 : 24; p >= 1 && !hit; p--) {
-        if (!_fxA[p] || (fromBar && p !== 25)) continue;
-        for (const q of _fxBlots) {
-          const dist = p - q;
+      for (let si = 0; si < _fxSrc.length && !hit; si++) {
+        const p = _fxSrc[si];
+        for (let bi = 0; bi < _fxBlots.length; bi++) {
+          const dist = p - _fxBlots[bi];
           if (dist <= 0) continue;
           if (d1 !== d2) {
             if (dist === d1 || dist === d2) { hit = true; break; }
@@ -363,18 +364,20 @@ function fxShots(s, c) {
 }
 
 function fxSide(s, c, x, o) {
-  let back = s.bar[c], rear = s.bar[c] ? 25 : 0, outside = s.bar[c], toHome = s.bar[c] * 19;
+  const P = s.points, bar = s.bar[c];
+  let back = bar, rear = bar ? 25 : 0, outside = bar, toHome = bar * 19, pips = bar * 25;
   let home = 0, run = 0, prime = 0;
   for (let p = 1; p <= 24; p++) {
-    const i = c === WHITE ? p - 1 : 24 - p;
-    const m = ownCount(s, i, c);
+    const v = P[c === WHITE ? p - 1 : 24 - p] * c;
+    const m = v > 0 ? v : 0;
     if (m >= 2) { run++; if (run > prime) prime = run; if (p <= 6) home++; } else run = 0;
     if (!m) continue;
+    pips += m * p;
     if (p > rear) rear = p;
     if (p >= 19) back += m;
     if (p > 6) { outside += m; toHome += m * (p - 6); }
   }
-  x[o] = pipCount(s, c) / 150;
+  x[o] = pips / 150;
   x[o + 1] = fxShots(s, c) / 36;
   x[o + 2] = prime / 6;
   x[o + 3] = home / 6;
@@ -407,9 +410,14 @@ function gamNet() {
   if (_ngam) return _ngam;
   const d = (typeof NET_GAMMON !== "undefined") ? NET_GAMMON : null;
   if (!d || (d.inputs !== NET_IN && d.inputs !== NET_IN + NET_FX) || d.outputs !== NG_OUT) return null;
-  _ngam = { H: d.hidden, nin: d.inputs, fx: d.inputs > NET_IN,
-            w1: Float64Array.from(d.w1), b1: Float64Array.from(d.b1),
+  /* w1 נשמרת משוחלפת (קלט אחרי קלט), כך שכל קלט פעיל מוסיף עמודה רציפה
+     לשכבה הנסתרת — מהיר פי כמה מגישה מפוזרת לשורות */
+  const H = d.hidden, nin = d.inputs, w1t = new Float64Array(H * nin);
+  for (let j = 0; j < H; j++) for (let k = 0; k < nin; k++) w1t[k * H + j] = d.w1[j * nin + k];
+  _ngam = { H, nin, fx: nin > NET_IN, w1t,
+            b1: Float64Array.from(d.b1),
             w2: Float64Array.from(d.w2), b2: Float64Array.from(d.b2) };
+  _ngh = new Float64Array(H);
   return _ngam;
 }
 
@@ -417,22 +425,27 @@ function gamNet() {
    [0] מנצח · [1] מנצח במארס או יותר · [2] מנצח במארס טורקי
    [3] מפסיד במארס או יותר · [4] מפסיד במארס טורקי */
 const _ngo = new Float64Array(NG_OUT);
-const _ngh = new Float64Array(128);
+let _ngh = null;
 function gamOut(s, c) {
-  const net = gamNet();
+  const net = gamNet(), H = net.H, w1t = net.w1t, h = _ngh;
   netEncode(s, c);
   if (net.fx) netFeatures(s, c, _nx, NET_IN);
-  for (let j = 0; j < net.H; j++) {
-    let z = net.b1[j];
-    const row = j * net.nin;
-    for (let t = 0; t < _nz.length; t++) z += net.w1[row + _nz[t]] * _nx[_nz[t]];
-    if (net.fx) for (let k = NET_IN; k < net.nin; k++) z += net.w1[row + k] * _nx[k];
-    _ngh[j] = 1 / (1 + Math.exp(-z));
+  h.set(net.b1);
+  for (let t = 0; t < _nz.length; t++) {
+    const k = _nz[t], x = _nx[k], base = k * H;
+    for (let j = 0; j < H; j++) h[j] += w1t[base + j] * x;
   }
+  if (net.fx) for (let k = NET_IN; k < net.nin; k++) {
+    const x = _nx[k];
+    if (x === 0) continue;
+    const base = k * H;
+    for (let j = 0; j < H; j++) h[j] += w1t[base + j] * x;
+  }
+  for (let j = 0; j < H; j++) h[j] = 1 / (1 + Math.exp(-h[j]));
   for (let o = 0; o < NG_OUT; o++) {
     let z = net.b2[o];
-    const row = o * net.H;
-    for (let j = 0; j < net.H; j++) z += net.w2[row + j] * _ngh[j];
+    const row = o * H;
+    for (let j = 0; j < H; j++) z += net.w2[row + j] * h[j];
     _ngo[o] = 1 / (1 + Math.exp(-z));
   }
   return _ngo;
@@ -704,7 +717,12 @@ function positionKind(s, c) {
   if (Math.abs(pc - po) >= 50) return "lopsided";
   return "middlegame";
 }
-const ROLLOUT_KINDS = new Set(["blitz", "bearoff-vs-anchors", "lopsided"]);
+/* כבוי מאז רשת 128 הנוירונים (גרסה 1.0.85). נמדד מול GNU Backgammon
+   (2-ply) על 653 החלטות מהסוגים blitz / bearoff-vs-anchors / lopsided:
+   עם המשחקים הקצרים הציון סטה ב-8.4 בממוצע ובחר נכון 77%, ובלעדיהם
+   7.0 ו-86% — ובלי שנייה וחצי של חישוב. הרשת החדשה טובה מהמשחקים
+   הקצרים שמשוחקים בה עצמה. */
+const ROLLOUT_KINDS = new Set();
 const ROLLOUT_TOP = 5, ROLLOUT_GAMES = 72, ROLLOUT_PLIES = 6;
 
 /* מחולל: מחזיר את המהלך שנבחר, או null כשהעמדה אינה מהסוג הזה. אחרי
@@ -1515,6 +1533,32 @@ function winProbability(state, color, onRoll = true) {
   const pipLead = pipCount(state, -color) - pipCount(state, color);
   const l = 0.0595 * evDiff + 0.0211 * pipLead + (onRoll ? 0.1459 : -0.1459);
   return 1 / (1 + Math.exp(-l));
+}
+
+/* אחוז הניצחון לפס שמעל הלוח: הטלה אחת קדימה. מי שתורו מטיל כל אחת
+   מ-21 הזריקות, משחק את המהלך הטוב ביותר, ומהעמדה שנוצרה לוקחים את
+   הסתברות הניצחון; הממוצע המשוקלל הוא התשובה. נמדד מול GNU Backgammon
+   (2-ply) על 3,000 עמדות: שגיאה ממוצעת 1.2 נקודות אחוז, לעומת 1.5
+   ברשת לבדה. נשמר לעמדה האחרונה, כי הפס מתעדכן כמה פעמים בתור. */
+const _wpl = { key: null, p: 0 };
+function winProbabilityLook(state, color, onRoll = true) {
+  if (_variant === "turkish" || !gamNet() || isRace(state) || winner(state)) return winProbability(state, color, onRoll);
+  const roller = onRoll ? color : -color;
+  const key = stateKey(state) + "#" + roller;
+  if (_wpl.key !== key) {
+    let tot = 0;
+    for (let a = 1; a <= 6; a++) for (let b = a; b <= 6; b++) {
+      const fs = uniqueFinalStates(generateTurns(state, roller, [a, b]));
+      let best = state, bv = -Infinity;
+      for (const f of fs) { const v = evaluate(f.state, roller, false); if (v > bv) { bv = v; best = f.state; } }
+      const p = best.off[roller] === 15 ? 1
+              : isRace(best) ? raceWinProb(best, roller, false)
+              : 1 - gamOut(best, -roller)[0];
+      tot += (a === b ? 1 : 2) * p;
+    }
+    _wpl.key = key; _wpl.p = tot / 36;
+  }
+  return roller === color ? _wpl.p : 1 - _wpl.p;
 }
 
 /* onRoll — האם התור של color כרגע. המזמין להכפיל נמצא לפני הטלה
