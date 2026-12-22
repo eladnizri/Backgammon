@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.87";
+const APP_VERSION = "1.0.88";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -4271,6 +4271,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (st === "off") html = `<span>🔔 קבל התראה לטלפון כשחבר מזמין אותך</span><button class="pill-btn gold" id="s-push-on">הפעל התראות</button>`;
     else if (st === "ios-install") html = `<span>📱 באייפון, התראות עובדות רק כשהאפליקציה מותקנת במסך הבית</span><button class="pill-btn gold" id="s-ios-how">איך מתקינים?</button>`;
     else if (st === "denied") html = `<span>🔕 ההתראות חסומות. כדי לקבל הזמנות: הגדרות הדפדפן ← הגדרות אתר ← 6besh.site ← התראות ← אפשר.</span>`;
+    else if (st === "on") html = `<span id="s-push-msg">🔔 התראות פעילות במכשיר הזה</span><button class="pill-btn" id="s-push-test">שלח לי בדיקה</button>`;
     el.innerHTML = html;
     el.hidden = !html;
     const on = $("#s-push-on");
@@ -4285,6 +4286,19 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     };
     const how = $("#s-ios-how");
     if (how) how.onclick = showIosGuide;
+    const test = $("#s-push-test");
+    if (test) test.onclick = async () => {
+      const msg = $("#s-push-msg");
+      test.disabled = true;
+      msg.textContent = "התראת בדיקה תגיע בעוד כ-6 שניות — צא עכשיו למסך הבית של הטלפון כדי לראות אותה";
+      let r = null;
+      try { r = await Social.testPush(6); } catch (_) {}
+      Analytics.track("push_test", { sent: r && r.sent || 0 });
+      msg.textContent = !r || !r.ok ? (r && r.error === "rate" ? "רגע, נסה שוב בעוד כמה שניות" : "הבדיקה לא נשלחה — בדוק את החיבור לאינטרנט")
+        : r.sent ? "נשלחה ✓ לא הופיעה? בהגדרות הטלפון: התראות ← שש-בש ← אפשר התראות, ובדוק שמצב 'ריכוז' / 'נא לא להפריע' כבוי"
+        : "לא נמצא מכשיר רשום — כבה והפעל שוב את ההתראות בהגדרות הטלפון ואז פתח את האפליקציה מחדש";
+      setTimeout(() => { test.disabled = false; }, 20000);
+    };
   }
 
   /* קוד העברה: הפרופיל (שם, אווטאר, סטטיסטיקה) נוסע יחד עם הזהות */

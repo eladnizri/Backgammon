@@ -282,8 +282,30 @@ const Social = (() => {
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(SOCIAL_VAPID) });
     await rpc("bg_push_save", Object.assign(auth(), {
       p_endpoint: sub.endpoint, p_p256dh: bytesToB64(sub.getKey("p256dh")), p_auth: bytesToB64(sub.getKey("auth")),
+      p_device: deviceTag(),
     }));
     return true;
+  }
+
+  /* איזה מכשיר נרשם — כדי שבשרת אפשר יהיה לראות לאן ההתראות הולכות */
+  function deviceTag() {
+    const ua = navigator.userAgent || "";
+    const kind = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad"
+      : /Android/.test(ua) ? "Android" : /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "other";
+    return kind + (isStandalone() ? " app" : " browser");
+  }
+
+  /* התראת בדיקה לכל המכשירים של השחקן. קודם מוודאים שהמכשיר הזה רשום,
+     ואז השרת שולח אחרי delay שניות — כדי שיהיה זמן לצאת מהאפליקציה. */
+  async function testPush(delay = 6) {
+    if (!me || pushState() !== "on") throw new Error("push_off");
+    await subscribe();
+    const r = await fetch(`${U()}/functions/v1/bg-push`, {
+      method: "POST",
+      headers: { apikey: K(), "Content-Type": "application/json" },
+      body: JSON.stringify({ id: me.id, secret: me.secret, test: true, delay }),
+    });
+    return r.json();
   }
 
   /* חייב לרוץ מתוך לחיצה של המשתמש */
@@ -377,7 +399,7 @@ const Social = (() => {
     loadFriends, addByCode, addById, removeFriend,
     invite, cancelInvite, respond, pendingInvites, getInvite,
     createTransfer, claimTransfer, adopt,
-    pushState, enablePush, isIOS, isStandalone,
+    pushState, enablePush, testPush, isIOS, isStandalone,
     ready,
   };
 })();
