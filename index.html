@@ -66,10 +66,6 @@
           <svg class="who-swap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
         </button>
       </div>
-      <button class="brass-btn" id="btn-friends" aria-label="חברים">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/></svg>
-        <span class="fab-badge" id="friends-badge" hidden></span>
-      </button>
     </header>
 
     <button class="home-btn resume" id="btn-resume" hidden>
@@ -82,7 +78,7 @@
       <button class="ck ck-cream t-play" id="btn-play">
         <span class="ck-lbl">שחק</span><span class="ck-sub">נגד המחשב</span>
       </button>
-      <button class="ck ck-dark t-friend" id="btn-online"><span class="ck-lbl">עם<br>חבר</span></button>
+      <button class="ck ck-dark t-friend" id="btn-online" aria-label="עם חבר"><span class="ck-lbl">עם<br>חבר</span><span class="fab-badge" id="friends-badge" hidden></span></button>
 
       <button class="obj t-daily" id="btn-daily">
         <span class="cup" aria-hidden="true"><i></i></span>
@@ -278,6 +274,10 @@
     <div class="acad-stars-total" id="acad-stars-total"><span class="star" aria-hidden="true">★</span> <span id="acad-stars-n">0</span>/300</div>
   </header>
   <div class="sub-scroll" id="academy-grid-wrap">
+    <button class="acad-tut" id="acad-tut">
+      <span class="acad-tut-ic" aria-hidden="true">🎓</span>
+      <span class="obj-txt">לומדים לשחק<small>מדריך צעד אחר צעד על הלוח</small></span>
+    </button>
     <div class="acad-grid" id="academy-grid"></div>
   </div>
 </div>
@@ -333,23 +333,27 @@
 <div id="screen-friends" class="screen">
   <header class="sub-top">
     <button class="ghost-btn back" data-home aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="title">חברים</div>
+    <div class="title">עם חבר</div>
     <span class="ghost-spacer"></span>
   </header>
   <div class="sub-scroll">
+      <!-- הדרך היחידה למשחק מול חבר: הזמנה בקישור, או קוד שקיבלת -->
+      <section class="hub-play">
+        <button class="home-btn primary wide" id="hub-invite">🎲 הזמן למשחק</button>
+        <button class="s-link" id="hub-join">יש לי קוד חדר</button>
+      </section>
       <!-- החברים שלי: נוכחות והזמנה בלחיצה (social.js) -->
       <section class="friends social" id="social-box" hidden>
         <h3 class="sf-title">החברים שלי <small id="sf-count"></small></h3>
         <ul class="friends-list sf-list" id="sfriends"></ul>
-        <p class="sf-empty sf-empty-big" id="sfriends-empty" hidden>עוד אין לך חברים כאן.<br>שלח לחבר את קישור ההוספה שלך — ומאותו רגע תוכלו להזמין אחד את השני למשחק בלחיצה, עם התראה לטלפון.</p>
+        <p class="sf-empty sf-empty-big" id="sfriends-empty" hidden>עוד אין לך חברים כאן.<br>הזמן חבר למשחק — מי שנכנס דרך הקישור שלך נשמר כאן, ומאז אפשר להזמין אחד את השני בלחיצה, עם התראה לטלפון.</p>
         <div class="s-me" id="s-me">
           <div class="s-me-row">
-            <span class="s-me-cap">הוסף חבר · הקוד שלי</span>
+            <span class="s-me-cap">הקוד שלי לחברים</span>
             <b dir="ltr" id="s-code">······</b>
           </div>
           <div class="s-me-actions">
-            <button class="pill-btn gold" id="s-share">📤 שלח קישור הוספה</button>
-            <button class="pill-btn" id="s-add-toggle">הזן קוד של חבר</button>
+            <button class="pill-btn" id="s-add-toggle">הוסף חבר לפי קוד</button>
           </div>
           <div class="s-add" id="s-add" hidden>
             <input id="s-add-input" dir="ltr" inputmode="latin" autocomplete="off" autocorrect="off"
@@ -390,8 +394,8 @@
 
 <div id="screen-online" class="screen">
   <header class="sub-top">
-    <button class="ghost-btn back" data-home aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="title">שחק עם חבר</div>
+    <button class="ghost-btn back" id="online-back" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="title">הזמנה למשחק</div>
     <span class="ghost-spacer"></span>
   </header>
 
@@ -401,10 +405,10 @@
     <div id="lobby-choose">
       <div class="intro-hero">
         <img src="icon-512.png" class="logo-lg" alt="6besh">
-        <p>פתחו חדר ושלחו לחבר את הקוד או הקישור. רוצים להזמין עם התראה? היכנסו ל<b>חברים 👤</b> במסך הבית.</p>
+        <p>בחרו סוג ואורך משחק ושלחו לחבר את הקישור. מי שנכנס דרכו נשמר אצלכם בחברים.</p>
       </div>
       <div class="lobby-variant">
-        <span class="seg-lbl">סוג משחק (למי שפותח חדר)</span>
+        <span class="seg-lbl">סוג משחק</span>
         <div class="seg wide-seg" id="online-variant-seg">
           <button data-v="regular" class="on">רגיל</button>
           <button data-v="turkish">טורקי</button>
@@ -420,8 +424,7 @@
         </div>
       </div>
       <div class="home-actions">
-        <button class="home-btn primary" id="lobby-host-btn">פתח חדר חדש</button>
-        <button class="home-btn" id="lobby-join-btn">הצטרף עם קוד</button>
+        <button class="home-btn primary" id="lobby-host-btn">צור הזמנה</button>
       </div>
       <p class="home-foot" id="lobby-mode-note"></p>
 
@@ -513,17 +516,20 @@
 <div id="sheet-backdrop" class="sheet-backdrop" hidden>
   <div id="sheet" class="sheet">
     <div class="grabber"></div>
-    <h3>הגדרות</h3>
+    <h3 id="sheet-title">הגדרות</h3>
 
-    <div class="row">
-      <span class="row-lbl">רמת קושי</span>
-      <div class="seg" id="level-seg">
-        <button data-v="easy">קלה</button>
-        <button data-v="medium" class="on">בינונית</button>
-        <button data-v="hard">קשה</button>
-        <button data-v="champion">מאסטר</button>
-      </div>
+    <!-- תפריט המשחק (☰): פעולות על המשחק הנוכחי -->
+    <div id="sheet-game">
+      <button class="pill-btn wide gold" id="sheet-new">משחק חדש</button>
+      <button class="pill-btn wide" id="sheet-draw" hidden>הצע תיקו</button>
+      <button class="pill-btn wide" id="sheet-home">מסך הבית</button>
+      <button class="pill-btn wide" id="sheet-prefs-btn">⚙ הגדרות</button>
+      <div class="resign-spacer"></div>
+      <button class="pill-btn wide danger" id="sheet-resign">פרוש מהמשחק</button>
     </div>
+
+    <!-- הגדרות: העדפות בלבד -->
+    <div id="sheet-prefs">
 
     <div class="row">
       <span class="row-lbl">הטלה אוטומטית<small>הקוביות מוטלות לבד בתורך</small></span>
@@ -568,15 +574,8 @@
       <button class="toggle on" id="winbar-toggle" role="switch" aria-label="פס הסיכוי" aria-checked="true"><i></i></button>
     </div>
 
-    <div class="sheet-actions">
-      <button class="pill-btn wide" id="sheet-tut">מדריך</button>
-      <button class="pill-btn wide" id="sheet-home">מסך הבית</button>
-      <button class="pill-btn wide gold" id="sheet-new">משחק חדש</button>
-    </div>
-    <button class="pill-btn wide" id="sheet-draw" hidden>הצע תיקו</button>
-    <div class="resign-spacer"></div>
-    <button class="pill-btn wide danger" id="sheet-resign">פרוש מהמשחק</button>
     <p class="app-version" id="app-version-lbl"></p>
+    </div>
   </div>
 </div>
 

@@ -1121,3 +1121,55 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
   #rating:not([hidden]), #rating:not([hidden]) .score-ring, #rating.out, #status-text:not([hidden]),
   .checker.hop, .strip.active .avatar, #avg-chip.bump .stat-num { animation: none; }
 }
+
+/* ===== ניווט מאוחד (1.0.86) ===== */
+/* תג החברים המחוברים — על החייל "עם חבר" */
+.t-friend { position: relative; }
+.t-friend .fab-badge {
+  position: absolute; top: 2px; right: 2px;
+  min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 11px;
+  background: #2F8F5B; color: #FFFFFF;
+  font-size: .74rem; font-weight: 800;
+  display: grid; place-items: center;
+  box-shadow: 0 0 0 2px var(--ck-dark);
+}
+.t-friend .fab-badge[hidden] { display: none; }
+
+/* מסך "עם חבר": קודם כל — לשחק */
+.hub-play { width: 100%; margin-top: 6px; display: flex; flex-direction: column; align-items: stretch; }
+.hub-play #hub-invite { min-height: 56px; font-size: 1.08rem; }
+.hub-play .s-link { text-align: center; text-decoration: underline; text-underline-offset: 4px; }
+
+/* הרמה האחרונה שנבחרה */
+.lvl-card.last { box-shadow: inset 0 0 0 2px rgba(241, 221, 186, .55); }
+.lvl-card.champion.last { box-shadow: inset 0 0 0 2px rgba(241, 221, 186, .7); }
+.lvl-card.last .lvl-name::after {
+  content: "אחרון"; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px;
+  font-size: .7rem; font-weight: 800; vertical-align: 2px;
+  background: rgba(241, 221, 186, .18); color: #F4E6CB;
+}
+
+/* תפריט המשחק */
+#sheet-game { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+#sheet-game .resign-spacer { height: 8px; }
+#sheet-game[hidden], #sheet-prefs[hidden] { display: none; }
+
+/* אקדמיה: המדריך הוא השלב הראשון */
+.acad-tut {
+  display: flex; align-items: center; gap: 14px;
+  width: calc(100% - 32px); margin: 16px 16px 0; padding: 12px 16px;
+  min-height: 64px;
+  border: 0; border-radius: 14px;
+  background: var(--wood-dark); color: #F4E6CB;
+  font: inherit; cursor: pointer; text-align: start;
+  box-shadow: 0 4px 0 rgba(40, 25, 10, .45);
+}
+.acad-tut:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(40, 25, 10, .45); }
+.acad-tut-ic {
+  flex: none; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 1.3rem;
+  background: var(--ck-cream); box-shadow: 0 3px 0 #9C8660;
+}
+.acad-tut .obj-txt { align-items: flex-start; text-align: start; color: #F4E6CB; }
+.acad-tut .obj-txt small { color: #D7C3A2; font-weight: 600; }
