@@ -324,8 +324,16 @@ const Social = (() => {
     try { await subscribe(); } catch (_) {}
   }
 
+  /* האפליקציה פתוחה: ההזמנות מוצגות בתוכה, אז מנקים גם את ההתראות שכבר
+     במרכז ההתראות — אחרת הזמנה ישנה נשארת שם ומופיעה בהמשך כאילו הגיעה עכשיו */
   function clearBadge() {
     try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch (_) {}
+    try {
+      if ("serviceWorker" in navigator) navigator.serviceWorker.ready
+        .then(r => r.getNotifications ? r.getNotifications() : [])
+        .then(ns => ns.forEach(n => n.close()))
+        .catch(() => {});
+    } catch (_) {}
   }
 
   /* ---------- מחזור חיים ---------- */
