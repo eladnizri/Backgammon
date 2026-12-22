@@ -1173,3 +1173,16 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 }
 .acad-tut .obj-txt { align-items: flex-start; text-align: start; color: #F4E6CB; }
 .acad-tut .obj-txt small { color: #D7C3A2; font-weight: 600; }
+
+/* בקשת התראות בסוף משחק מול חבר */
+.push-ask {
+  display: flex; align-items: center; gap: 10px;
+  margin: 12px 0 4px; padding: 10px 12px;
+  border-radius: 12px; text-align: start;
+  background: #F6EAC9; color: var(--ink);
+  font-size: .88rem; font-weight: 700; line-height: 1.4;
+  box-shadow: 0 2px 0 rgba(122, 90, 28, .3);
+}
+.push-ask span { flex: 1; }
+.push-ask .pill-btn { flex: none; min-height: 44px; }
+#screen-friends .s-notif { margin-top: 14px; }

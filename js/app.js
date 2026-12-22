@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.86";
+const APP_VERSION = "1.0.87";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -2531,7 +2531,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const won = winColor === Game.me;
     Analytics.track("game_end", { won, level: Game.level, kind, variant: Game.variant, mode: Game.mode, turns: Game.log.length, avgScore: sum.count ? sum.avg : null });
     const online = Game.mode === "online";
-    if (online) setTimeout(socialNudge, 2500);
     const lvl = online ? { g: 0, w: 0 }
       : (Stats.d.byLevel[Game.level] || (Stats.d.byLevel[Game.level] = { g: 0, w: 0 }));
     Stats.add("games");
@@ -2659,6 +2658,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         </div>
         <p class="h2h-games" dir="ltr">${r.rec.w}–${r.rec.l} משחקים</p>`; })() : ""}
       ${matchBoardHtml(r)}
+      ${r.online ? pushAskHtml() : ""}
       ${coachCompareHtml()}
       ${r.online ? (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : "")
         : r.won || r.draw ? summaryHtml(r.sum) : (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : '')}
@@ -2676,6 +2676,32 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (r.online) noteRematch();
     $("#m-replay").onclick = enterReplay;
     $("#m-share").onclick = shareSummary;
+    bindPushAsk();
+  }
+
+  /* אחרי משחק מול חבר — הרגע שבו התראות שוות משהו. כפתור שמפעיל ישר
+     (באייפון: הסבר התקנה), כל עוד ההתראות כבויות. נמדד: מכל השחקנים רק
+     אחד הפעיל התראות כשההפעלה הייתה רק במסך החברים. */
+  function pushAskHtml() {
+    const st = Social.pushState();
+    if (!Social.me() || (st !== "off" && st !== "ios-install")) return "";
+    return `<div class="push-ask" id="m-push">
+        <span>🔔 רוצה לדעת כשחבר מזמין אותך, גם כשהאפליקציה סגורה?</span>
+        <button class="pill-btn gold" id="m-push-on">${st === "ios-install" ? "📱 איך מפעילים" : "הפעל התראות"}</button>
+      </div>`;
+  }
+  function bindPushAsk() {
+    const b = $("#m-push-on");
+    if (!b) return;
+    b.onclick = async () => {
+      if (Social.pushState() === "ios-install") { showIosGuide(); return; }
+      b.disabled = true;
+      let ok = false;
+      try { ok = await Social.enablePush(); } catch (_) {}
+      if (ok) Analytics.track("push_enabled", { via: "game_over" });
+      const box = $("#m-push");
+      if (box) box.innerHTML = `<span>${ok ? "מעולה! מעכשיו תקבל התראה כשחבר מזמין אותך 🔔" : "ההתראות לא אושרו — אפשר להפעיל אחר כך במסך 'עם חבר'"}</span>`;
+    };
   }
 
   /* ==================== מדריך למתחילים ====================
@@ -4253,7 +4279,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       try {
         const ok = await Social.enablePush();
         snack(ok ? "מעולה! מעכשיו תקבל התראה כשחבר מזמין אותך 🔔" : "ההתראות לא אושרו");
-        if (ok) Analytics.track("push_enabled");
+        if (ok) Analytics.track("push_enabled", { via: "friends" });
       } catch (_) { snack("לא הצלחתי להפעיל התראות — נסה שוב"); }
       renderSocial();
     };
@@ -4525,18 +4551,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     lobbyState("join");
     $("#join-input").value = inv.room;
     joinRoom();
-  }
-
-  /* אחרי משחק מול חבר — הרגע שבו התראות שוות משהו: הצעה חד-פעמית */
-  function socialNudge() {
-    const p = Profiles.active();
-    const st = Social.pushState();
-    if (p.pushNudged || (st !== "off" && st !== "ios-install")) return;
-    p.pushNudged = true;
-    Profiles.save();
-    snack(st === "ios-install"
-      ? "רוצה התראה כשחבר מזמין אותך? התקן את האפליקציה למסך הבית — ההסבר במסך 'עם חבר' 📱"
-      : "רוצה התראה כשחבר מזמין אותך? הפעל התראות במסך 'עם חבר' 🔔");
   }
 
   /* הקשה על התראה: ההקשה עצמה היא ההסכמה — מצטרפים ישר */
