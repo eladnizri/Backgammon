@@ -1186,3 +1186,44 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 .push-ask span { flex: 1; }
 .push-ask .pill-btn { flex: none; min-height: 44px; }
 #screen-friends .s-notif { margin-top: 14px; }
+
+/* תג "מאמן" ליד שם היריב, כשהמאמן מציג לו ציון אחרי כל מהלך */
+.live-coach-tag {
+  display: inline-block; margin-inline-start: 6px; padding: 1px 7px;
+  border-radius: 999px; background: rgba(246, 234, 201, .92); color: #4a3418;
+  font-size: .68rem; font-weight: 800; line-height: 1.5; vertical-align: middle;
+}
+.live-coach-tag[hidden] { display: none; }
+
+/* היסטוריית משחקים במסך הסטטיסטיקות */
+.hist-list { display: flex; flex-direction: column; gap: 6px; }
+.hist-row {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 52px; padding: 8px 12px; border: 0; border-radius: 12px;
+  background: var(--surface); color: var(--ink); text-align: start;
+  font: inherit; cursor: pointer; box-shadow: 0 2px 0 rgba(122, 90, 28, .22);
+}
+.hist-row:active { transform: translateY(1px); }
+.hist-avg {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 800; font-size: .95rem;
+  background: #F6EAC9; color: #4a3418;
+}
+.hist-avg.none { opacity: .55; }
+.hist-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hist-main b { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-main small { font-size: .75rem; color: var(--text-dim); }
+.hist-res { flex: none; font-size: .8rem; font-weight: 800; }
+.hist-res.lead { color: #2f7a3b; }
+.hist-res.trail { color: #a2412f; }
+.hist-more { margin-top: 6px; }
+.hist-more summary { cursor: pointer; padding: 8px 2px; font-weight: 700; font-size: .85rem; color: var(--text-dim); }
+.hist-row .inline-confirm { flex-basis: 100%; }
+#replay-score.tappable { cursor: pointer; }
+#replay-coach { min-height: 40px; padding-inline: 12px; }
+
+/* קבלת ניצחון כשהיריב נעלם */
+#net-warn { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
+#net-warn[hidden] { display: none; }
+#net-claim { min-height: 36px; padding: 4px 14px; font-size: .8rem; }
+#net-warn .inline-confirm { flex-basis: 100%; justify-content: center; }

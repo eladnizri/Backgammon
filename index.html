@@ -127,6 +127,7 @@
     <div class="who">
       <span class="avatar b">🤖</span>
       <span class="nm">מחשב</span>
+      <span class="live-coach-tag" id="their-live-coach" hidden title="המאמן מציג ליריב ציון אחרי כל מהלך">🎓 מאמן</span>
     </div>
     <div class="borne" id="borne-black"></div>
     <div class="pipbox"><b id="pip-black">167</b><span>פיפ</span></div>
@@ -135,7 +136,7 @@
     <div id="emoji-bar" hidden></div>
   </section>
 
-  <div id="net-warn" hidden><span id="net-warn-text">אין קשר עם היריב…</span></div>
+  <div id="net-warn" hidden><span id="net-warn-text">אין קשר עם היריב…</span><button id="net-claim" class="pill-btn" hidden>קבל ניצחון</button></div>
 
   <section id="board-area">
     <div id="board" dir="ltr"></div>
@@ -176,6 +177,7 @@
     </div>
     <div class="replay-ctl">
       <button id="replay-exit" class="pill-btn">סיום</button>
+      <button id="replay-coach" class="pill-btn gold" hidden>🎓 המאמן</button>
       <button id="replay-prev" class="rp-btn" aria-label="הקודם" title="הקודם">⏮</button>
       <button id="replay-play" class="rp-btn big" aria-label="נגן" title="נגן">▶</button>
       <button id="replay-next" class="rp-btn" aria-label="הבא" title="הבא">⏭</button>
@@ -568,6 +570,11 @@
     <div class="row">
       <span class="row-lbl">רמזים על הלוח</span>
       <button class="toggle on" id="hint-toggle" role="switch" aria-label="רמזים על הלוח" aria-checked="true"><i></i></button>
+    </div>
+
+    <div class="row">
+      <span class="row-lbl">ציון אחרי כל מהלך מול חבר<small>החבר רואה שהמאמן פעיל אצלך</small></span>
+      <button class="toggle" id="livecoach-toggle" role="switch" aria-label="ציון אחרי כל מהלך מול חבר" aria-checked="false"><i></i></button>
     </div>
 
     <div class="row">

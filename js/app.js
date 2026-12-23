@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.89";
+const APP_VERSION = "1.0.90";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -1041,16 +1041,19 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   /* ---------- דירוג החלטות קוביה ----------
-     נאסף רק בשש-בש רגיל מול המחשב, כמו דירוג המהלכים, ורק כשההכפלה
-     חוקית מבחינת הבעלות והתקרה. מודד בנקודות שווי. */
+     נאסף בשש-בש רגיל מול המחשב, וגם מול חבר במשחק בודד. במשחקון עד N
+     נקודות לא מדרגים: שם ההחלטה הנכונה תלויה בניקוד, והמנוע מעריך
+     שווי של משחק בודד בלבד. מודד בנקודות שווי. */
+  const cubeRated = () => Game.variant === "regular" && !Game.challenge && !Game.academy && !Game.daily &&
+    (Game.mode === "cpu" || (Game.mode === "online" && !Game.match));
+
   function cubeLegalForMe() {
-    return Game.variant === "regular" && Game.mode === "cpu" && !Game.challenge && !Game.academy && !Game.daily &&
-      (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) && Game.cube < 64;
+    return cubeRated() && (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) && Game.cube < 64;
   }
 
   function recordCubeDecision(make, force) {
     if (!force && !cubeLegalForMe()) return null;
-    if (Game.variant !== "regular" || Game.mode !== "cpu") return null;
+    if (!cubeRated()) return null;
     const d = make();
     d.turn = Game.turnNumber;
     Game.cubeDecisions.push(d);
@@ -1526,7 +1529,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Stats.add("turns");
     const entry = {
       color: Game.me, dice: Game.dice.slice(), moves: Game.prefix.slice(),
-      before: Game.turnStart, after: Game.state, rating: null,
+      before: Game.turnStart, after: Game.state, rating: null, mine: true,
     };
     Game.log.push(entry);
 
@@ -1657,7 +1660,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     await delay(T.move);
     if (stale(g)) return;
 
-    Game.log.push({ color: opp, dice: dice.slice(), moves: moves.slice(), before, after: Game.state, rating: null });
+    Game.log.push({ color: opp, dice: dice.slice(), moves: moves.slice(), before, after: Game.state, rating: null, mine: false });
 
     const hit = moves.some(m => m.hit);
     status(`${label} שיחק ${movesHtml(moves)}${hit ? " — הכה אותך" : ""}`);
@@ -2136,7 +2139,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#rating-grade").textContent = r.forced ? "מהלך כפוי" : `${r.grade.label} · ${r.score}${cost}`;
     $("#rating-expl").textContent = r.explanation;
     const best = $("#rating-best");
-    if (r.bestMoves && !r.bestIsMine) { best.innerHTML = "עדיף היה: " + movesHtml(r.bestMoves); best.hidden = false; }
+    /* מול חבר — ציון בלבד; המהלך הטוב נחשף רק בסיום המשחק */
+    if (r.bestMoves && !r.bestIsMine && Game.mode !== "online") { best.innerHTML = "עדיף היה: " + movesHtml(r.bestMoves); best.hidden = false; }
     else best.hidden = true;
 
     /* מול המחשב, כשיש מהלך טוב יותר — אפשר להקיש כדי לראות אותו בשידור חוזר */
@@ -2303,7 +2307,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function openCoach() {
     const r = Game.lastCoach;
-    if (!r || Game.mode !== "cpu" || Game.phase === "coach") return;
+    if (!r || Game.phase === "coach" || (Game.mode !== "cpu" && Game.coachFromReplay == null)) return;
     Analytics.track("coach_opened");
     Game.pendingAiGen = null;
     Game.gen++;
@@ -2380,6 +2384,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       Game.diceWho = r.color;
     }
     Game.selected = null;
+    if (Game.coachFromReplay != null) {
+      const i = Game.coachFromReplay;
+      Game.coachFromReplay = null;
+      Game.phase = "replay";
+      $("#dock").hidden = true;
+      $("#replay-bar").hidden = false;
+      updateButtons();
+      replayGoto(i);
+      return;
+    }
     if (Game.challenge) {
       Game.phase = "idle";
       render(); updateButtons();
@@ -2509,10 +2523,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     updateWinBar();
     updateGammonStrip(0);
     /* פרישה נספרת כניצחון רגיל, בלי לבדוק את הלוח */
-    const kind = (reason === "resign" || reason === "cube-drop") ? 1 : winKind(Game.state, winColor);
+    const kind = (reason === "resign" || reason === "cube-drop" || reason === "abandon") ? 1 : winKind(Game.state, winColor);
     const points = kind * Game.cube;  // סוג ניצחון × קוביית הכפלה
     const kindTxt = reason === "resign"
       ? (winColor === Game.me ? `${Game.oppName} פרש מהמשחק` : "פרשת מהמשחק")
+      : reason === "abandon"
+      ? (winColor === Game.me ? `${Game.oppName} עזב ולא חזר — הניצחון שלך` : "לא חזרת למשחק בזמן — נרשם כהפסד")
       : { 1: "ניצחון רגיל", 2: "מארס — ניצחון כפול", 3: "מארס טורקי — ניצחון משולש" }[kind];
     const sum = fullSummary();
     if (sum.pr) { Stats.add("eqLost", sum.pr.lost); Stats.add("decisions", sum.pr.decisions); }
@@ -2583,6 +2599,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       netPing();
     }
     status(won ? "ניצחת!" : `${Game.oppName} ניצח`);
+    History.record();
     showGameOverModal();
     if (CoachOnboard.needed()) setTimeout(() => CoachOnboard.start(), 600);
   }
@@ -3141,6 +3158,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.replay = null;
     $("#replay-bar").hidden = true;
     $("#dock").hidden = false;
+    if (Game.histView) { closeHistoryGame(); return; }
     Game.phase = "over";
     Game.view = Game.state;
     Game.dice = [];
@@ -3163,7 +3181,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.selected = null;
     render();
 
-    const who = isMine(e.color) ? "אתה" : Game.oppName;
+    const who = (e.mine != null ? e.mine : isMine(e.color)) ? "אתה" : Game.oppName;
     const r = e.rating;
     $("#replay-count").textContent = `${R.i + 1} / ${Game.log.length}`;
     $("#replay-desc").innerHTML =
@@ -3184,6 +3202,24 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
     $("#replay-prev").disabled = R.i === 0;
     $("#replay-next").disabled = R.i === Game.log.length - 1;
+    /* מהלך שלי שהיה בו מהלך טוב יותר — אפשר לראות אותו עם המאמן */
+    const canCoach = !!(r && !r.forced && r.bestMoves && r.bestMoves.length && !r.bestIsMine && r.before);
+    $("#replay-coach").hidden = !canCoach;
+    badge.classList.toggle("tappable", canCoach);
+  }
+
+  /* המאמן מתוך הצפייה החוזרת: מציג את התור הנוכחי, ובסגירה חוזר לצפייה */
+  function replayCoach() {
+    const R = Game.replay;
+    const e = R && Game.log[R.i];
+    const r = e && e.rating;
+    if (!r || r.forced || !r.bestMoves || !r.bestMoves.length || !r.before) return;
+    if (R.playing) replayPlay();
+    Game.coachFromReplay = R.i;
+    Game.lastCoach = r;
+    $("#replay-bar").hidden = true;
+    openCoach();
+    $("#coach-close").textContent = "חזרה לצפייה";
   }
 
   function replayPlay() {
@@ -3207,6 +3243,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   $("#replay-next").onclick = () => replayGoto(Game.replay.i + 1);
   $("#replay-play").onclick = replayPlay;
   $("#replay-exit").onclick = exitReplay;
+  $("#net-claim").onclick = claimWin;
+  $("#replay-coach").onclick = replayCoach;
+  $("#replay-score").onclick = () => { if (!$("#replay-coach").hidden) replayCoach(); };
 
   /* המאמן: הקשה על הציון פותחת את השידור החוזר */
   ratingEl.onclick = () => { if (Game.lastCoach) openCoach(); };
@@ -3298,6 +3337,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       netPing();
     }
     status("תיקו 🤝");
+    History.record();
     showGameOverModal();
   }
 
@@ -3391,6 +3431,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function onNetMessage(m) {
     if (!m || !Game.net) return;
     if (m.t !== "bye") Game.net.left = false;
+    Game.net.heard = Date.now();          // רק הודעה מהיריב עצמו — לא חיבור-מחדש שלי
     netAlive();
 
     switch (m.t) {
@@ -3557,9 +3598,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
       case "bye":
         if (Game.net.started) {
+          if (!Game.net.left) Game.net.leftAt = Date.now();
           Game.net.left = true;
-          $("#net-warn").hidden = false;
-          $("#net-warn-text").textContent = `${Game.oppName} עזב את המשחק`;
+          updateNetIndicator();
         }
         break;
 
@@ -3609,7 +3650,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function netPing() {
     if (!Game.net || !Game.net.started) return;
     netSend({ t: "ping", g: Game.net.g, seq: Game.net.seq, ph: Game.phase,
-              over: Game.phase === "over" ? Game.net.result : null });
+              over: Game.phase === "over" ? Game.net.result : null, lc: Game.silentCoach ? 0 : 1 });
     /* הודעות שמחכות לתשובה נשלחות שוב עד שהתשובה מגיעה */
     if (Game.phase === "cubeWait") netSend({ t: "double", cube: Game.cube * 2 });
     if (Game.phase === "over" && Game.net.myRematch) netSend({ t: "rematch" });
@@ -3617,6 +3658,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function onPing(m) {
     if (!Game.net.started || m.g == null) return;
+    showTheirLiveCoach(!!m.lc);
     if (Game.net.phaseSync && m.g === Game.net.g && m.seq <= Game.net.seq) finishResumeSync();
     if (m.g < Game.net.g) {
       /* האורח פספס את תחילת המשחק החדש — המארח שולח שוב */
@@ -3778,27 +3820,90 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     else { status(`ממתין ל${escapeHtml(Game.oppName)}…`); startTimer(-Game.me); }
   }
 
+  /* ---------- מאמן גלוי מול חבר ----------
+     כל שחקן בוחר לעצמו אם לראות ציון אחרי כל מהלך (בלי המהלך המומלץ).
+     הבחירה עוברת בדופק, והיריב רואה תג "מאמן" ליד השם. */
+  const liveCoachOn = () => !!Profiles.active().liveCoach;
+
+  function showTheirLiveCoach(on) {
+    const tag = $("#their-live-coach");
+    if (tag) tag.hidden = !(on && Game.mode === "online");
+  }
+
+  function syncLiveCoachToggle() {
+    const t = $("#livecoach-toggle");
+    if (!t) return;
+    t.classList.toggle("on", liveCoachOn());
+    t.setAttribute("aria-checked", String(liveCoachOn()));
+  }
+
   /* ---------- מצב החיבור ---------- */
 
   function updateNetIndicator() {
     const strip = $("#strip-ai");
     if (!Game.net || !Game.net.started || Game.mode !== "online") {
       strip.classList.remove("net-ok", "net-slow", "net-off");
+      $("#net-claim").hidden = true;
       return;
     }
     const mineDown = Game.net.tr && !Game.net.tr.isOpen();
-    const gap = Date.now() - Game.net.lastSeen;
+    const gap = Date.now() - (Game.net.heard || Game.net.lastSeen);
     const st = mineDown || gap >= 12000 ? "net-off" : gap >= 7000 ? "net-slow" : "net-ok";
     strip.classList.remove("net-ok", "net-slow", "net-off");
     strip.classList.add(st);
     const warn = $("#net-warn");
-    if (Game.net.left) return;
+    const claim = $("#net-claim");
+    const over = Game.phase === "over" || !!Game.net.result;
+    const setClaim = on => {
+      claim.hidden = !on;
+      if (!on) { const c = warn.querySelector(".inline-confirm"); if (c) c.remove(); }
+    };
+    if (Game.net.left && over) {
+      warn.hidden = false; setClaim(false);
+      $("#net-warn-text").textContent = `${Game.oppName} עזב את המשחק`;
+      return;
+    }
+    if (Game.net.left) {
+      warn.hidden = false;
+      const secs = Math.round((Date.now() - (Game.net.leftAt || Date.now())) / 1000);
+      const can = secs >= CLAIM_AFTER_LEFT;
+      $("#net-warn-text").textContent = can
+        ? `${Game.oppName} עזב את המשחק ולא חזר`
+        : `${Game.oppName} יצא מהמשחק — ממתין שיחזור…`;
+      setClaim(can && claimablePhase());
+      return;
+    }
     warn.hidden = st !== "net-off";
+    /* היריב נעלם (לא אני) לאורך זמן — אפשר לסיים ולקבל ניצחון */
+    const quiet = gap;
+    const can = !mineDown && !over && quiet >= CLAIM_AFTER_SILENT * 1000 && claimablePhase();
+    setClaim(can);
     if (st === "net-off") {
       $("#net-warn-text").textContent = mineDown
         ? "החיבור שלך נפל — מתחבר מחדש…"
+        : can ? `${Game.oppName} לא מחובר כבר ${Math.floor(quiet / 60000)} דקות`
         : `${Game.oppName} לא מחובר — ממתין שיחזור…`;
     }
+  }
+
+  /* ---------- ניצחון כשהיריב נעלם ----------
+     יריב שיצא מהמשחק (או שהקשר איתו נעלם) בזמן שתורו — אחרי המתנה
+     אפשר לסיים ולקבל ניצחון, כמו פרישה שלו. כשהוא חוזר, הדופק מעביר
+     לו את התוצאה והמשחק נרשם אצלו כהפסד. */
+  const CLAIM_AFTER_LEFT = 45;       // שניות אחרי שיצא במפורש
+  const CLAIM_AFTER_SILENT = 120;    // שניות בלי שום סימן חיים
+  const claimablePhase = () => Game.mode === "online" && !!Game.net && Game.net.started &&
+    (Game.phase === "remote" || Game.phase === "cubeWait");
+
+  function claimWin() {
+    if (!claimablePhase()) return;
+    inlineConfirm($("#net-claim"), "לסיים את המשחק ולקבל ניצחון?", () => {
+      if (!claimablePhase()) return;
+      Analytics.track("abandon_claim", { left: !!Game.net.left });
+      $("#net-claim").hidden = true;
+      $("#net-warn").hidden = true;
+      gameOver(Game.me, "abandon");
+    });
   }
 
   /* ---------- משחק עד N נקודות ----------
@@ -3883,7 +3988,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     clearTimeout(Game.rollTimer);
     Game.mode = "online";
     Game.me = myColor;
-    Game.silentCoach = true;
+    Game.silentCoach = !liveCoachOn();   // ברירת מחדל: המאמן שותק עד הסוף
+    showTheirLiveCoach(false);           // הדופק הבא של היריב יעדכן
     Game.level = "medium";              // המנוע עדיין מדרג, רק בלי להציג
     Game.turkishAction = null; Game.naturalDouble = false;
     Game.cube = 1; Game.cubeOwner = 0; Game.cubeOffered = false;
@@ -4806,7 +4912,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     netTeardown();
     Game.mode = "cpu";
     Game.me = WHITE;
-    Game.silentCoach = false;
+    Game.silentCoach = false; showTheirLiveCoach(false);
     Game.variant = "regular"; setEngineVariant("regular");
     Game.oppName = "המחשב";
     layoutPoints();
@@ -4950,7 +5056,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     netTeardown();
     Game.mode = "cpu";
     Game.me = WHITE;
-    Game.silentCoach = false;
+    Game.silentCoach = false; showTheirLiveCoach(false);
     Game.variant = "regular"; setEngineVariant("regular");
     Game.oppName = "המחשב";
     layoutPoints();
@@ -5154,6 +5260,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!cur || cur === "home" || cur === "welcome") return null;
     if (cur === "game") {
       if (!$("#coach-bar").hidden) return closeCoach;
+      if (!$("#replay-bar").hidden) return exitReplay;
       /* הצעת הכפלה פתוחה מחייבת תשובה — "חזור" לא עושה כלום, אבל לא יוצא */
       if (Game.phase === "cubeWait" || Game.phase === "cubeOffer") return () => {};
       return () => showSheet("game");   // התפריט — ממנו אפשר לצאת למסך הבית במפורש
@@ -5180,7 +5287,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     netTeardown();
     Game.mode = "cpu";
     Game.me = WHITE;
-    Game.silentCoach = false;
+    Game.silentCoach = false; showTheirLiveCoach(false);
     Game.level = level;
     Game.variant = pendingVariant; setEngineVariant(pendingVariant);
     Game.oppName = "המחשב";
@@ -5470,6 +5577,153 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => showScreen("home"));
 
+  /* ---------- היסטוריית משחקים ----------
+     20 המשחקים האחרונים של כל שחקן נשמרים במכשיר, עם כל התורות והציונים,
+     כדי שאפשר יהיה לחזור למשחק ישן ולצפות בו עם המאמן. נשמר במפתח נפרד
+     מהפרופיל, כי הפרופיל נכתב בכל תור. */
+  const History = {
+    MAX: 20,
+    key() { return "shesh-besh-history-" + Profiles.active().id; },
+    list() {
+      try { const l = JSON.parse(localStorage.getItem(this.key())); return Array.isArray(l) ? l : []; }
+      catch (_) { return []; }
+    },
+    write(l) {
+      if (!l.length) { try { localStorage.removeItem(this.key()); } catch (_) {} return; }
+      /* אם האחסון מלא — מוותרים על המשחקים הישנים עד שזה נכנס */
+      while (l.length) {
+        try { localStorage.setItem(this.key(), JSON.stringify(l)); return; }
+        catch (_) { l.pop(); }
+      }
+    },
+    packRating(r) {
+      if (!r) return null;
+      return { s: r.score, f: r.forced ? 1 : 0, g: r.grade && r.grade.cls, gl: r.grade && r.grade.label,
+               x: r.explanation, b: r.bestMoves || null, bm: r.bestIsMine ? 1 : 0 };
+    },
+    record() {
+      const r = Game.lastResult;
+      if (!r || !Game.log.length || Game.academy || Game.daily || Game.challenge) return;
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      let prev = null;
+      const log = Game.log.map(e => {
+        const o = { c: e.color, d: e.dice, m: e.moves, a: e.after, w: e.mine ? 1 : 0, r: this.packRating(e.rating) };
+        if (!prev || !same(prev, e.before)) o.bf = e.before;   // אחרי החלפת צדדים בטורקי
+        prev = e.after;
+        return o;
+      });
+      const l = this.list();
+      l.unshift({
+        ts: Date.now(), opp: Game.oppName, oa: $("#strip-ai .avatar").textContent,
+        mode: Game.mode, level: Game.level, variant: Game.variant, me: Game.me,
+        won: !!r.won, draw: !!r.draw, pts: r.points || 0, kind: r.kindTxt,
+        avg: r.sum && r.sum.count ? r.sum.avg : null, match: r.match ? r.match.len : 0,
+        log,
+      });
+      if (l.length > this.MAX) l.length = this.MAX;
+      this.write(l);
+    },
+    unpack(rec) {
+      let prev = null;
+      return rec.log.map(o => {
+        const before = o.bf || prev;
+        prev = o.a;
+        const e = { color: o.c, dice: o.d, moves: o.m, before, after: o.a, mine: !!o.w, rating: null };
+        if (o.r) e.rating = {
+          score: o.r.s, forced: !!o.r.f, grade: { cls: o.r.g, label: o.r.gl }, explanation: o.r.x,
+          bestMoves: o.r.b, bestIsMine: !!o.r.bm, before, myMoves: o.m, myAfter: o.a, color: o.c, dice: o.d,
+        };
+        return e;
+      });
+    },
+  };
+
+  function historyWhen(ts) {
+    const d = new Date(ts), now = new Date();
+    const hm = d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+    if (d.toDateString() === now.toDateString()) return "היום " + hm;
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return "אתמול " + hm;
+    return d.toLocaleDateString("he-IL", { day: "numeric", month: "numeric" }) + " " + hm;
+  }
+
+  function historySectionHtml() {
+    const l = History.list();
+    if (!l.length) return "";
+    const row = (h, i) => {
+      const res = h.draw ? "תיקו" : h.won ? `ניצחת · ${h.pts} נק׳` : `הפסדת · ${h.pts} נק׳`;
+      const cls = h.draw ? "" : h.won ? "lead" : "trail";
+      const what = h.mode === "online" ? `מול ${escapeHtml(h.opp)}` : `מול המחשב · ${LEVEL_NAME[h.level] || ""}`;
+      return `<button class="hist-row" data-hist="${i}">
+          <span class="hist-avg ${h.avg == null ? "none" : ""}">${h.avg == null ? "—" : h.avg}</span>
+          <span class="hist-main"><b>${what}${h.variant === "turkish" ? " · טורקי" : ""}</b><small>${historyWhen(h.ts)} · ${h.log.length} תורות</small></span>
+          <span class="hist-res ${cls}">${res}</span>
+        </button>`;
+    };
+    const first = l.slice(0, 5).map(row).join("");
+    const rest = l.slice(5).map((h, i) => row(h, i + 5)).join("");
+    return `<div class="stat-sec">
+        <h4>המשחקים האחרונים · הקש לצפייה עם המאמן</h4>
+        <div class="hist-list">${first}</div>
+        ${rest ? `<details class="hist-more"><summary>עוד ${l.length - 5} משחקים</summary><div class="hist-list">${rest}</div></details>` : ""}
+      </div>`;
+  }
+
+  function bindHistoryRows(host) {
+    host.querySelectorAll("[data-hist]").forEach(b => {
+      b.onclick = () => {
+        const busy = !["idle", "over"].includes(Game.phase);
+        if (busy && Game.mode === "online" && Game.net) { snack("קודם סיים את המשחק מול החבר"); return; }
+        if (busy) inlineConfirm(b, "המשחק הנוכחי ייסגר. להמשיך?", () => openHistoryGame(+b.dataset.hist));
+        else openHistoryGame(+b.dataset.hist);
+      };
+    });
+  }
+
+  function openHistoryGame(i) {
+    const rec = History.list()[i];
+    if (!rec || !rec.log || !rec.log.length) return;
+    Analytics.track("history_opened", { mode: rec.mode });
+    netTeardown();
+    Game.gen++;
+    stopTimer();
+    clearTimeout(Game.rollTimer);
+    hideToast();
+    Game.mode = rec.mode === "online" ? "history" : "cpu";
+    Game.silentCoach = false; showTheirLiveCoach(false);
+    Game.variant = rec.variant === "turkish" ? "turkish" : "regular"; setEngineVariant(Game.variant);
+    Game.level = rec.level || "medium";
+    Game.me = rec.me || WHITE;
+    Game.oppName = rec.opp || "יריב";
+    Game.match = null; renderMatchChip();
+    Game.challenge = Game.academy = Game.daily = null;
+    Game.cube = 1; Game.cubeOwner = 0;
+    Game.log = History.unpack(rec);
+    Game.ratings = Game.log.map(e => e.rating).filter(Boolean);
+    Game.state = Game.view = Game.log[Game.log.length - 1].after;
+    Game.histView = true;
+    Game.lastResult = null;
+    layoutPoints(); applyStripColors();
+    setOpponentLabel(rec.opp || "יריב", rec.oa || "🤖");
+    setMeLabel();
+    $("#net-warn").hidden = true;
+    $("#emoji-btn").hidden = true;
+    $("#title-level").textContent = "צפייה במשחק";
+    updateWinBar(); updateGammonStrip(0);
+    showScreen("game");
+    Game.phase = "over";
+    enterReplay();
+  }
+
+  function closeHistoryGame() {
+    Game.histView = false;
+    Game.phase = "idle";
+    Game.log = []; Game.ratings = [];
+    Game.mode = "cpu";
+    Game.dice = [];
+    showScreen("stats");
+  }
+
   /* ---------- מסך הסטטיסטיקות ---------- */
 
   const GRADE_LABELS = [
@@ -5620,10 +5874,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
       <button class="pill-btn wide" id="stats-reset">איפוס הסטטיסטיקות</button>`;
 
-    host.innerHTML = html;
+    host.innerHTML = historySectionHtml() + html;
+    bindHistoryRows(host);
     $("#stats-reset").onclick = () => {
-      inlineConfirm($("#stats-reset"), "לאפס את כל הסטטיסטיקות?", () => {
+      inlineConfirm($("#stats-reset"), "לאפס את כל הסטטיסטיקות והמשחקים השמורים?", () => {
         Stats.reset();
+        History.write([]);
         renderStatsScreen();
       });
     };
@@ -5642,6 +5898,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (Game.phase === "cubeWait" || Game.phase === "cubeOffer") return;
     /* "הצע תיקו" רלוונטי רק במשחק פעיל מול חבר */
     $("#sheet-draw").hidden = !canOfferDraw();
+    syncLiveCoachToggle();
     /* "פרוש" רק במשחק פעיל; "משחק חדש" רק מול המחשב — מול חבר הוא היה
        זהה ל"מסך הבית" */
     const inGame = Game.phase !== "idle";
@@ -5734,6 +5991,15 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     t.classList.toggle("on", Game.hints);
     t.setAttribute("aria-checked", String(Game.hints));
     render();
+  };
+
+  $("#livecoach-toggle").onclick = () => {
+    const p = Profiles.active();
+    p.liveCoach = !p.liveCoach;
+    Profiles.save();
+    syncLiveCoachToggle();
+    if (Game.mode === "online" && Game.net) { Game.silentCoach = !p.liveCoach; netPing(); }
+    Analytics.track("live_coach", { on: !!p.liveCoach });
   };
 
   $("#winbar-toggle").onclick = e => {
