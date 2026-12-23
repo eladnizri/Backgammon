@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.90";
+const APP_VERSION = "1.0.91";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -5919,7 +5919,20 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (lbl) lbl.addEventListener("click", () => t.click());
   });
   guardClick($("#sheet-new"), () => { hideSheet(); newGame(); });
-  $("#sheet-home").onclick = goHome;
+  /* יציאה למסך הבית באמצע משחק מול חבר נספרת כפרישה — אחרת מי שיוצא
+     לא מקבל הפסד בכלל (היציאה מוחקת את המשחק השמור). סגירת האפליקציה
+     אינה יציאה: אפשר לחזור ולהמשיך. */
+  $("#sheet-home").onclick = () => {
+    if (!inOnlineGame() || ["idle", "replay", "coach"].includes(Game.phase) || Game.net.result) return goHome();
+    inlineConfirm($("#sheet-home"), "לצאת? המשחק ייספר כפרישה.", () => {
+      if (inOnlineGame() && !Game.net.result) {
+        netSend({ t: "resign" });
+        gameOver(-Game.me, "resign");
+        Analytics.track("online_quit");
+      }
+      goHome();
+    });
+  };
   $("#avg-chip").onclick = showStatsModal;
 
 
