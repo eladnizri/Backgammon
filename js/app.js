@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.92";
+const APP_VERSION = "1.0.93";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -30,7 +30,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     aiStep: 300,    // בין מהלך למהלך של המחשב
     handoff: 620,   // מסירת התור לאחר סיום
     autoRoll: 480,  // השהיה לפני הטלה אוטומטית
-    cubeRoll: 1900, // השהיה ארוכה יותר כשאפשר להכפיל — אחרת אין זמן ללחוץ
   };
 
   const LEVEL_NAME = { easy: "רמה קלה", medium: "רמה בינונית", hard: "רמה קשה", champion: "מאסטר" };
@@ -466,7 +465,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     cubeWindow: false,  // האם אנחנו בחלון ההמתנה שמאפשר להכפיל
     startedAt: 0,
     rollTimer: null,
-    turnSecs: 60,      // 0 = בלי טיימר
+    turnSecs: 0,       // טיימר מול המחשב; 0 = בלי טיימר (מול חבר תמיד ONLINE_SECS)
     timer: null,       // { until, who, raf, lastTick }
     mode: "cpu",       // cpu | online
     variant: "regular",// regular | turkish
@@ -1000,7 +999,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       !Game.challenge && !Game.academy && !Game.daily && !crawfordNow() &&
       (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) && Game.cube < 64;
   }
-  const crawfordNow = () => Game.mode === "online" && !!Game.match && Game.match.crawfordGame;
+  const crawfordNow = () => !!Game.match && Game.match.crawfordGame;
 
   function updateButtons() {
     /* בהטלה אוטומטית הכפתור מיותר ורק מהבהב לרגע — עדיף להסתיר אותו */
@@ -1019,7 +1018,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       const canDouble = canDoubleNow();
       cubeBtn.disabled = !canDouble;
       cubeBtn.classList.toggle("can-double", canDouble);
-      $("#cube-val").textContent = `הכפל ×${Math.max(2, Game.cube * 2)}`;
+      if (!canDouble) cubeBtn.classList.remove("armed");
+      $("#cube-val").textContent = cubeBtn.classList.contains("armed")
+        ? `אישור ×${Math.max(2, Game.cube * 2)}` : `הכפל ×${Math.max(2, Game.cube * 2)}`;
     }
     updateCubeDisplay();
   }
@@ -1045,7 +1046,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
      נקודות לא מדרגים: שם ההחלטה הנכונה תלויה בניקוד, והמנוע מעריך
      שווי של משחק בודד בלבד. מודד בנקודות שווי. */
   const cubeRated = () => Game.variant === "regular" && !Game.challenge && !Game.academy && !Game.daily &&
-    (Game.mode === "cpu" || (Game.mode === "online" && !Game.match));
+    (Game.mode === "cpu" || Game.mode === "online") && !Game.match;
 
   function cubeLegalForMe() {
     return cubeRated() && (Game.cubeOwner === 0 || Game.cubeOwner === Game.me) && Game.cube < 64;
@@ -1100,9 +1101,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   function aiOfferDouble() {
-    if (Game.variant !== "regular" || Game.mode !== "cpu") return false;
+    if (Game.variant !== "regular" || Game.mode !== "cpu" || crawfordNow()) return false;
     if (Game.cubeOwner !== 0 && Game.cubeOwner !== -Game.me) return false;
     if (Game.cube >= 64) return false;
+    /* במשחקון: אם הניקוד הנוכחי כבר מספיק לו לנצח, הכפלה רק נותנת סיכוי ליריב */
+    if (Game.match && Game.match.their + Game.cube >= Game.match.len) return false;
 
     /* המחשב מציע הכפלה לפני ההטלה שלו — הוא על התור */
     const decision = shouldDouble(Game.state, -Game.me, true, Game.cubeOwner);
@@ -1162,7 +1165,29 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     aiTurn();
   }
 
-  if (cubeBtn) cubeBtn.addEventListener("click", playerDouble);
+  /* הכפלה בשתי הקשות: הראשונה מבקשת אישור (ועוצרת את ההטלה האוטומטית),
+     השנייה מכפילה. הקשה אחת בטעות לא מכפילה את המשחק. */
+  let dblArmTimer = 0;
+  function disarmDouble() {
+    clearTimeout(dblArmTimer);
+    if (cubeBtn) cubeBtn.classList.remove("armed");
+    updateButtons();
+  }
+  if (cubeBtn) cubeBtn.addEventListener("click", () => {
+    if (!canDoubleNow()) return;
+    if (cubeBtn.classList.contains("armed")) { disarmDouble(); playerDouble(); return; }
+    clearTimeout(Game.rollTimer);
+    Game.cubeWindow = true;              // כפתור ההטלה מופיע — "לא, בעצם אטיל"
+    cubeBtn.classList.add("armed");
+    updateButtons();
+    status(`להכפיל ל-<b>${Game.cube * 2}</b>? הקש שוב לאישור, או הטל`);
+    clearTimeout(dblArmTimer);
+    dblArmTimer = setTimeout(() => {
+      if (!cubeBtn.classList.contains("armed")) return;
+      disarmDouble();
+      if (Game.phase === "playerRoll") status("תורך — <b>הכפל</b> או <b>הטל</b>");
+    }, 4000);
+  });
   $("#cube-take").onclick = cubeAccept;
   $("#cube-drop").onclick = cubeDrop;
 
@@ -1170,11 +1195,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function newGame(opts = {}) {
     if (Game.mode !== "cpu" || Game.histView) return;
+    cpuClear();                            // משחק חדש מחליף את השמור
+    beginMatchGame();
+    renderMatchChip();
     Game.gen++;
     Game.challenge = null;
     Game.academy = null;
     Game.daily = null;
-    $("#emoji-btn").hidden = Game.mode !== "online";
+    $("#emoji-btn").hidden = true;            // newGame הוא תמיד מול המחשב
     Game.turkishAction = null; Game.naturalDouble = false;
     Game.state = initialState();
     Game.view = Game.state;
@@ -1234,6 +1262,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const dice = [d6(), d6()];
     if (dice[0] === dice[1]) Stats.add("doubles");
     Game.dice = dice;
+    cpuSave(Game.me, dice);               // סגירה באמצע התור לא מגרילה קוביות חדשות
     Game.diceWho = Game.me;
     Game.prefix = [];
     /* מודיעים על ההטלה מיד, כדי שהיריב יראה את הקוביות בזמן שאני חושב */
@@ -1599,6 +1628,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       startTimer(-Game.me);
       return;
     }
+    cpuSave(-Game.me);
     if (Game.lastCoach && !noMoves && !Game.turkishAction) {
       Game.pendingAiGen = g;
     } else {
@@ -1812,18 +1842,24 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
   }
 
+  /* מול המחשב הטיימר כבוי כברירת מחדל — מתחילים לא צריכים לחץ זמן.
+     מול חבר תמיד יש טיימר, כדי שאף אחד לא יתקע את המשחק. */
+  const ONLINE_SECS = 60;
+  const turnSecs = () => Game.mode === "online" ? ONLINE_SECS : Game.turnSecs;
+
   function startTimer(who) {
     stopTimer();
-    if (!Game.turnSecs || Game.phase === "over") return;
+    const secsTotal = turnSecs();
+    if (!secsTotal || Game.phase === "over") return;
     const g = Game.gen;
-    Game.timer = { until: Date.now() + Game.turnSecs * 1000, who, raf: 0, lastTick: 99 };
+    Game.timer = { until: Date.now() + secsTotal * 1000, who, raf: 0, lastTick: 99, total: secsTotal };
     const strip = stripOf(who);
     strip.classList.add("timing");
 
     const step = () => {
       if (!Game.timer || stale(g)) return;
       const left = (Game.timer.until - Date.now()) / 1000;
-      const frac = Math.max(0, Math.min(1, left / Game.turnSecs));
+      const frac = Math.max(0, Math.min(1, left / Game.timer.total));
       strip.style.setProperty("--t", frac);
       const secs = Math.ceil(Math.max(0, left));
       strip.classList.toggle("urgent", secs <= 10);
@@ -1971,6 +2007,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
     Game.phase = "playerRoll";
     Game.selected = null;
+    cpuSave(Game.me);
     updateButtons();
     render();
     updateWinBar();
@@ -1984,16 +2021,28 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* ההטלה האוטומטית לא יכולה להיות מהירה כשאפשר להכפיל: בחלון של
      480ms אין שום סיכוי ללחוץ על הקוביה. כשההכפלה חוקית מקבלים חלון
      ארוך, וכפתור ההטלה מופיע כדי שמי שלא רוצה להכפיל יוכל לדלג עליו. */
+  /* כשההכפלה חוקית והעמדה טובה מספיק כדי ששווה לשקול אותה, ההטלה
+     האוטומטית נעצרת ומחכה לשחקן: חלון של שתי שניות לא הספיק כדי לשים לב
+     לקוביה. הסף נמוך בכוונה מסף ההכפלה האמיתי (כ-68%), כדי שהעצירה לא
+     תהיה רמז מדויק ל"עכשיו צריך להכפיל". */
+  const CUBE_PAUSE_P = 0.6;
+  function cubeWorthPausing() {
+    try { return winProbabilityLook(Game.state, Game.me, true) >= CUBE_PAUSE_P; } catch (_) { return true; }
+  }
+
   function armAutoRoll() {
     clearTimeout(Game.rollTimer);
     const live = canDoubleNow();
-    Game.cubeWindow = live && Game.autoRoll;
+    /* השחקן כבר הקיש "הכפל" ומתלבט — לא מטילים לו מתחת לאצבע */
+    const pause = live && Game.autoRoll && Game.phase === "playerRoll" &&
+      (cubeBtn.classList.contains("armed") || cubeWorthPausing());
+    Game.cubeWindow = pause;
     updateButtons();
-    if (!Game.autoRoll || Game.phase !== "playerRoll") return;
+    if (!Game.autoRoll || Game.phase !== "playerRoll" || pause) return;
     const g = Game.gen;
     Game.rollTimer = setTimeout(() => {
       if (!stale(g) && Game.phase === "playerRoll") playerRoll();
-    }, live ? T.cubeRoll : T.autoRoll);
+    }, T.autoRoll);
   }
 
   /* ---------- אינטראקציה ---------- */
@@ -2588,7 +2637,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     won ? Sfx.win() : Sfx.lose();
     const rec = online ? (Stats.d.vs || {})[Game.oppName] : null;
     Game.lastResult = { won, kindTxt, points, sum, online, rec };
-    if (online && Game.match) {
+    if (Game.match) {
       if (won) Game.match.my += points; else Game.match.their += points;
       Game.lastResult.match = Object.assign({}, Game.match);
       Game.lastResult.matchWon = matchOver() ? Game.match.my >= Game.match.len : null;
@@ -2600,6 +2649,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       netPing();
     }
     status(won ? "ניצחת!" : `${Game.oppName} ניצח`);
+    if (cpuSaveable()) cpuClear();
     History.record();
     showGameOverModal();
     if (CoachOnboard.needed()) setTimeout(() => CoachOnboard.start(), 600);
@@ -2681,7 +2731,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       ${r.online ? (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : "")
         : r.won || r.draw ? summaryHtml(r.sum) : (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : '')}
       <div class="actions">
-        <button class="pill-btn wide gold" id="m-again">${!r.online || !r.match ? "משחק חוזר" : (r.match.my >= r.match.len || r.match.their >= r.match.len) ? "משחקון חדש" : "למשחק הבא"}</button>
+        <button class="pill-btn wide gold" id="m-again">${!r.match ? "משחק חוזר" : (r.match.my >= r.match.len || r.match.their >= r.match.len) ? "משחקון חדש" : "למשחק הבא"}</button>
         <button class="pill-btn wide" id="m-home">${r.online ? "יציאה ללובי" : "מסך הבית"}</button>
       </div>
       <div class="actions">
@@ -2689,7 +2739,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <button class="pill-btn wide" id="m-share">שתף</button>
       </div>
       <p class="note" id="m-note" hidden></p>`);
-    $("#m-again").onclick = () => (r.online ? requestRematch() : newGame({ rematch: true }));
+    $("#m-again").onclick = () => {
+      if (r.online) return requestRematch();
+      if (Game.match && matchOver()) startMatch(Game.match.len);   // משחקון חדש מאפס
+      newGame({ rematch: true });
+    };
     $("#m-home").onclick = goHome;
     if (r.online) noteRematch();
     $("#m-replay").onclick = enterReplay;
@@ -3250,6 +3304,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* המאמן: הקשה על הציון פותחת את השידור החוזר */
   ratingEl.onclick = () => { if (Game.lastCoach) openCoach(); };
+  $("#rating-x").onclick = e => { e.stopPropagation(); hideToast(); };
   $("#coach-mine").onclick = () => coachShow("mine");
   $("#coach-best").onclick = () => coachShow("best");
   $("#coach-close").onclick = closeCoach;
@@ -3438,6 +3493,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     switch (m.t) {
       case "emoji":
         if (EMOJIS.includes(m.e)) { flyEmoji(m.e, false); Sfx.pop && Sfx.pop(); }
+        return;
+      case "say":
+        if (Number.isInteger(m.i) && PHRASES[m.i]) { sayBubble(m.i, false); Sfx.pop && Sfx.pop(); }
         return;
       case "hello":
         /* רק המארח מגריל, וגם אם ההודעה חוזרת פעמיים לא מתחילים משחק שני */
@@ -3728,6 +3786,96 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
   }
 
+  /* ---------- המשך משחק מול המחשב ----------
+     המשחק נשמר בכל נקודה יציבה: לפני ההטלה שלי, אחרי ההטלה (עם הקוביות,
+     כדי שסגירה לא תגריל קוביות חדשות) ובסוף התור שלי. יציאה למסך הבית
+     או סגירת האפליקציה לא מאבדות אותו — "חזור למשחק" במסך הבית ממשיך. */
+  const CPU_KEY = "shesh-besh-cpu-v1";
+  const cpuSaveable = () => Game.mode === "cpu" && !Game.academy && !Game.daily && !Game.challenge &&
+    !Game.histView && !Tutorial.active && !!Game.state;
+
+  function cpuSave(toAct, dice) {
+    if (!cpuSaveable()) return;
+    const d = {
+      pid: Profiles.active().id, ts: Date.now(), level: Game.level, variant: Game.variant,
+      me: Game.me, state: Game.state, toAct, dice: dice ? dice.slice() : null,
+      cube: Game.cube, cubeOwner: Game.cubeOwner, turnNumber: Game.turnNumber,
+      playMs: Math.max(0, Date.now() - Game.startedAt), match: Game.match || null,
+      ratings: Game.ratings, cubeDecisions: Game.cubeDecisions, log: Game.log, aiScores: Game.aiScores,
+    };
+    try { localStorage.setItem(CPU_KEY, JSON.stringify(d)); }
+    catch (_) {
+      /* אחסון מלא — שומרים לפחות את הלוח, בלי השידור החוזר */
+      d.ratings = []; d.log = []; d.cubeDecisions = []; d.aiScores = [];
+      try { localStorage.setItem(CPU_KEY, JSON.stringify(d)); } catch (_) {}
+    }
+  }
+  function cpuClear() {
+    try { localStorage.removeItem(CPU_KEY); } catch (_) {}
+  }
+  function loadCpuSession() {
+    try {
+      const d = JSON.parse(localStorage.getItem(CPU_KEY));
+      if (!d || !d.state || d.pid !== Profiles.active().id || Date.now() - d.ts > 14 * 864e5) return null;
+      return d;
+    } catch (_) { return null; }
+  }
+
+  function resumeCpu() {
+    const d = loadCpuSession();
+    if (!d) return renderResumeBtn();
+    netTeardown();
+    Game.mode = "cpu";
+    Game.me = d.me || WHITE;
+    Game.silentCoach = false; showTheirLiveCoach(false);
+    Game.level = d.level || "medium";
+    Game.variant = d.variant === "turkish" ? "turkish" : "regular"; setEngineVariant(Game.variant);
+    Game.oppName = "המחשב";
+    layoutPoints(); applyStripColors();
+    setOpponentLabel("מחשב", "🤖");
+    setMeLabel();
+    $("#net-warn").hidden = true;
+    $("#emoji-btn").hidden = true;
+    Game.match = d.match || null;
+    syncLevelUi(Game.level);
+    showScreen("game");
+
+    Game.gen++;
+    stopTimer(); clearTimeout(Game.rollTimer);
+    hideToast(); hideModal(); hideSheet();
+    Game.challenge = Game.academy = Game.daily = null;
+    Game.turkishAction = null; Game.naturalDouble = false;
+    Game.state = Game.view = d.state;
+    Game.ratings = d.ratings || []; Game.cubeDecisions = d.cubeDecisions || [];
+    Game.log = d.log || []; Game.replay = null; Game.aiScores = d.aiScores || [];
+    Game.coach = null; Game.lastCoach = null;
+    Game.hintCount = 0; Game.hintMove = null; Game.bearOffHinted = false;
+    Game.cube = d.cube || 1; Game.cubeOwner = d.cubeOwner || 0; Game.cubeOffered = false;
+    Game.turnNumber = d.turnNumber || 0;
+    Game.dice = []; Game.diceWho = null; Game.diceUsed = [];
+    Game.prefix = []; Game.chunks = []; Game.options = []; Game.sources = new Set(); Game.selected = null;
+    Game.startedAt = Date.now() - (d.playMs || 0);
+    Game.winShown = null; Game.gam = null;
+    renderMatchChip();
+    updateAvgChip(); updateButtons(); render(); updateWinBar(); updateGammonStrip(0); updateCubeDisplay();
+    Analytics.track("cpu_resume", { level: Game.level });
+    snack("ממשיכים מאיפה שעצרת");
+    const g = Game.gen;
+    if (d.toAct === Game.me) {
+      if (d.dice) {
+        Game.phase = "rolling";
+        Game.dice = d.dice.slice(); Game.diceWho = Game.me;
+        renderDice(true);
+        startPlayerTurn(d.dice.slice());
+      } else playerRollPhase();
+    } else {
+      Game.phase = "ai";
+      updateButtons();
+      status("תור המחשב");
+      setTimeout(() => { if (!stale(g)) aiTurn(); }, T.handoff);
+    }
+  }
+
   /* ---------- חזרה למשחק אחרי סגירת האפליקציה ---------- */
 
   function saveOnlineSession() {
@@ -3756,8 +3904,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const b = $("#btn-resume");
     if (!b) return;
     const d = loadOnlineSession();
-    b.hidden = !d || !!Game.net;
+    const c = !d && loadCpuSession();
+    b.hidden = (!d && !c) || !!Game.net;
     if (d) $("#resume-sub").textContent = `מול ${d.name}${d.result ? " · המשחק הסתיים" : ""}`;
+    else if (c) $("#resume-sub").textContent =
+      `מול המחשב · ${LEVEL_NAME[c.level] || ""}${c.variant === "turkish" ? " · טורקי" : ""}${c.match ? ` · משחק עד ${c.match.len}` : ""}`;
   }
 
   async function resumeOnline() {
@@ -3935,7 +4086,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function renderMatchChip() {
     const el = $("#match-chip");
     if (!el) return;
-    const m = Game.mode === "online" ? Game.match : null;
+    const m = Game.match;
     el.hidden = !m;
     if (!m) return;
     el.innerHTML = `<b>${m.my}</b><span>–</span><b>${m.their}</b><small>עד ${m.len}${m.crawfordGame ? " · בלי קוביה" : ""}</small>`;
@@ -4013,6 +4164,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     setMeLabel();
     $("#title-level").textContent = Game.variant === "turkish" ? "טורקי · מול חבר" : "מול חבר";
     $("#net-warn").hidden = true;
+    $("#emoji-btn").hidden = false;
+    $("#emoji-bar").hidden = true;
     hideToast(); hideModal(); hideSheet();
     updateAvgChip();
     showScreen("game");
@@ -4133,7 +4286,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     onlineMatchLen = +b.dataset.m;
     [...e.currentTarget.children].forEach(c => c.classList.toggle("on", c === b));
   };
-  $("#btn-resume").onclick = resumeOnline;
+  $("#btn-resume").onclick = () => (loadOnlineSession() ? resumeOnline() : resumeCpu());
 
   /* ---------- חברים ----------
      כל משחק מול חבר נרשם עם תאריך, וממנו נבנים רשימת החברים והטבלה
@@ -4906,6 +5059,17 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
   }
 
+  /* תרגיל (אקדמיה / אתגר יומי) לא ממשיך שום משחק: הציון הממוצע, פס
+     הסיכוי, סיכויי המרס והניקוד של משחק קודם לא שייכים לו */
+  function freshHud() {
+    Game.match = null; renderMatchChip();
+    Game.winShown = null; Game.gam = null;
+    updateAvgChip();
+    updateWinBar();
+    updateGammonStrip(0);
+    updateCubeDisplay();
+  }
+
   function startAcademyLevel(idx) {
     if (idx < 0 || idx >= ACADEMY_LEVELS.length) return;
     const lv = ACADEMY_LEVELS[idx];
@@ -4940,6 +5104,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#title-level").textContent = `אקדמיה · שלב ${idx + 1}`;
     renderDice(true);
     beginMoveTurn(lv.dice, Game.gen);
+    freshHud();
     status(`🎓 שלב ${idx + 1} — יצא <b>${lv.dice[0]}-${lv.dice[1]}</b> — מצא את המהלך הכי טוב`);
     updateButtons();
   }
@@ -5085,6 +5250,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#title-level").textContent = `אתגר יומי · ${todayStr()}`;
     renderDice(true);
     beginMoveTurn(lv.dice, Game.gen);
+    freshHud();
     status(`🎯 אתגר יומי — יצא <b>${lv.dice[0]}-${lv.dice[1]}</b> — מצא את המהלך הכי טוב`);
     updateButtons();
   }
@@ -5191,16 +5357,46 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     setTimeout(() => el.remove(), 2200);
   }
 
+  /* משפטים קצרים מוכנים מראש — נשלח רק המספר שלהם, כך שאין צ'אט חופשי
+     (ואין מה לסנן) והטקסט תמיד יוצא כמו שהוא */
+  const PHRASES = ["יפה! 👏", "איזה מזל 🍀", "אוי לא 😅", "תורך ⏳", "עוד משחק? 🎲", "משחק טוב 🤝", "סליחה, רגע 🙏", "ווואו 😮"];
+
+  function sayBubble(i, mine) {
+    const text = PHRASES[i];
+    if (!text) return;
+    const old = $("#screen-game").querySelector(`.say-bubble.${mine ? "mine" : "theirs"}`);
+    if (old) old.remove();
+    const el = document.createElement("div");
+    el.className = "say-bubble " + (mine ? "mine" : "theirs");
+    el.textContent = text;
+    el.setAttribute("role", "status");
+    $("#screen-game").appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+
   function buildEmojiBar() {
     const bar = $("#emoji-bar");
-    bar.innerHTML = EMOJIS.map(e => `<button type="button">${e}</button>`).join("");
-    bar.querySelectorAll("button").forEach(b => b.onclick = () => {
+    bar.innerHTML = `<div class="emo-row">${EMOJIS.map(e => `<button type="button" data-e="${e}">${e}</button>`).join("")}</div>
+      <div class="say-row">${PHRASES.map((t, i) => `<button type="button" data-say="${i}">${t}</button>`).join("")}</div>`;
+    const tooSoon = () => {
       const now = Date.now();
-      if (now - lastEmojiAt < 1200) return;
+      if (now - lastEmojiAt < 1200) return true;
       lastEmojiAt = now;
+      return false;
+    };
+    bar.querySelectorAll("[data-e]").forEach(b => b.onclick = () => {
+      if (tooSoon()) return;
       bar.hidden = true;
-      flyEmoji(b.textContent, true);
-      netSend({ t: "emoji", e: b.textContent });
+      flyEmoji(b.dataset.e, true);
+      netSend({ t: "emoji", e: b.dataset.e });
+    });
+    bar.querySelectorAll("[data-say]").forEach(b => b.onclick = () => {
+      if (tooSoon()) return;
+      bar.hidden = true;
+      const i = +b.dataset.say;
+      sayBubble(i, true);
+      netSend({ t: "say", i });
+      Analytics.track("quick_say", { i });
     });
     $("#emoji-btn").onclick = () => { bar.hidden = !bar.hidden; };
   }
@@ -5292,6 +5488,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.silentCoach = false; showTheirLiveCoach(false);
     Game.level = level;
     Game.variant = pendingVariant; setEngineVariant(pendingVariant);
+    startMatch(pendingMatch);
     Game.oppName = "המחשב";
     layoutPoints();
     applyStripColors();
@@ -5335,6 +5532,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function syncVariantNote() {
     $("#variant-note").textContent = VARIANT_NOTE[pendingVariant];
   }
+
+  let pendingMatch = 0;                 // אורך המשחקון מול המחשב (0 = בודד)
+  $("#cpu-match-seg").onclick = e => {
+    const b = e.target.closest("button[data-m]");
+    if (!b) return;
+    pendingMatch = +b.dataset.m;
+    [...e.currentTarget.children].forEach(c => c.classList.toggle("on", c === b));
+  };
 
   $("#variant-seg").onclick = e => {
     const b = e.target.closest("button[data-v]");
@@ -5935,11 +6140,20 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const lbl = t.parentElement.querySelector(".row-lbl");
     if (lbl) lbl.addEventListener("click", () => t.click());
   });
-  guardClick($("#sheet-new"), () => { hideSheet(); newGame(); });
+  guardClick($("#sheet-new"), () => {
+    hideSheet();
+    if (Game.match) startMatch(Game.match.len);   // משחק חדש באמצע משחקון — מתחילים את המשחקון מחדש
+    newGame();
+  });
   /* יציאה למסך הבית באמצע משחק מול חבר נספרת כפרישה — אחרת מי שיוצא
      לא מקבל הפסד בכלל (היציאה מוחקת את המשחק השמור). סגירת האפליקציה
      אינה יציאה: אפשר לחזור ולהמשיך. */
   $("#sheet-home").onclick = () => {
+    if (cpuSaveable() && !["idle", "over"].includes(Game.phase) && loadCpuSession()) {
+      goHome();
+      snack("המשחק נשמר — \"חזור למשחק\" ממשיך אותו");
+      return;
+    }
     if (!inOnlineGame() || ["idle", "replay", "coach"].includes(Game.phase) || Game.net.result) return goHome();
     inlineConfirm($("#sheet-home"), "לצאת? המשחק ייספר כפרישה.", () => {
       if (inOnlineGame() && !Game.net.result) {
@@ -5987,10 +6201,18 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   } catch (_) {}
   setBoardTheme(startTheme);
 
+  const TIMER_KEY = "shesh-besh-timer";
+  try {
+    const v = localStorage.getItem(TIMER_KEY);
+    if (v != null && [0, 30, 60, 120].includes(+v)) Game.turnSecs = +v;
+  } catch (_) {}
+  [...$("#timer-seg").children].forEach(c => c.classList.toggle("on", +c.dataset.v === Game.turnSecs));
+
   $("#timer-seg").onclick = e => {
     const b = e.target.closest("button[data-v]");
     if (!b) return;
     Game.turnSecs = Number(b.dataset.v);
+    try { localStorage.setItem(TIMER_KEY, String(Game.turnSecs)); } catch (_) {}
     [...e.currentTarget.children].forEach(c => c.classList.toggle("on", c === b));
     /* מחילים מיד על התור הנוכחי */
     if (Game.phase === "playerMove" || Game.phase === "confirm") startTimer(Game.me);

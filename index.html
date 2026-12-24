@@ -132,7 +132,7 @@
     <div class="borne" id="borne-black"></div>
     <div class="pipbox"><b id="pip-black">167</b><span>פיפ</span></div>
     <span id="cube-ai" class="cube-display" hidden><span class="cube-display-val">2</span></span>
-    <button id="emoji-btn" type="button" aria-label="שלח אימוג'י" hidden>😀</button>
+    <button id="emoji-btn" type="button" aria-label="שלח אימוג'י או משפט" hidden>💬</button>
     <div id="emoji-bar" hidden></div>
   </section>
 
@@ -207,6 +207,7 @@
     <div id="feedback">
       <div id="status-text"></div>
       <div id="rating" hidden>
+        <button id="rating-x" type="button" aria-label="סגור את הפתק">✕</button>
         <div id="rating-score" class="score-ring">—</div>
         <div class="rating-body">
           <div id="rating-grade"></div>
@@ -488,6 +489,14 @@
       <button data-v="turkish">טורקי</button>
     </div>
     <p class="seg-note" id="variant-note"></p>
+    <h3>אורך המשחק</h3>
+    <div class="seg wide-seg" id="cpu-match-seg">
+      <button data-m="0" class="on">בודד</button>
+      <button data-m="3">עד 3</button>
+      <button data-m="5">עד 5</button>
+      <button data-m="7">עד 7</button>
+      <button data-m="11">עד 11</button>
+    </div>
     <h3>בחר רמת קושי</h3>
     <div class="lvl-cards" id="lvl-cards">
       <button class="lvl-card" data-v="easy">
@@ -553,11 +562,11 @@
     </div>
 
     <div class="row">
-      <span class="row-lbl">טיימר לתור</span>
+      <span class="row-lbl">טיימר מול המחשב<small>מול חבר תמיד 60 שניות לתור</small></span>
       <div class="seg" id="timer-seg">
-        <button data-v="0">כבוי</button>
+        <button data-v="0" class="on">כבוי</button>
         <button data-v="30">30ש׳</button>
-        <button data-v="60" class="on">60ש׳</button>
+        <button data-v="60">60ש׳</button>
         <button data-v="120">2ד׳</button>
       </div>
     </div>

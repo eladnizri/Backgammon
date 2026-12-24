@@ -1227,3 +1227,43 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 #net-warn[hidden] { display: none; }
 #net-claim { min-height: 36px; padding: 4px 14px; font-size: .8rem; }
 #net-warn .inline-confirm { flex-basis: 100%; justify-content: center; }
+
+/* סגירת פתק המאמן */
+#rating-x {
+  position: absolute; top: 2px; inset-inline-end: 2px; z-index: 2;
+  width: 36px; height: 36px; border: 0; border-radius: 50%;
+  background: transparent; color: #6E4614; font-size: .95rem; font-weight: 800;
+  cursor: pointer; opacity: .7;
+}
+#rating-x:active { opacity: 1; background: rgba(110, 70, 20, .1); }
+#rating .rating-body { padding-inline-end: 22px; }
+/* כפתור ההכפלה מחכה לאישור */
+.cube-btn.armed { background: #6E4614; color: #FFF6E3; box-shadow: 0 0 0 3px rgba(110, 70, 20, .25); }
+
+/* אימוג'י ומשפטים מהירים מול חבר */
+#emoji-bar { display: flex; flex-direction: column; gap: 8px; width: min(300px, calc(100vw - 32px)); }
+#emoji-bar[hidden] { display: none; }
+#emoji-bar .emo-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#emoji-bar .emo-row button { width: auto; }
+#emoji-bar .say-row button:active { background: rgba(110, 70, 20, .2); }
+#emoji-bar .say-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#emoji-bar .say-row button {
+  width: auto; height: auto; min-height: 44px; padding: 6px 8px;
+  font-size: .82rem; font-weight: 700; line-height: 1.25;
+  border-radius: 12px; background: rgba(110, 70, 20, .09); color: #3A2512;
+}
+.say-bubble {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 60;
+  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 18px;
+  background: #FFF6E3; color: #3A2512; font-weight: 800; font-size: 1.05rem;
+  box-shadow: 0 8px 24px rgba(40, 25, 10, .35); pointer-events: none;
+  animation: say-in 3.2s ease-out forwards; white-space: nowrap;
+}
+.say-bubble.theirs { top: 15%; }
+.say-bubble.mine { bottom: 24%; }
+@keyframes say-in {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(.92); }
+  10%, 80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -6px); }
+}
+@media (prefers-reduced-motion: reduce) { .say-bubble { animation: none; } }
