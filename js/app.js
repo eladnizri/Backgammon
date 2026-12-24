@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.91";
+const APP_VERSION = "1.0.92";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -1169,6 +1169,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* ---------- זרימת המשחק ---------- */
 
   function newGame(opts = {}) {
+    if (Game.mode !== "cpu" || Game.histView) return;
     Game.gen++;
     Game.challenge = null;
     Game.academy = null;
@@ -5236,6 +5237,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* עוזב את המשחק הנוכחי: מבטל טיימרים תלויים כדי שהמחשב לא ימשיך לשחק ברקע */
   function goHome() {
+    if (Game.histView) leaveHistory();
     Game.gen++;
     stopTimer();
     clearTimeout(Game.rollTimer);
@@ -5715,12 +5717,26 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     enterReplay();
   }
 
-  function closeHistoryGame() {
+  /* יציאה מצפייה במשחק שמור: מחזירים את כל מה שהצפייה שינתה — כולל שם
+     היריב, כדי שמשחק הבא מול המחשב לא יוצג בשם של חבר מהמשחק השמור */
+  function leaveHistory() {
+    if (Game.replay && Game.replay.timer) clearInterval(Game.replay.timer);
+    Game.replay = null;
     Game.histView = false;
+    Game.coachFromReplay = null;
     Game.phase = "idle";
     Game.log = []; Game.ratings = [];
     Game.mode = "cpu";
     Game.dice = [];
+    Game.oppName = "המחשב";
+    setOpponentLabel("מחשב", "🤖");
+    $("#replay-bar").hidden = true;
+    $("#coach-bar").hidden = true;
+    $("#dock").hidden = false;
+  }
+
+  function closeHistoryGame() {
+    leaveHistory();
     showScreen("stats");
   }
 
@@ -5901,8 +5917,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     syncLiveCoachToggle();
     /* "פרוש" רק במשחק פעיל; "משחק חדש" רק מול המחשב — מול חבר הוא היה
        זהה ל"מסך הבית" */
-    const inGame = Game.phase !== "idle";
-    $("#sheet-new").hidden = Game.mode === "online";
+    /* בצפייה במשחק שמור אין משחק פעיל — לא "משחק חדש" ולא "פרוש" */
+    const inGame = Game.phase !== "idle" && !Game.histView;
+    $("#sheet-new").hidden = Game.mode !== "cpu" || !!Game.histView;
     $("#sheet-resign").hidden = !inGame;
     setSheetMode(mode);
     $("#sheet-backdrop").hidden = false;
