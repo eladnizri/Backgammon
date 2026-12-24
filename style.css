@@ -28,8 +28,8 @@
   --bar-a: #120e0a;   --bar-b: #1e1610;
   --chk-w-1: #ffffff; --chk-w-2: #f3efe6; --chk-w-3: #cfc7b6; --chk-w-ring: #8d7f61;
   --chk-b-1: #40393a; --chk-b-2: #231d1b; --chk-b-3: #100c0a; --chk-b-ring: #8a7a6a;
-  --die-a: #fbfcfd;   --die-b: #dbe1e8;   --die-pip: #1b222b;
-  --die-ai-a: #352a22; --die-ai-b: #1e1510; --die-ai-pip: #f0e4d0;
+  --tdie-a: #fbfcfd;   --tdie-b: #dbe1e8;   --tdie-pip: #1b222b;
+  --tdie-ai-a: #352a22; --tdie-ai-b: #1e1510; --tdie-ai-pip: #f0e4d0;
   --pnum: rgba(255, 232, 196, .3);
 
   --ar: 1.6;                     /* יחס רוחב/גובה של הלוח */
@@ -1533,8 +1533,8 @@ body[data-board="wood"] {
   --bar-a: #4a2b13;   --bar-b: #6d4420;
   --chk-w-1: #fffdf6; --chk-w-2: #f0e6cd; --chk-w-3: #c9b78d; --chk-w-ring: #907b45;
   --chk-b-1: #6b5541; --chk-b-2: #392a1d; --chk-b-3: #17100a; --chk-b-ring: #c2a883;
-  --die-a: #fffdf6;   --die-b: #e3d5b6;   --die-pip: #3b2611;
-  --die-ai-a: #4a3524; --die-ai-b: #241708; --die-ai-pip: #f0e2c6;
+  --tdie-a: #fffdf6;   --tdie-b: #e3d5b6;   --tdie-pip: #3b2611;
+  --tdie-ai-a: #4a3524; --tdie-ai-b: #241708; --tdie-ai-pip: #f0e2c6;
 }
 
 body[data-board="felt"] {
@@ -1545,8 +1545,8 @@ body[data-board="felt"] {
   --bar-a: #21170c;   --bar-b: #3a2916;
   --chk-w-1: #fffefa; --chk-w-2: #f2ece0; --chk-w-3: #cec6b4; --chk-w-ring: #8a8069;
   --chk-b-1: #4a2a2a; --chk-b-2: #2a1414; --chk-b-3: #120707; --chk-b-ring: #b98d8d;
-  --die-a: #fffefa;   --die-b: #ded7c6;   --die-pip: #1a2b1f;
-  --die-ai-a: #3a2020; --die-ai-b: #1b0d0d; --die-ai-pip: #f2e6e6;
+  --tdie-a: #fffefa;   --tdie-b: #ded7c6;   --tdie-pip: #1a2b1f;
+  --tdie-ai-a: #3a2020; --tdie-ai-b: #1b0d0d; --tdie-ai-pip: #f2e6e6;
 }
 
 body[data-board="ivory"] {
@@ -1558,8 +1558,8 @@ body[data-board="ivory"] {
   --bar-a: #b8ae9a;   --bar-b: #d6cdbb;
   --chk-w-1: #ffffff; --chk-w-2: #f7f4ec; --chk-w-3: #d8d2c3; --chk-w-ring: #9b9282;
   --chk-b-1: #55606c; --chk-b-2: #2f3841; --chk-b-3: #161c22; --chk-b-ring: #aebbc8;
-  --die-a: #ffffff;   --die-b: #e4e0d5;   --die-pip: #2c343d;
-  --die-ai-a: #46505b; --die-ai-b: #232a31; --die-ai-pip: #eef2f6;
+  --tdie-a: #ffffff;   --tdie-b: #e4e0d5;   --tdie-pip: #2c343d;
+  --tdie-ai-a: #46505b; --tdie-ai-b: #232a31; --tdie-ai-pip: #eef2f6;
 }
 
 /* שכבת סימן-מים של הערכה — יושבת מעל המשולשים ומתחת לחיילים */
@@ -1621,8 +1621,8 @@ body[data-board="coast"] {
   --bar-a: #162833;   --bar-b: #22394a;
   --chk-w-1: #fffdf7; --chk-w-2: #eee6d4; --chk-w-3: #cfc4ac; --chk-w-ring: #8a8168;
   --chk-b-1: #2f4a5a; --chk-b-2: #182b37; --chk-b-3: #0a161d; --chk-b-ring: #9fbccb;
-  --die-a: #fffdf7;   --die-b: #e0d7c3;   --die-pip: #1b3240;
-  --die-ai-a: #253c4a; --die-ai-b: #0f1e28; --die-ai-pip: #e6f0f5;
+  --tdie-a: #fffdf7;   --tdie-b: #e0d7c3;   --tdie-pip: #1b3240;
+  --tdie-ai-a: #253c4a; --tdie-ai-b: #0f1e28; --tdie-ai-pip: #e6f0f5;
 }
 
 /* לגונה — מים מוזהבים בשמש עם טורקיז: חול-זהב חמים מול מים ירוק-כחול */
@@ -1635,8 +1635,8 @@ body[data-board="lagoon"] {
   --bar-a: #3f2911;   --bar-b: #63431f;
   --chk-w-1: #fffdf5; --chk-w-2: #f4e7c9; --chk-w-3: #d3bd8b; --chk-w-ring: #927b43;
   --chk-b-1: #1a6b74; --chk-b-2: #0d434b; --chk-b-3: #041d21; --chk-b-ring: #74c2ca;
-  --die-a: #fffdf5;   --die-b: #ecdcb8;   --die-pip: #6d4a20;
-  --die-ai-a: #12545c; --die-ai-b: #062529; --die-ai-pip: #d7f2f5;
+  --tdie-a: #fffdf5;   --tdie-b: #ecdcb8;   --tdie-pip: #6d4a20;
+  --tdie-ai-a: #12545c; --tdie-ai-b: #062529; --tdie-ai-pip: #d7f2f5;
 }
 
 .stat-row b.lead { color: #4ecb82; }

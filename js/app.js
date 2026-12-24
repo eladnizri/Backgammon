@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.93";
+const APP_VERSION = "1.0.94";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -34,7 +34,56 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   const LEVEL_NAME = { easy: "רמה קלה", medium: "רמה בינונית", hard: "רמה קשה", champion: "מאסטר" };
 
+  /* אימוג'י — הסמלים של הגרסאות הקודמות. נשארים לבחירה, כך ששחקן ותיק
+     לא מאבד את הסמל שלו. */
   const AVATARS = ["🙂", "😎", "🦊", "🐼", "🐯", "🦉", "🐺", "🦁", "🐨", "🐸", "👑", "⚡"];
+
+  /* ---------- דמויות מצוירות ----------
+     SVG מקומי בסגנון אחיד: עיגול צבעוני, קו מתאר חום-דיו. הפרופיל שומר רק
+     את המזהה (עד 8 תווים, כמו שהשרת שומר), וגם מול חבר נשלח רק המזהה. */
+  const AV_S = 'stroke="#2B1D14" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+  const AV_EYES = (y = 36, l = 26, r = 38) => `<circle cx="${l}" cy="${y}" r="2.1" fill="#2B1D14"/><circle cx="${r}" cy="${y}" r="2.1" fill="#2B1D14"/>`;
+  const AV_SMILE = (y = 42) => `<path d="M26 ${y}c3 3 9 3 12 0" fill="none" ${AV_S}/>`;
+  const AV_CHEEKS = (y = 40) => `<circle cx="22" cy="${y}" r="2.4" fill="#F08A8A" opacity=".55"/><circle cx="42" cy="${y}" r="2.4" fill="#F08A8A" opacity=".55"/>`;
+  const DRAWN = [
+    { id: "player", name: "שחקן", em: "🙂", bg: "#F2C14E", art:
+      `<circle cx="32" cy="35" r="17" fill="#FFD9A8" ${AV_S}/><path d="M15 33c0-11 8-18 17-18s17 7 17 18c-4-6-10-8-17-8s-13 2-17 8z" fill="#5A3A22" ${AV_S}/>${AV_EYES()}${AV_CHEEKS()}${AV_SMILE()}` },
+    { id: "coach", name: "מאמן", em: "🧢", bg: "#4F8FC4", art:
+      `<circle cx="32" cy="35" r="17" fill="#FFD9A8" ${AV_S}/><path d="M15 31c1-9 8-15 17-15s16 6 17 15z" fill="#E24B3B" ${AV_S}/><path d="M42 31c5 0 9 1 11 4H40" fill="#E24B3B" ${AV_S}/>${AV_EYES(37)}<path d="M26 43c3 3 9 3 12 0" fill="none" ${AV_S}/><path d="M24 52l8-4 8 4" fill="none" ${AV_S}/><rect x="28" y="50" width="9" height="6" rx="2" fill="#C9CED6" ${AV_S}/>` },
+    { id: "fox", name: "שועל", em: "🦊", bg: "#7BC6A4", art:
+      `<path d="M14 16l9 5h18l9-5-2 18c-2 10-9 16-16 16s-14-6-16-16z" fill="#F08A2C" ${AV_S}/><path d="M18 21l5 2-3 5z" fill="#FFF6E8"/><path d="M46 21l-5 2 3 5z" fill="#FFF6E8"/><path d="M21 37c3 7 7 11 11 11s8-4 11-11c-3 1-7 2-11 2s-8-1-11-2z" fill="#FFF6E8" ${AV_S}/>${AV_EYES(32, 25, 39)}<circle cx="32" cy="44" r="2.4" fill="#2B1D14"/>` },
+    { id: "lion", name: "אריה", em: "🦁", bg: "#8FC1E3", art:
+      `<circle cx="32" cy="33" r="22" fill="#C8702A" ${AV_S}/><circle cx="21" cy="22" r="4.5" fill="#F4B54A" ${AV_S}/><circle cx="43" cy="22" r="4.5" fill="#F4B54A" ${AV_S}/><circle cx="32" cy="35" r="14" fill="#F4B54A" ${AV_S}/>${AV_EYES(32, 27, 37)}<path d="M29 37h6l-3 3z" fill="#2B1D14" ${AV_S}/><path d="M32 40v2M28 43c2 1.5 6 1.5 8 0" fill="none" ${AV_S}/>` },
+    { id: "robot", name: "רובוט", em: "🤖", bg: "#5B6CC4", art:
+      `<path d="M32 20v-7" fill="none" ${AV_S}/><circle cx="32" cy="11" r="3" fill="#E24B3B" ${AV_S}/><rect x="11" y="29" width="5" height="11" rx="2" fill="#9AA7B8" ${AV_S}/><rect x="48" y="29" width="5" height="11" rx="2" fill="#9AA7B8" ${AV_S}/><rect x="16" y="20" width="32" height="29" rx="7" fill="#DCE3EA" ${AV_S}/><rect x="21" y="28" width="9" height="8" rx="2" fill="#5CF7FF" ${AV_S}/><rect x="34" y="28" width="9" height="8" rx="2" fill="#5CF7FF" ${AV_S}/><rect x="23" y="40" width="18" height="5" rx="1.5" fill="#FFFDF6" ${AV_S}/><path d="M29 40v5M35 40v5" ${AV_S}/>` },
+    { id: "pirate", name: "פיראט", em: "🏴‍☠️", bg: "#E7D3B0", art:
+      `<circle cx="32" cy="36" r="17" fill="#F2C49A" ${AV_S}/><path d="M15 33c0-10 8-17 17-17s17 7 17 17z" fill="#C8352A" ${AV_S}/><path d="M16 30l-7 3 5 4" fill="#C8352A" ${AV_S}/><circle cx="25" cy="24" r="1.6" fill="#FFF6E8"/><circle cx="33" cy="21" r="1.6" fill="#FFF6E8"/><circle cx="41" cy="25" r="1.6" fill="#FFF6E8"/><path d="M18 31l28 7" fill="none" ${AV_S}/><ellipse cx="38" cy="38" rx="5" ry="4.2" fill="#2B1D14"/><circle cx="26" cy="38" r="2.1" fill="#2B1D14"/><path d="M25 45c4 3.5 10 3.5 14 0" fill="none" ${AV_S}/>` },
+    { id: "queen", name: "מלכה", em: "👸", bg: "#C98BD9", art:
+      `<path d="M14 52c-2-17 4-30 18-30s20 13 18 30z" fill="#7A3E1E" ${AV_S}/><circle cx="32" cy="38" r="13" fill="#FFD9A8" ${AV_S}/><path d="M20 25l3-12 5 7 4-10 4 10 5-7 3 12z" fill="#F2C94C" ${AV_S}/><circle cx="32" cy="20" r="1.8" fill="#E24B3B"/>${AV_EYES(37, 27, 37)}${AV_CHEEKS(41)}<path d="M28 43c2 2 6 2 8 0" fill="none" ${AV_S}/>` },
+    { id: "dice", name: "קובייה", em: "🎲", bg: "#E24B3B", art:
+      `<rect x="13" y="13" width="38" height="38" rx="10" fill="#FFFDF6" ${AV_S}/><circle cx="21" cy="21" r="2.6" fill="#2B1D14"/><circle cx="43" cy="21" r="2.6" fill="#2B1D14"/><circle cx="21" cy="43" r="2.6" fill="#2B1D14"/><circle cx="43" cy="43" r="2.6" fill="#2B1D14"/>${AV_EYES(30, 28, 36)}<path d="M27 35c3 3 7 3 10 0" fill="none" ${AV_S}/>` },
+    { id: "owl", name: "ינשוף", em: "🦉", bg: "#6FB7A8", art:
+      `<path d="M16 22c0-4 3-7 6-6l4 3h12l4-3c3-1 6 2 6 6v14c0 10-7 16-16 16s-16-6-16-16z" fill="#8A5A30" ${AV_S}/><circle cx="25" cy="31" r="7" fill="#FFF6E8" ${AV_S}/><circle cx="39" cy="31" r="7" fill="#FFF6E8" ${AV_S}/><circle cx="25" cy="31" r="3" fill="#2B1D14"/><circle cx="39" cy="31" r="3" fill="#2B1D14"/><path d="M30 38l2 4 2-4z" fill="#F2C94C" ${AV_S}/><path d="M25 46c2 1.2 4.5 1.2 7 0 2.5 1.2 5 1.2 7 0" fill="none" ${AV_S}/>` },
+    { id: "panda", name: "פנדה", em: "🐼", bg: "#9FD38A", art:
+      `<circle cx="19" cy="19" r="6" fill="#2B1D14"/><circle cx="45" cy="19" r="6" fill="#2B1D14"/><circle cx="32" cy="35" r="18" fill="#FFFDF6" ${AV_S}/><ellipse cx="24.5" cy="34" rx="5" ry="6.5" transform="rotate(25 24.5 34)" fill="#2B1D14"/><ellipse cx="39.5" cy="34" rx="5" ry="6.5" transform="rotate(-25 39.5 34)" fill="#2B1D14"/><circle cx="25" cy="34" r="1.7" fill="#FFFDF6"/><circle cx="39" cy="34" r="1.7" fill="#FFFDF6"/><ellipse cx="32" cy="41" rx="3" ry="2" fill="#2B1D14"/><path d="M29 45c2 1.5 4 1.5 6 0" fill="none" ${AV_S}/>` },
+    { id: "cat", name: "חתול", em: "🐱", bg: "#F4A6B8", art:
+      `<path d="M15 24l3-12 10 7h8l10-7 3 12c2 4 3 7 3 11 0 10-8 16-18 16s-18-6-18-16c0-4 1-7 3-11z" fill="#A7A2A0" ${AV_S}/><ellipse cx="25" cy="33" rx="3" ry="4" fill="#7FD06A" ${AV_S}/><ellipse cx="39" cy="33" rx="3" ry="4" fill="#7FD06A" ${AV_S}/><path d="M30 39h4l-2 2.5z" fill="#F08A8A" ${AV_S}/><path d="M32 41.5v2M28 45c2 1.2 6 1.2 8 0M12 38l9 1M12 43l9-1M52 38l-9 1M52 43l-9-1" fill="none" ${AV_S}/>` },
+    { id: "astro", name: "אסטרונאוט", em: "🧑‍🚀", bg: "#2B3A67", art:
+      `<circle cx="32" cy="33" r="20" fill="#F4F6FA" ${AV_S}/><rect x="19" y="24" width="26" height="18" rx="9" fill="#1E2A4A" ${AV_S}/><path d="M24 29c2-2 5-3 8-3" fill="none" stroke="#9FD8FF" stroke-width="2.4" stroke-linecap="round"/><circle cx="51" cy="30" r="3" fill="#E24B3B" ${AV_S}/><circle cx="14" cy="14" r="1.4" fill="#FFF6E8"/><circle cx="52" cy="12" r="1.2" fill="#FFF6E8"/><circle cx="10" cy="44" r="1" fill="#FFF6E8"/>` },
+    { id: "ninja", name: "נינג'ה", em: "🥷", bg: "#F2C14E", art:
+      `<circle cx="32" cy="34" r="18" fill="#2B1D14" ${AV_S}/><path d="M48 28l9-4-4 7 6 2-9 1" fill="#E24B3B" ${AV_S}/><rect x="16" y="27" width="32" height="11" rx="5.5" fill="#F2C49A"/><path d="M22 32c2-2 5-2 7 0M35 32c2-2 5-2 7 0" fill="none" ${AV_S}/><path d="M14 26h36" fill="none" stroke="#E24B3B" stroke-width="3.4" stroke-linecap="round"/>` },
+  ];
+  const AV = Object.fromEntries(DRAWN.map(a => [a.id, a]));
+  const isEmojiAv = v => typeof v === "string" && v.length > 0 && v.length <= 8 && !/[A-Za-z0-9<>&"'\s]/.test(v);
+  /* מזהה תקין או אימוג'י, אחרת null — כך מזהה לא מוכר (גרסה חדשה יותר
+     אצל החבר) או מחרוזת זדונית לא נכנסים לדף */
+  const safeAv = v => (typeof v === "string" && (AV[v] || isEmojiAv(v))) ? v : null;
+  function avatarHtml(v, fallback = "🙂") {
+    const a = AV[v];
+    if (a) return `<svg class="av-svg" viewBox="0 0 64 64" role="img" aria-label="${a.name}"><circle cx="32" cy="32" r="32" fill="${a.bg}"/>${a.art}</svg>`;
+    return isEmojiAv(v) ? v : fallback;
+  }
+  const setAv = (el, v, fb) => { if (el) { el.innerHTML = avatarHtml(v, fb); el.classList.toggle("drawn", !!AV[v]); } };
 
   /* ---------- סטטיסטיקה מצטברת (לכל שחקן בנפרד) ---------- */
   const Stats = {
@@ -122,7 +171,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       return {
         id: Math.random().toString(36).slice(2, 9),
         name: name || "שחקן",
-        avatar: avatar || AVATARS[0],
+        avatar: avatar || DRAWN[0].id,
         stats: Stats.blank(),
       };
     },
@@ -135,7 +184,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
       if (!this.d || !Array.isArray(this.d.list) || !this.d.list.length) {
         this.isNew = true;               // הפעלה ראשונה — נבקש שם לפני הכול
-        const first = this.make("שחקן", AVATARS[0]);
+        const first = this.make("שחקן", DRAWN[0].id);
         /* העברת הסטטיסטיקה מהגרסה שהייתה בלי פרופילים */
         try {
           const old = localStorage.getItem(this.OLD_STATS);
@@ -156,7 +205,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.d)); } catch (_) {} },
     active() { return this.d.list.find(p => p.id === this.d.active) || this.d.list[0]; },
     setActive(id) { if (this.d.list.some(p => p.id === id)) { this.d.active = id; this.save(); } },
-    add(name) { const p = this.make(name, AVATARS[this.d.list.length % AVATARS.length]); this.d.list.push(p); this.d.active = p.id; this.save(); return p; },
+    add(name) { const p = this.make(name, DRAWN[this.d.list.length % DRAWN.length].id); this.d.list.push(p); this.d.active = p.id; this.save(); return p; },
     remove(id) {
       if (this.d.list.length <= 1) return;
       this.d.list = this.d.list.filter(p => p.id !== id);
@@ -164,10 +213,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       this.save();
     },
     rename(id, name) { const p = this.d.list.find(x => x.id === id); if (p && name) { p.name = name.slice(0, 14); this.save(); } },
-    cycleAvatar(id) {
+    setAvatar(id, av) {
       const p = this.d.list.find(x => x.id === id);
-      if (!p) return;
-      p.avatar = AVATARS[(AVATARS.indexOf(p.avatar) + 1) % AVATARS.length];
+      if (!p || !safeAv(av)) return;
+      p.avatar = av;
       this.save();
     },
   };
@@ -432,6 +481,17 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         this.tone(t + i * 0.1, f, 0.34, 0.07, "triangle");
         this.tone(t + i * 0.1, f * 2, 0.22, 0.022, "sine");
+      });
+    },
+
+    /* מארס: אותה פתיחה, ואחריה עוד עלייה — כמו תרועה */
+    bigWin() {
+      this.win();
+      const c = this.boot(); if (!c) return;
+      const t = c.currentTime + 0.46;
+      [783.99, 1046.5, 1318.5, 1568].forEach((f, i) => {
+        this.tone(t + i * 0.08, f, 0.3, 0.06, "triangle");
+        this.tone(t + i * 0.08, f * 1.5, 0.2, 0.018, "sine");
       });
     },
 
@@ -1956,8 +2016,81 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   /* מדגיש את החייל שהוכה בזמן שהוא עף אל הבר, ומשאיר הבזק במקום הפגיעה */
+  /* ---------- אנימציות: הכאה, ניצחון, מארס ----------
+     כבויות כשהמתג בהגדרות כבוי או כשהמכשיר מבקש פחות תנועה.
+     הכול מעל הדף עם pointer-events: none — לא חוסם לחיצות על הסיכום. */
+  const FX_KEY = "shesh-besh-fx";
+  const Fx = {
+    on: true,
+    ok() { return this.on && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); },
+    shake(strong) {
+      if (!this.ok() || !boardEl) return;
+      const cls = strong ? "fx-shake-big" : "fx-shake";
+      boardEl.classList.remove("fx-shake", "fx-shake-big");
+      void boardEl.offsetWidth;              // מאפשר להפעיל שוב גם בהכאה כפולה
+      boardEl.classList.add(cls);
+      setTimeout(() => boardEl.classList.remove(cls), strong ? 650 : 300);
+    },
+    confetti(count, ms, palette) {
+      if (!this.ok()) return;
+      const cv = document.createElement("canvas");
+      cv.className = "fx-confetti";
+      cv.setAttribute("aria-hidden", "true");
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W = innerWidth, H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr;
+      document.body.appendChild(cv);
+      const ctx = cv.getContext("2d");
+      ctx.scale(dpr, dpr);
+      const parts = Array.from({ length: count }, (_, i) => ({
+        x: W * (0.15 + Math.random() * 0.7), y: H * (0.32 + Math.random() * 0.12),
+        vx: (Math.random() - 0.5) * 9, vy: -(7 + Math.random() * 9),
+        w: 6 + Math.random() * 6, h: 3 + Math.random() * 4,
+        r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.35,
+        c: palette[i % palette.length],
+      }));
+      const t0 = performance.now();
+      const step = now => {
+        const el = now - t0;
+        if (el > ms + 400) { cv.remove(); return; }
+        ctx.clearRect(0, 0, W, H);
+        ctx.globalAlpha = el > ms ? Math.max(0, 1 - (el - ms) / 400) : 1;
+        for (const p of parts) {
+          p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+          ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 1.7)) + 1);
+          ctx.restore();
+        }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    },
+    banner(text, big) {
+      if (!this.ok()) return;
+      const el = document.createElement("div");
+      el.className = "fx-banner" + (big ? " big" : "");
+      el.setAttribute("aria-hidden", "true");    // הכותרת המלאה נמצאת בסיכום
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), big ? 2300 : 1900);
+    },
+    /* kind: 1 רגיל, 2 מארס, 3 מארס טורקי */
+    celebrate(kind) {
+      if (kind >= 2) {
+        this.shake(true);
+        this.banner(kind === 3 ? "מארס טורקי!" : "מארס!", true);
+        this.confetti(kind === 3 ? 260 : 200, 2000, ["#F2C94C", "#E24B3B", "#FFFDF6", "#D9A93A", "#5CF7FF"]);
+      } else {
+        this.banner("ניצחון!", false);
+        this.confetti(110, 1600, ["#F2C94C", "#E24B3B", "#FFFDF6", "#2E7D4F", "#4F8FC4"]);
+      }
+    },
+  };
+  try { if (localStorage.getItem(FX_KEY) === "0") Fx.on = false; } catch (_) {}
+
   function flashHit(atIdx) {
     flapAlbatross();
+    Fx.shake(false);
     const p = topPiece.get("bar");
     if (p) {
       p.el.classList.add("flying");
@@ -2634,7 +2767,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
     Stats.save();
 
-    won ? Sfx.win() : Sfx.lose();
+    if (won) {
+      kind >= 2 ? Sfx.bigWin() : Sfx.win();
+      Fx.celebrate(kind);
+    } else Sfx.lose();                 // בהפסד: בלי קונפטי ובלי רעידות
     const rec = online ? (Stats.d.vs || {})[Game.oppName] : null;
     Game.lastResult = { won, kindTxt, points, sum, online, rec };
     if (Game.match) {
@@ -3445,7 +3581,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       Game.net.lastSeen = Date.now();
       /* מכריזים נוכחות: אורח שעדיין לא התחיל מבקש שוב welcome; אחרת ping + phase */
       if (Game.net.role === "guest" && !Game.net.started) {
-        netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid() });
+        netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid(), av: Profiles.active().avatar });
       } else {
         netPing();
       }
@@ -3500,6 +3636,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       case "hello":
         /* רק המארח מגריל, וגם אם ההודעה חוזרת פעמיים לא מתחילים משחק שני */
         Game.net.theirName = m.name || "יריב";
+        Game.net.theirAv = safeAv(m.av);     // גרסה ישנה לא שולחת; מזהה לא מוכר → ברירת מחדל
         socialMet(m.pid);
         if (Game.net.role !== "host" || Game.net.started) {
           if (Game.net.role === "host") netSend(welcomeMsg());
@@ -3520,6 +3657,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         if (m.v !== NET_PROTO) { protoMismatch(); return; }
         clearInterval(Game.net.helloTimer);   // המארח ענה — מפסיקים להכריז
         Game.net.theirName = m.name || "יריב";
+        Game.net.theirAv = safeAv(m.av);
         socialMet(m.pid);
         Game.net.started = true;
         Game.variant = m.variant === "turkish" ? "turkish" : "regular";
@@ -3680,7 +3818,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function welcomeMsg() {
     return { t: "welcome", v: NET_PROTO, first: Game.net.first, name: myName(),
-             variant: Game.variant, match: Game.net.matchLen || 0, pid: socialPid() };
+             variant: Game.variant, match: Game.net.matchLen || 0, pid: socialPid(), av: Profiles.active().avatar };
   }
 
   function protoMismatch() {
@@ -3881,7 +4019,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function saveOnlineSession() {
     if (!Game.net || !Game.net.started || !Game.net.snap) return;
     const d = {
-      room: Game.net.room, role: Game.net.role, name: Game.oppName, variant: Game.variant,
+      room: Game.net.room, role: Game.net.role, name: Game.oppName, av: Game.net.theirAv || null, variant: Game.variant,
       g: Game.net.g, snap: Game.net.snap, result: Game.net.result || null,
       lr: Game.net.result ? Game.lastResult : null,
       matchLen: Game.net.matchLen || 0, ts: Date.now(),
@@ -3930,6 +4068,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
     Game.net.started = true;
     Game.net.theirName = d.name;
+    Game.net.theirAv = safeAv(d.av);
     Game.net.matchLen = d.matchLen;
     Game.net.first = d.snap.toAct;
     startMatch(d.matchLen);
@@ -4160,7 +4299,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     layoutPoints();                      // הלוח מסתובב לצד של השחקן
     applyStripColors();
     Game.oppName = (Game.net && Game.net.theirName) || "יריב";
-    setOpponentLabel(Game.oppName, "🙋");
+    setOpponentLabel(Game.oppName, (Game.net && Game.net.theirAv) || "🙋");
     setMeLabel();
     $("#title-level").textContent = Game.variant === "turkish" ? "טורקי · מול חבר" : "מול חבר";
     $("#net-warn").hidden = true;
@@ -4193,15 +4332,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
   }
 
-  function setOpponentLabel(name, emoji) {
+  function setOpponentLabel(name, av) {
     $("#strip-ai .nm").textContent = name;
-    $("#strip-ai .avatar").textContent = emoji;
+    Game.oppAv = safeAv(av) || "🙋";
+    setAv($("#strip-ai .avatar"), Game.oppAv);
   }
 
   function setMeLabel() {
     const p = Profiles.active();
     $("#strip-me .nm").textContent = p.name;
-    $("#strip-me .avatar").textContent = p.avatar;
+    setAv($("#strip-me .avatar"), p.avatar);
   }
 
   /* ---------- מסך הלובי ---------- */
@@ -4250,7 +4390,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       let tries = 0;
       const announce = () => {
         if (!Game.net || Game.net.started) { clearInterval(Game.net && Game.net.helloTimer); return; }
-        if (Game.net.tr.isOpen()) netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid() });
+        if (Game.net.tr.isOpen()) netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid(), av: Profiles.active().avatar });
         if (++tries === 6) $("#join-status").textContent = "אין תשובה — בדקו את הקוד, או שהחבר יפתח את החדר מחדש";
       };
       announce();
@@ -4510,7 +4650,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#sfriends").innerHTML = list.map(f => {
       const st = presenceText(f);
       return `<li data-id="${escapeHtml(f.id)}" class="${st.cls}">
-          <span class="fr-av sf-av" aria-hidden="true">${escapeHtml(f.avatar || "🙂")}<i class="sf-dot ${st.cls}"></i></span>
+          <span class="fr-av sf-av" aria-hidden="true">${avatarHtml(f.avatar)}<i class="sf-dot ${st.cls}"></i></span>
           <span class="fr-txt">${escapeHtml(f.name)}<small class="sf-st ${st.cls}">${st.txt}</small></span>
           <button class="pill-btn gold fr-inv" data-sinv>הזמן</button>
           <button class="sf-more" data-sdel aria-label="הסר את ${escapeHtml(f.name)} מהחברים">⋯</button></li>`;
@@ -4611,7 +4751,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       const p = Profiles.active();
       const b = t.blob || {};
       p.name = String(b.name || t.name || p.name).slice(0, 14);
-      if (b.avatar) p.avatar = b.avatar;
+      if (safeAv(b.avatar)) p.avatar = b.avatar;
       if (b.stats) p.stats = Object.assign(Stats.blank(), b.stats);
       Profiles.save();
       await Social.adopt(p, t, () => Profiles.save());
@@ -4667,7 +4807,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       Analytics.track("friend_added", { via: friendWithJoin ? "invite" : "link" });
       if (friendWithJoin) { snack(`${f.name} נוסף לחברים שלך ✓`); return; }
       showModal(`
-        <div class="inv-av">${escapeHtml(f.avatar || "🙂")}</div>
+        <div class="inv-av">${avatarHtml(f.avatar)}</div>
         <h2>${escapeHtml(f.name)} נוסף לחברים שלך ✓</h2>
         <p class="note">מעכשיו אפשר להזמין אחד את השני למשחק בלחיצה — והחבר יקבל התראה.</p>
         <div class="actions">
@@ -4709,7 +4849,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const segM = [[0, "בודד"], [3, "עד 3"], [5, "עד 5"], [7, "עד 7"]]
       .map(([k, t]) => `<button data-m="${k}" class="${k === m ? "on" : ""}">${t}</button>`).join("");
     showModal(`
-      <div class="inv-av">${escapeHtml(f.avatar || "🙂")}</div>
+      <div class="inv-av">${avatarHtml(f.avatar)}</div>
       <h2>להזמין את ${escapeHtml(f.name)}?</h2>
       <div class="inv-opts">
         <div class="lobby-variant"><span class="seg-lbl">סוג משחק</span><div class="seg wide-seg" id="m-inv-v">${segV}</div></div>
@@ -4799,7 +4939,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Sfx.pop && Sfx.pop();
     buzz([60, 40, 60]);
     showModal(`
-      <div class="inv-av">${escapeHtml(inv.from_avatar || "🙂")}</div>
+      <div class="inv-av">${avatarHtml(inv.from_avatar)}</div>
       <h2>${escapeHtml(inv.from_name || "חבר")} מזמין אותך!</h2>
       <div class="win-kind">${kind}</div>
       ${busyCpu ? `<p class="note">המשחק הנוכחי מול המחשב ייסגר.</p>` : ""}
@@ -5610,7 +5750,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
        החלטות הקוביה, ואפשר להשוות אותו לעולם שבחוץ. */
     const pr = Stats.pr();
     const p = Profiles.active();
-    $("#who-av").textContent = p.avatar;
+    setAv($("#who-av"), p.avatar);
     $("#who-name").textContent = p.name;
     const prEl = $("#who-pr");
     if (prEl) prEl.textContent = pr == null ? "" : `· PR ${pr.toFixed(1)}`;
@@ -5667,11 +5807,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* ---------- מסך הפתיחה (הפעלה ראשונה) ---------- */
 
-  let welcomeAvatar = AVATARS[0];
+  let welcomeAvatar = DRAWN[0].id;
 
   function buildWelcome() {
-    $("#av-picker").innerHTML = AVATARS.map((a, i) =>
-      `<button class="av-opt${i === 0 ? " on" : ""}" data-av="${a}">${a}</button>`).join("");
+    $("#av-picker").innerHTML = DRAWN.map((a, i) =>
+      `<button class="av-opt drawn${i === 0 ? " on" : ""}" data-av="${a.id}" aria-label="${a.name}">${avatarHtml(a.id)}</button>`).join("");
   }
 
   $("#av-picker").onclick = e => {
@@ -5704,6 +5844,27 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     socialBoot();
   }
 
+  /* ---------- בורר דמות ----------
+     גריד של הדמויות המצוירות, ומתחתיו האימוג'י של הגרסאות הקודמות */
+  let avPickDone = null;
+  function openAvatarPicker(current, onPick) {
+    avPickDone = onPick;
+    const opt = (v, label) => `<button type="button" class="avp-opt${v === current ? " on" : ""}" data-av="${v}"${v === current ? ' aria-current="true"' : ""}>
+        <span class="avp-face${AV[v] ? " drawn" : ""}">${avatarHtml(v)}</span>${label ? `<small>${label}</small>` : ""}</button>`;
+    $("#avp-drawn").innerHTML = DRAWN.map(a => opt(a.id, a.name)).join("");
+    $("#avp-emoji").innerHTML = AVATARS.map(e => opt(e, "")).join("");
+    $("#avpick-backdrop").hidden = false;
+  }
+  const closeAvatarPicker = () => { $("#avpick-backdrop").hidden = true; avPickDone = null; };
+  $("#avpick-backdrop").onclick = e => {
+    if (e.target.id === "avpick-backdrop" || e.target.closest("#avp-close")) return closeAvatarPicker();
+    const b = e.target.closest("[data-av]");
+    if (!b) return;
+    const done = avPickDone, v = b.dataset.av;
+    closeAvatarPicker();
+    if (done && safeAv(v)) done(v);
+  };
+
   /* ---------- ניהול פרופילים ---------- */
 
   function renderProfiles() {
@@ -5712,7 +5873,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       const s = p.stats;
       const rate = Stats.winRate(s);
       return `<div class="prof-row ${p.id === Profiles.d.active ? "on" : ""}" data-id="${p.id}">
-        <button class="prof-av" data-act="avatar">${p.avatar}</button>
+        <button class="prof-av${AV[p.avatar] ? " drawn" : ""}" data-act="avatar" aria-label="החלף דמות">${avatarHtml(p.avatar)}<i class="av-edit" aria-hidden="true">✎</i></button>
         <button class="prof-main" data-act="pick">
           <span class="prof-name">${escapeHtml(p.name)}</span>
           <span class="prof-sub">${s.games} משחקים · ${rate}% ניצחון${s.rated ? ` · ציון ${Stats.avgScore(s)}` : ""}</span>
@@ -5741,7 +5902,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const id = btn.closest(".prof-row").dataset.id;
     const act = btn.dataset.act;
     if (act === "pick") { Profiles.setActive(id); hideProfiles(); renderHomeQuick(); socialBoot(); return; }
-    if (act === "avatar") Profiles.cycleAvatar(id);
+    if (act === "avatar") {
+      const cur = Profiles.d.list.find(p => p.id === id);
+      openAvatarPicker(cur && cur.avatar, v => {
+        Profiles.setAvatar(id, v);
+        renderProfiles(); renderHomeQuick();
+        if (id === Profiles.active().id) Social.syncProfile();
+        Analytics.track("avatar", { v: AV[v] ? v : "emoji" });
+      });
+      return;
+    }
     if (act === "rename") {
       const cur = Profiles.d.list.find(p => p.id === id);
       const name = prompt("שם השחקן:", cur ? cur.name : "");
@@ -5821,7 +5991,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       });
       const l = this.list();
       l.unshift({
-        ts: Date.now(), opp: Game.oppName, oa: $("#strip-ai .avatar").textContent,
+        ts: Date.now(), opp: Game.oppName, oa: Game.oppAv || "🤖",
         mode: Game.mode, level: Game.level, variant: Game.variant, me: Game.me,
         won: !!r.won, draw: !!r.draw, pts: r.points || 0, kind: r.kindTxt,
         avg: r.sum && r.sum.count ? r.sum.avg : null, match: r.match ? r.match.len : 0,
@@ -6095,7 +6265,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
       <button class="pill-btn wide" id="stats-reset">איפוס הסטטיסטיקות</button>`;
 
-    host.innerHTML = historySectionHtml() + html;
+    const me = Profiles.active();
+    host.innerHTML = `<div class="stats-who"><span class="stats-av${AV[me.avatar] ? " drawn" : ""}">${avatarHtml(me.avatar)}</span><b>${escapeHtml(me.name)}</b></div>` +
+      historySectionHtml() + html;
     bindHistoryRows(host);
     $("#stats-reset").onclick = () => {
       inlineConfirm($("#stats-reset"), "לאפס את כל הסטטיסטיקות והמשחקים השמורים?", () => {
@@ -6186,6 +6358,33 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Analytics.track("theme_changed", { theme: v });
     [...$("#board-seg").children].forEach(c => c.classList.toggle("on", c.dataset.v === v));
   }
+  /* תצוגה מקדימה קטנה בכל כפתור: מסגרת, משטח, משולשים בשני הצבעים ושני חיילים */
+  const BOARD_SW = {
+    cafe:       ["#8A5A30", "#D3AE78", "#A8452A", "#4A2F19", "#FFFDF6", "#2B1D14"],
+    night:      ["#231c14", "#140f0c", "#584a38", "#231c14", "#f3efe6", "#40393a"],
+    wood:       ["#7a4f26", "#c9a273", "#f2dbb0", "#8d5a2b", "#f0e6cd", "#392a1d"],
+    felt:       ["#3b2a18", "#12351f", "#e8dcc0", "#1f5c33", "#f2ece0", "#2a1414"],
+    ivory:      ["#cdc5b4", "#e8e3d8", "#f4f1e8", "#a8b2bd", "#f7f4ec", "#2f3841"],
+    coast:      ["#22394a", "#e7ded0", "#f4eee0", "#24404f", "#eee6d4", "#182b37"],
+    lagoon:     ["#6f4720", "#a9762f", "#f2d69d", "#1c6f78", "#f4e7c9", "#0d434b"],
+    greenwhite: ["#DCE8E0", "#0E5A30", "#FFFFFF", "#16A352", "#FFFFFF", "#1C1C1C"],
+    hanukkah:   ["#081436", "#13296A", "#F6F8FC", "#E6C25A", "#FFFFFF", "#23439A"],
+    neon:       ["#0C0C22", "#0A0A18", "#D24BFF", "#1FD6E8", "#FFFFFF", "#2C2C4A"],
+  };
+  function boardSwatch(c) {
+    const tri = (x, top, col) => top
+      ? `<path d="M${x} 3l4 10 4-10z" fill="${col}"/>` : `<path d="M${x} 27l4-10 4 10z" fill="${col}"/>`;
+    let t = "";
+    for (let i = 0; i < 5; i++) t += tri(4 + i * 9, true, i % 2 ? c[3] : c[2]) + tri(4 + i * 9, false, i % 2 ? c[2] : c[3]);
+    return `<svg class="board-sw" viewBox="0 0 52 30" aria-hidden="true"><rect width="52" height="30" rx="4" fill="${c[0]}"/>
+      <rect x="2.5" y="2.5" width="47" height="25" rx="2" fill="${c[1]}"/>${t}
+      <circle cx="17" cy="20" r="4" fill="${c[4]}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/>
+      <circle cx="35" cy="10" r="4" fill="${c[5]}" stroke="rgba(255,255,255,.45)" stroke-width=".8"/></svg>`;
+  }
+  [...$("#board-seg").children].forEach(b => {
+    const c = BOARD_SW[b.dataset.v];
+    if (c) b.insertAdjacentHTML("afterbegin", boardSwatch(c));
+  });
   $("#board-seg").onclick = e => {
     const b = e.target.closest("button[data-v]");
     if (b) setBoardTheme(b.dataset.v);
@@ -6200,6 +6399,34 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     localStorage.setItem(CAFE_KEY, "1");
   } catch (_) {}
   setBoardTheme(startTheme);
+
+  /* ---------- סגנון קוביות ---------- */
+  const DICE_KEY = "shesh-besh-dice";
+  const DICE_STYLES = ["classic", "gold", "neon", "wood", "inverse", "greenwhite"];
+  function dieHtml(v, ai) {
+    const on = PIPS[v] || [];
+    let g = "";
+    for (let i = 0; i < 9; i++) g += `<span class="pip"${on.includes(i) ? ' style="visibility:visible"' : ""}></span>`;
+    return `<div class="die${ai ? " ai" : ""}"><div class="grid">${g}</div></div>`;
+  }
+  function setDiceStyle(v) {
+    if (!DICE_STYLES.includes(v)) v = "classic";
+    document.body.dataset.dice = v;
+    try { localStorage.setItem(DICE_KEY, v); } catch (_) {}
+    [...$("#dice-seg").children].forEach(c => c.classList.toggle("on", c.dataset.v === v));
+  }
+  /* תצוגה מקדימה: 3 ו-5 שלך מול 5 של היריב, על משטח הלוח הנוכחי */
+  $("#dice-prev").innerHTML = dieHtml(3) + dieHtml(5) + dieHtml(5, true);
+  [...$("#dice-seg").children].forEach(b => {
+    b.insertAdjacentHTML("afterbegin", `<span class="dice-sw" data-dice="${b.dataset.v}" aria-hidden="true">${dieHtml(5)}</span>`);
+  });
+  $("#dice-seg").onclick = e => {
+    const b = e.target.closest("button[data-v]");
+    if (!b) return;
+    setDiceStyle(b.dataset.v);
+    Analytics.track("dice_style", { v: b.dataset.v });
+  };
+  { let d = "classic"; try { d = localStorage.getItem(DICE_KEY) || "classic"; } catch (_) {} setDiceStyle(d); }
 
   const TIMER_KEY = "shesh-besh-timer";
   try {
@@ -6227,6 +6454,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     t.setAttribute("aria-checked", String(Game.autoRoll));
     updateButtons();
     armAutoRoll();
+  };
+
+  $("#fx-toggle").classList.toggle("on", Fx.on);
+  $("#fx-toggle").setAttribute("aria-checked", String(Fx.on));
+  $("#fx-toggle").onclick = e => {
+    const t = e.currentTarget;
+    Fx.on = !Fx.on;
+    t.classList.toggle("on", Fx.on);
+    t.setAttribute("aria-checked", String(Fx.on));
+    try { localStorage.setItem(FX_KEY, Fx.on ? "1" : "0"); } catch (_) {}
   };
 
   $("#sound-toggle").onclick = e => {
@@ -6413,7 +6650,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   window.__bg = {
-    Game, GEO, Stats, Profiles, Analytics, Sfx, render, newGame, playerRoll, aiTurn, endPlayerTurn,
+    Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, render, newGame, playerRoll, aiTurn, endPlayerTurn,
     updateButtons, gameOver, showStatsModal, showScreen, startGame, fitBoard,
     startTimer, stopTimer, resign, requestRematch,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,

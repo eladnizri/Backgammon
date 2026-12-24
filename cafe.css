@@ -944,8 +944,8 @@ body[data-board="cafe"] {
   --bar-a: #7A4E27;   --bar-b: #94643A;
   --chk-w-1: #FFFDF6; --chk-w-2: #F6EEDC; --chk-w-3: #D9C7A2; --chk-w-ring: #B9A17A;
   --chk-b-1: #4A3628; --chk-b-2: #2B1D14; --chk-b-3: #160E08; --chk-b-ring: #8A6E58;
-  --die-a: #FFFDF6;   --die-b: #EDE3CE;   --die-pip: #2E2117;
-  --die-ai-a: #3A2A20; --die-ai-b: #1E140C; --die-ai-pip: #F4E6CB;
+  --tdie-a: #FFFDF6;   --tdie-b: #EDE3CE;   --tdie-pip: #2E2117;
+  --tdie-ai-a: #3A2A20; --tdie-ai-b: #1E140C; --tdie-ai-pip: #F4E6CB;
 }
 body[data-board="cafe"] #board { background: repeating-linear-gradient(91deg, #8A5A30 0 4px, #7E5129 4px 10px, #94643A 10px 12px, #83552D 12px 18px); }
 body[data-board="cafe"] .field {
@@ -1267,3 +1267,265 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
   100% { opacity: 0; transform: translate(-50%, -6px); }
 }
 @media (prefers-reduced-motion: reduce) { .say-bubble { animation: none; } }
+
+/* ==========================================================================
+   סגנון קוביות — בחירה אישית שחלה על כל ערכת לוח.
+   ערכת הלוח מגדירה --tdie-*; הסגנון מגדיר --die-*. "קלאסי" = צבעי הערכה.
+   הכול משתנים, כך שגם תצוגה מקדימה בתוך ההגדרות יכולה להראות סגנון אחר
+   משל הלוח (משתנה נלקח מההורה הקרוב ביותר שמגדיר אותו).
+   ========================================================================== */
+body, [data-dice] {
+  --die-a: var(--tdie-a); --die-b: var(--tdie-b); --die-pip: var(--tdie-pip);
+  --die-ai-a: var(--tdie-ai-a); --die-ai-b: var(--tdie-ai-b); --die-ai-pip: var(--tdie-ai-pip);
+  --die-r: 22%;
+  --die-sh: inset 0 1px 1px rgba(255, 255, 255, .9), inset 0 -3px 5px rgba(90, 105, 120, .35), 0 5px 12px rgba(0, 0, 0, .55);
+  --die-ai-sh: inset 0 1px 1px rgba(255, 255, 255, .16), inset 0 -3px 5px rgba(0, 0, 0, .6), 0 5px 12px rgba(0, 0, 0, .6);
+  --pip-glow: none; --pip-ai-glow: none;
+  --roll-face: var(--ink); --roll-pip: #FFFDF6;
+  --cube-bg: #FFFDF6; --cube-fg: var(--ink); --cube-ring: #CDBB9C;
+}
+body[data-dice="gold"], [data-dice="gold"] {
+  --die-a: #FCE7A0; --die-b: #D9A93A; --die-pip: #3A2508;
+  --die-ai-a: #3E2C10; --die-ai-b: #1C1206; --die-ai-pip: #F2C94C;
+  --die-sh: inset 0 1px 1px rgba(255, 250, 220, .95), inset 0 -3px 5px rgba(120, 76, 10, .45), 0 0 0 1px #A87A1E, 0 5px 12px rgba(0, 0, 0, .5);
+  --die-ai-sh: inset 0 1px 1px rgba(242, 201, 76, .3), inset 0 -3px 5px rgba(0, 0, 0, .6), 0 0 0 1px #B8892A, 0 5px 12px rgba(0, 0, 0, .6);
+  --roll-face: #D9A93A; --roll-pip: #3A2508;
+  --cube-bg: #F2C94C; --cube-fg: #3A2508; --cube-ring: #A87A1E;
+}
+body[data-dice="neon"], [data-dice="neon"] {
+  --die-a: #22164A; --die-b: #0D0826; --die-pip: #5CF7FF;
+  --die-ai-a: #2A1240; --die-ai-b: #12061E; --die-ai-pip: #FF6BE0;
+  --die-r: 26%;
+  --die-sh: 0 0 0 1.5px #5CF7FF, 0 0 12px rgba(92, 247, 255, .65), 0 5px 12px rgba(0, 0, 0, .55);
+  --die-ai-sh: 0 0 0 1.5px #FF6BE0, 0 0 12px rgba(255, 107, 224, .6), 0 5px 12px rgba(0, 0, 0, .6);
+  --pip-glow: 0 0 5px rgba(92, 247, 255, .9); --pip-ai-glow: 0 0 5px rgba(255, 107, 224, .9);
+  --roll-face: #160E36; --roll-pip: #5CF7FF;
+  --cube-bg: #160E36; --cube-fg: #5CF7FF; --cube-ring: #5CF7FF;
+}
+body[data-dice="wood"], [data-dice="wood"] {
+  --die-a: #EFCB96; --die-b: #C38E52; --die-pip: #3A2210;
+  --die-ai-a: #7A4E2A; --die-ai-b: #3F2410; --die-ai-pip: #F6E2BE;
+  --die-r: 16%;
+  --die-sh: inset 0 1px 1px rgba(255, 240, 210, .8), inset 0 -3px 5px rgba(90, 50, 15, .45), 0 5px 12px rgba(0, 0, 0, .5);
+  --roll-face: #7A4E2A; --roll-pip: #F6E2BE;
+  --cube-bg: #EFCB96; --cube-fg: #3A2210; --cube-ring: #9C6A35;
+}
+body[data-dice="inverse"], [data-dice="inverse"] {
+  --die-a: #2A2A2A; --die-b: #050505; --die-pip: #FFFFFF;
+  --die-ai-a: #FFFFFF; --die-ai-b: #E2E2E2; --die-ai-pip: #111111;
+  --die-sh: inset 0 1px 1px rgba(255, 255, 255, .22), inset 0 -3px 5px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .35), 0 5px 12px rgba(0, 0, 0, .55);
+  --die-ai-sh: inset 0 1px 1px #FFFFFF, inset 0 -3px 5px rgba(0, 0, 0, .25), 0 0 0 1px rgba(0, 0, 0, .35), 0 5px 12px rgba(0, 0, 0, .55);
+  --roll-face: #111111; --roll-pip: #FFFFFF;
+  --cube-bg: #111111; --cube-fg: #FFFFFF; --cube-ring: #000000;
+}
+body[data-dice="greenwhite"], [data-dice="greenwhite"] {
+  --die-a: #179A4D; --die-b: #0A6330; --die-pip: #FFFFFF;
+  --die-ai-a: #FFFFFF; --die-ai-b: #E1EFE6; --die-ai-pip: #0A6B34;
+  --die-sh: inset 0 1px 1px rgba(220, 255, 230, .55), inset 0 -3px 5px rgba(0, 40, 15, .5), 0 0 0 1px rgba(255, 255, 255, .55), 0 5px 12px rgba(0, 0, 0, .5);
+  --die-ai-sh: inset 0 1px 1px #FFFFFF, inset 0 -3px 5px rgba(10, 80, 40, .3), 0 0 0 1px #0A6B34, 0 5px 12px rgba(0, 0, 0, .5);
+  --roll-face: #0A6B34; --roll-pip: #FFFFFF;
+  --cube-bg: #0A6B34; --cube-fg: #FFFFFF; --cube-ring: #064522;
+}
+.die { border-radius: var(--die-r); box-shadow: var(--die-sh); }
+.die.ai { box-shadow: var(--die-ai-sh); }
+.die .pip { box-shadow: var(--pip-glow); }
+.die.ai .pip { box-shadow: var(--pip-ai-glow); }
+.roll-btn .roll-face { background: var(--roll-face); }
+.roll-btn .roll-face::before, .roll-btn .roll-face::after { background: var(--roll-pip); }
+.cube-display { background: var(--cube-bg); color: var(--cube-fg); box-shadow: 0 2px 0 var(--cube-ring); }
+
+/* בורר סגנון הקוביות בהגדרות */
+.dice-row { flex-wrap: wrap; }
+.dice-prev { position: relative; display: flex; gap: 10px; align-items: center; justify-content: center;
+  padding: 12px; border-radius: 12px; background: var(--felt, #D3AE78); box-shadow: inset 0 2px 8px rgba(0, 0, 0, .35); }
+.dice-prev .die, .dice-sw .die { position: relative; left: auto; top: auto; }
+.dice-prev .die { width: 40px; height: 40px; }
+#dice-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.dice-sw { display: inline-flex; }
+.dice-sw .die { width: 18px; height: 18px; }
+.dice-sw .die .grid { inset: 14%; }
+#dice-seg { flex-wrap: wrap; width: 100%; }
+#dice-seg button { flex: 1 0 30%; }
+.dice-prev { width: 100%; margin: 4px 0 8px; }
+
+/* ==========================================================================
+   צבע ההדגשה של מהלכים חוקיים ויעדים — לפי ערכה (ברירת מחדל: הנחושת הקיימת)
+   ========================================================================== */
+.checker.movable::before { border-color: var(--hl, var(--gold)); }
+.checker.selected::before { box-shadow: 0 0 14px var(--hl-glow, rgba(192, 120, 64, .85)); }
+.dest { border-color: var(--hl, rgba(192, 120, 64, .9)); background: var(--hl-bg, rgba(192, 120, 64, .14)); }
+.dest.hit { border-color: rgba(255, 116, 106, .95); background: rgba(255, 116, 106, .18); }
+.borne.target { box-shadow: 0 0 0 2px var(--hl, var(--gold)), 0 0 16px var(--hl-glow, rgba(192, 120, 64, .55)); }
+
+/* ---------- ירוק-לבן: צבעי הקבוצה הירוקה מהכרמל, בלי סמלים ---------- */
+body[data-board="greenwhite"] {
+  --felt: #0E5A30;
+  --pnum: rgba(8, 74, 38, .85);
+  --pt-light-a: #FFFFFF; --pt-light-b: #DCE9E0;
+  --pt-dark-a: #16A352;  --pt-dark-b: #0B7038;
+  --frame-a: #F4F8F5; --frame-b: #DCE8E0; --frame-c: #BFD3C6;
+  --bar-a: #084424;   --bar-b: #0E5A30;
+  --chk-w-1: #FFFFFF; --chk-w-2: #F5F7F5; --chk-w-3: #D3DCD6; --chk-w-ring: #0A6B34;
+  --chk-b-1: #3A3A3A; --chk-b-2: #1C1C1C; --chk-b-3: #050505; --chk-b-ring: #CFE8D8;
+  --tdie-a: #FFFFFF; --tdie-b: #E3EEE6; --tdie-pip: #0A6B34;
+  --tdie-ai-a: #1C1C1C; --tdie-ai-b: #050505; --tdie-ai-pip: #FFFFFF;
+  --hl: #FFD23F; --hl-glow: rgba(255, 210, 63, .85); --hl-bg: rgba(255, 210, 63, .2);
+}
+body[data-board="greenwhite"] .checker.w { box-shadow: inset 0 0 0 1.5px rgba(10, 80, 40, .6), inset 0 -3px 5px rgba(10, 80, 40, .2), 0 3px 7px rgba(0, 0, 0, .45); }
+body[data-board="greenwhite"] .checker.b { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55), inset 0 -3px 5px rgba(0, 0, 0, .6), 0 3px 7px rgba(0, 0, 0, .55); }
+body[data-board="greenwhite"] .checker.w .cnt { color: #0A6B34; }
+body[data-board="greenwhite"] .pnum { text-shadow: none; }
+body[data-board="greenwhite"] .checker.b .cnt { color: #FFFFFF; }
+
+/* ---------- חנוכה: כחול לילה, נרות זהב ולבן, חנוכייה כסימן מים ---------- */
+body[data-board="hanukkah"] {
+  --felt: #13296A;
+  --pnum: rgba(242, 222, 160, .8);
+  --pt-light-a: #F6F8FC; --pt-light-b: #CBD5E8;
+  --pt-dark-a: #E6C25A;  --pt-dark-b: #B38A2A;
+  --frame-a: #0C1C4C; --frame-b: #081436; --frame-c: #050C22;
+  --bar-a: #081436;   --bar-b: #13296A;
+  --chk-w-1: #FFFFFF; --chk-w-2: #F2F4FA; --chk-w-3: #C9D2E4; --chk-w-ring: #1B3A8A;
+  --chk-b-1: #4A6CC4; --chk-b-2: #23439A; --chk-b-3: #0C1C50; --chk-b-ring: #F2D06B;
+  --tdie-a: #FFFFFF; --tdie-b: #DCE3F2; --tdie-pip: #13296A;
+  --tdie-ai-a: #E6C25A; --tdie-ai-b: #B38A2A; --tdie-ai-pip: #0C1C4C;
+  --hl: #5FE0FF; --hl-glow: rgba(95, 224, 255, .85); --hl-bg: rgba(95, 224, 255, .2);
+}
+body[data-board="hanukkah"] .checker.b { box-shadow: inset 0 0 0 1.5px #F2D06B, inset 0 -3px 5px rgba(0, 0, 0, .5), 0 3px 7px rgba(0, 0, 0, .6); }
+body[data-board="hanukkah"] .checker.w { box-shadow: inset 0 0 0 1px rgba(27, 58, 138, .45), inset 0 -3px 5px rgba(27, 58, 138, .2), 0 3px 7px rgba(0, 0, 0, .55); }
+body[data-board="hanukkah"] .checker.w .cnt { color: #1B3A8A; }
+body[data-board="hanukkah"] .checker.b .cnt { color: #FFF4CF; }
+body[data-board="hanukkah"] .board-art {
+  opacity: .16;
+  background-size: 46% auto;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150' fill='none' stroke='%23F2D06B' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M100 34v96M60 130h80M20 50c0 40 36 56 80 56s80-16 80-56M40 50c0 30 26 42 60 42s60-12 60-42M60 50c0 20 16 28 40 28s40-8 40-28M80 50c0 10 8 14 20 14s20-4 20-14'/%3E%3Cpath d='M20 50v-10M40 50v-10M60 50v-10M80 50v-10M120 50v-10M140 50v-10M160 50v-10M180 50v-10M100 34v-12'/%3E%3Cpath fill='%23F2D06B' stroke='none' d='M20 28c-4 5-4 8 0 10 4-2 4-5 0-10zM40 28c-4 5-4 8 0 10 4-2 4-5 0-10zM60 28c-4 5-4 8 0 10 4-2 4-5 0-10zM80 28c-4 5-4 8 0 10 4-2 4-5 0-10zM100 8c-4 5-4 8 0 10 4-2 4-5 0-10zM120 28c-4 5-4 8 0 10 4-2 4-5 0-10zM140 28c-4 5-4 8 0 10 4-2 4-5 0-10zM160 28c-4 5-4 8 0 10 4-2 4-5 0-10zM180 28c-4 5-4 8 0 10 4-2 4-5 0-10z'/%3E%3C/svg%3E");
+}
+
+/* ---------- לילה ניאון: כהה עם משולשים זוהרים. החיילים השחורים
+   מקבלים מילוי בהיר יותר וטבעת טורקיז, כדי שלא ייבלעו ברקע ---------- */
+body[data-board="neon"] {
+  --felt: #0A0A18;
+  --pnum: rgba(220, 230, 255, .7);
+  --pt-light-a: #D24BFF; --pt-light-b: #6E1C9E;
+  --pt-dark-a: #1FD6E8;  --pt-dark-b: #0B6176;
+  --frame-a: #16163A; --frame-b: #0C0C22; --frame-c: #050510;
+  --bar-a: #07071A;   --bar-b: #15153A;
+  --chk-w-1: #FFFFFF; --chk-w-2: #F3F0FF; --chk-w-3: #CFC6F0; --chk-w-ring: #9B4DFF;
+  --chk-b-1: #5A5A82; --chk-b-2: #2C2C4A; --chk-b-3: #10101E; --chk-b-ring: #5CF7FF;
+  --tdie-a: #FFFFFF; --tdie-b: #E4E0F5; --tdie-pip: #170F3A;
+  --tdie-ai-a: #22164A; --tdie-ai-b: #0D0826; --tdie-ai-pip: #5CF7FF;
+  --hl: #FFE45C; --hl-glow: rgba(255, 228, 92, .9); --hl-bg: rgba(255, 228, 92, .2);
+}
+body[data-board="neon"] .point { filter: drop-shadow(0 0 4px rgba(210, 75, 255, .35)); }
+body[data-board="neon"] .point.c0 { filter: drop-shadow(0 0 4px rgba(31, 214, 232, .35)); }
+body[data-board="neon"] .checker.b { box-shadow: inset 0 0 0 2px #5CF7FF, 0 0 8px rgba(92, 247, 255, .45), 0 3px 7px rgba(0, 0, 0, .7); }
+body[data-board="neon"] .checker.b::after { opacity: .55; }
+body[data-board="neon"] .checker.w { box-shadow: inset 0 0 0 1.5px rgba(155, 77, 255, .7), 0 0 8px rgba(210, 75, 255, .35), 0 3px 7px rgba(0, 0, 0, .7); }
+body[data-board="neon"] .checker.w .cnt { color: #5A2A99; }
+body[data-board="neon"] .checker.b .cnt { color: #DFFBFF; }
+
+/* תצוגה מקדימה של ערכה בכפתור הבחירה */
+#board-seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+#board-seg button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+.board-sw { display: block; width: 52px; height: 30px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+body[data-board="neon"] .point.src-hl  { filter: brightness(1.3) drop-shadow(0 0 6px rgba(255, 228, 92, .5)); }
+body[data-board="neon"] .point.dest-hl { filter: brightness(1.55) saturate(1.2) drop-shadow(0 0 8px rgba(255, 228, 92, .75)); }
+
+/* ==========================================================================
+   דמויות מצוירות
+   ========================================================================== */
+.av-svg { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.avatar.drawn, .prof-av.drawn, .fr-av.drawn, .av-opt.drawn { padding: 0; background: none; overflow: visible; }
+/* בפס השחקן: טבעת בצבע החיילים, כדי שעדיין יהיה ברור מי משחק בלבן ומי בשחור */
+.avatar.drawn.w { box-shadow: 0 0 0 2px #FFFDF6, 0 0 0 3.5px rgba(62, 39, 21, .55); }
+.avatar.drawn.b { box-shadow: 0 0 0 2px #2B1D14, 0 0 0 3.5px rgba(255, 253, 246, .5); }
+.who-av.drawn { display: inline-block; width: 28px; height: 28px; vertical-align: middle; }
+.inv-av .av-svg { width: 64px; height: 64px; margin: 0 auto; }
+.fr-av .av-svg { width: 34px; height: 34px; }
+.fr-av.sf-av, .fr-av { position: relative; }
+.av-opt.drawn { width: 52px; height: 52px; }
+.av-opt.drawn.on { box-shadow: 0 0 0 3px #3E2715; }
+
+/* בפרופיל: הדמות לחיצה — עיפרון קטן בפינה */
+.prof-av { position: relative; }
+.prof-av .av-edit {
+  position: absolute; bottom: -3px; inset-inline-start: -3px;
+  width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #3E2715; color: #FFF6E3; font-size: 11px; font-style: normal; line-height: 1;
+  box-shadow: 0 0 0 2px var(--paper, #F6EEDC);
+}
+
+/* בורר הדמויות */
+#avpick-backdrop .sheet { max-height: 88vh; overflow-y: auto; }
+.avp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; margin: 6px 0 4px; }
+.avp-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 2px; border: 0; border-radius: 14px; background: transparent; cursor: pointer;
+  color: inherit; font: inherit;
+}
+.avp-opt small { font-size: .74rem; font-weight: 700; opacity: .85; }
+.avp-face { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 1.7rem; background: rgba(255, 253, 246, .12); }
+.avp-opt.on { background: rgba(255, 253, 246, .14); }
+.avp-opt.on .avp-face { box-shadow: 0 0 0 3px #F2C94C; }
+.avp-opt:active { transform: scale(.94); }
+.avp-sub { margin: 14px 0 6px; font-size: .9rem; opacity: .8; }
+.avp-emo { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 14px; }
+.avp-emo .avp-face { width: 44px; height: 44px; font-size: 1.35rem; }
+
+/* כותרת מסך הסטטיסטיקות */
+.stats-who { display: flex; align-items: center; gap: 10px; margin: 4px 2px 12px; font-size: 1.05rem; }
+.stats-av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; background: var(--paper, #F6EEDC); }
+.stats-av.drawn { background: none; }
+#avpick-backdrop { z-index: 210; }
+
+/* ==========================================================================
+   אנימציות ניצחון והכאה (נשלטות במתג "אנימציות")
+   ========================================================================== */
+#board.fx-shake { animation: fx-shake 260ms ease-out; }
+#board.fx-shake-big { animation: fx-shake-big 600ms ease-out; }
+@keyframes fx-shake {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -3px 1px; }
+  50% { translate: 3px -1px; }
+  75% { translate: -1.5px 0; }
+}
+@keyframes fx-shake-big {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  15% { translate: -7px 2px; rotate: -.6deg; }
+  30% { translate: 7px -2px; rotate: .6deg; }
+  45% { translate: -5px 1px; rotate: -.4deg; }
+  60% { translate: 4px -1px; rotate: .3deg; }
+  80% { translate: -2px 0; rotate: 0deg; }
+}
+.fx-confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 260; pointer-events: none; }
+.fx-banner {
+  position: fixed; left: 50%; top: max(5%, env(safe-area-inset-top)); z-index: 261; pointer-events: none;
+  transform: translateX(-50%);
+  font-family: var(--display); font-weight: 700; font-size: 2.4rem; line-height: 1; white-space: nowrap;
+  color: #FFF6E3; padding: 10px 22px 12px; border-radius: 16px;
+  background: #3E2715; box-shadow: 0 10px 30px rgba(28, 17, 8, .45);
+  animation: fx-banner 1.9s var(--ease) forwards;
+}
+.fx-banner.big {
+  font-size: 3.4rem; color: #3A2508; padding: 12px 28px 16px;
+  background: linear-gradient(160deg, #FCE7A0, #D9A93A); box-shadow: 0 0 0 3px #3E2715, 0 14px 40px rgba(28, 17, 8, .5);
+  animation: fx-banner-big 2.3s var(--ease) forwards;
+}
+@keyframes fx-banner {
+  0% { opacity: 0; transform: translateX(-50%) scale(.6); }
+  14% { opacity: 1; transform: translateX(-50%) scale(1.06); }
+  22%, 78% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(.96); }
+}
+@keyframes fx-banner-big {
+  0% { opacity: 0; transform: translateX(-50%) scale(.4) rotate(-8deg); }
+  12% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(3deg); }
+  20% { transform: translateX(-50%) scale(.96) rotate(-1deg); }
+  28%, 82% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-16px) scale(.96); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #board.fx-shake, #board.fx-shake-big { animation: none; }
+  .fx-confetti, .fx-banner { display: none; }
+}
