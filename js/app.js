@@ -900,13 +900,29 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const g = Game.gam || (Game.gam = { on: false, leader: 0, bg: false });
     const opp = escapeHtml(Game.oppName || "היריב");
 
-    /* המפסיד הוריד חייל — המרס ניצל. מציגים את זה תור אחד ונעלמים */
+    /* הצגה: מדליה עגולה שמתמלאת לפי האחוז, כותרת ושורת זריקות. מצב
+       חדש (סיכוי נפתח / מארס ניצל) קופץ פעם אחת כמו הישג */
+    const show = (state, p, main, outs) => {
+      const fresh = el.hidden || el.dataset.state !== state;
+      el.className = state;
+      el.dataset.state = state;
+      el.style.setProperty("--p", p);
+      $("#gam-pct").textContent = state.startsWith("saved") ? "" : p + "%";
+      $("#gam-main").innerHTML = main;
+      $("#gam-outs").innerHTML = outs || "";
+      el.hidden = false;
+      if (fresh && state !== "saved-them" && Fx.ok()) {
+        el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+      }
+    };
+
+    /* המפסיד הוריד חייל — המארס ניצל. מציגים את זה תור אחד ונעלמים */
     if (g.on && s.off[-g.leader] > 0) {
       g.on = false;
-      el.className = "saved";
-      $("#gam-main").innerHTML = g.leader === Game.me ? `🛡️ ${opp} הציל את המרס` : "🛡️ הצלת את המרס ✓";
-      $("#gam-outs").innerHTML = "";
-      el.hidden = false;
+      const mine = g.leader !== Game.me;
+      show(mine ? "saved" : "saved-them", 100,
+        mine ? `<span class="gam-k">הצלת את המארס!</span>` : `<span class="gam-k">${opp} הציל את המארס</span>`,
+        `<div class="gam-out">${mine ? "הורדת חייל — מכאן זה לכל היותר הפסד רגיל" : "הורד חייל — מכאן זה לכל היותר ניצחון רגיל"}</div>`);
       return;
     }
 
@@ -923,11 +939,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!g.bg && r.pBG >= BG_ON) g.bg = true;
     else if (g.bg && r.pBG < BG_OFF) g.bg = false;
 
-    const pct = p => Math.min(99, Math.max(1, Math.round(p * 100))) + "%";
+    const pc = p => Math.min(99, Math.max(1, Math.round(p * 100)));
     const meLead = g.leader === Game.me;
-    el.className = meLead ? "lead" : "risk";
-    $("#gam-main").innerHTML = (meLead ? "🔥 סיכוי למרס " : "⚠️ סכנת מרס ") + `<b>${pct(r.pG)}</b>` +
-      (g.bg ? ` <span class="gam-sep">·</span> מרס טורקי <b>${pct(r.pBG)}</b>` : "");
 
     /* אאוטים: כמה מ-36 הזריקות של מי שעומד להטיל מכריעות כבר עכשיו */
     let o = null;
@@ -940,12 +953,15 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         ? `<span class="gam-rolls" dir="ltr">${x.rolls.map(d => `<i>${d}</i>`).join("")}</span>` : "";
       return `<div class="gam-out">${who} <b dir="ltr">${x.n}/36</b> זריקות ${what}${dice}</div>`;
     };
-    $("#gam-outs").innerHTML = o
-      ? (g.bg ? line(o.bg, saver ? "להציל את המרס הטורקי" : "לסגור מרס טורקי") : "") +
+    const outs = o
+      ? (g.bg ? line(o.bg, saver ? "להציל את המארס הטורקי" : "לסגור מארס טורקי") : "") +
         // Every roll that closes a backgammon also closes the gammon — skip the duplicate line.
-        (g.bg && !saver && o.bg.n === o.g.n ? "" : line(o.g, saver ? "להציל את המרס" : "לסגור מרס"))
+        (g.bg && !saver && o.bg.n === o.g.n ? "" : line(o.g, saver ? "להציל את המארס" : "לסגור מארס"))
       : "";
-    el.hidden = false;
+    show(meLead ? "lead" : "risk", pc(r.pG),
+      `<span class="gam-k">${meLead ? "סיכוי למארס" : "סכנת מארס"}</span>` +
+      (g.bg ? `<span class="gam-bg">מארס טורקי <b dir="ltr">${pc(r.pBG)}%</b></span>` : ""),
+      outs);
   }
 
   const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -7075,7 +7091,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   window.__bg = {
-    Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
+    Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, updateGammonStrip, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
     updateButtons, gameOver, showStatsModal, showScreen, startGame, fitBoard,
     startTimer, stopTimer, resign, requestRematch,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,

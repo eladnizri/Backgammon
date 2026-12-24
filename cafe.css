@@ -904,12 +904,6 @@ body::after {
 #coach-desc span[dir="ltr"] { color: #6E4614; }
 
 /* סיכויי מרס */
-#gam-strip { background: var(--paper); border: 0; box-shadow: inset 0 0 0 2px rgba(62, 39, 21, .2); }
-#gam-strip.risk { background: #FBEDE7; box-shadow: inset 0 0 0 2px rgba(154, 59, 34, .4); }
-#gam-strip.saved { background: #EEF6F0; box-shadow: inset 0 0 0 2px rgba(31, 107, 69, .35); }
-#gam-strip.lead #gam-main b { color: #6E4614; }
-#gam-strip.risk #gam-main b { color: #8E2A17; }
-.gam-rolls i { background: #FFFDF6; border: 0; box-shadow: 0 1px 0 #CDBB9C; }
 
 /* הצעת הכפלה ובוחר הדאבל — מגש עץ */
 .cube-offer { background: var(--wood-dark); border-top: 0; border-radius: 24px 24px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, .35); }
@@ -1812,3 +1806,80 @@ body[data-screen="game"][data-board="mono"] #win-pct { background:#111111; color
 body[data-screen="game"][data-board="mono"] #win-pct::after { border-top-color:#111111; }
 body[data-screen="game"][data-board="mono"] #board { box-shadow:0 10px 24px rgba(0,0,0,.18); }
 body[data-board="mono"] #board{border-radius:14px} body[data-board="mono"] .point{opacity:.95}
+
+/* ==========================================================================
+   סיכויי מארס: מדליה עגולה שמתמלאת, בצבעי הערכה הנוכחית
+   ========================================================================== */
+#gam-strip {
+  --gc: #D9A12E; --gc2: #F6D27A; --gtint: rgba(230, 170, 50, .16); --gline: rgba(201, 140, 30, .45);
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; gap: 10px;
+  width: calc(100% - 20px); max-width: 440px; margin: 4px auto 0; box-sizing: border-box;
+  padding: 6px 12px 6px 10px; border: 0; border-radius: 16px;
+  color: var(--text); text-align: start; line-height: 1.3; font-size: .82rem;
+}
+/* גובר על הכללים הישנים של הפס (style.css) בכל המצבים */
+#gam-strip, #gam-strip.lead, #gam-strip.risk, #gam-strip.saved, #gam-strip.saved-them {
+  border: 0;
+  background: linear-gradient(270deg, var(--gtint), color-mix(in srgb, var(--ink) 5%, transparent) 75%);
+  box-shadow: inset 0 0 0 1.5px var(--gline);
+}
+#gam-strip[hidden] { display: none; }
+#gam-strip.risk { --gc: #E0564A; --gc2: #FF9A8C; --gtint: rgba(224, 86, 74, .16); --gline: rgba(224, 86, 74, .5); }
+#gam-strip.saved { --gc: #2E9E62; --gc2: #7FDCA6; --gtint: rgba(46, 158, 98, .18); --gline: rgba(46, 158, 98, .5); }
+#gam-strip.saved-them { --gc: #8A8A8A; --gc2: #C8C8C8; --gtint: rgba(140, 140, 140, .12); --gline: rgba(140, 140, 140, .4); }
+
+/* המדליה: טבעת שמתמלאת לפי האחוז, המספר באמצע, סמל קטן מעליה */
+.gam-badge {
+  position: relative; flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: conic-gradient(from 0deg, var(--gc2), var(--gc) calc(var(--p, 0) * 1%), color-mix(in srgb, var(--ink) 14%, transparent) 0);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--gc) 45%, transparent);
+  transition: --p .5s;
+}
+.gam-badge::before {
+  content: ""; position: absolute; inset: 5px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--gc2) 30%, #FFFDF6), #F4EBDA);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .25);
+}
+#gam-pct { position: relative; font-family: var(--display); font-weight: 700; font-size: 1.02rem; line-height: 1;
+  color: #2E2117; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.gam-ico { position: absolute; top: -7px; left: 50%; translate: -50% 0; width: 22px; height: 16px; z-index: 1;
+  background: var(--gc); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35));
+  -webkit-mask: var(--gi) center / contain no-repeat; mask: var(--gi) center / contain no-repeat; }
+#gam-strip.lead .gam-ico { --gi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M2 14 0 3l6 4 6-7 6 7 6-4-2 11z'/%3E%3C/svg%3E"); }
+#gam-strip.risk .gam-ico { --gi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M12 0 23 16H1zm-1.3 5v6h2.6V5zm0 7.5V15h2.6v-2.5z' fill-rule='evenodd'/%3E%3C/svg%3E"); }
+#gam-strip.saved .gam-ico, #gam-strip.saved-them .gam-ico { top: 50%; translate: -50% -50%; width: 22px; height: 22px; background: var(--gc);
+  --gi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1 3 5v6c0 6 4 10 9 12 5-2 9-6 9-12V5zm-1.5 15.5-4-4 1.8-1.8 2.2 2.2 5.7-5.7 1.8 1.8z' fill-rule='evenodd'/%3E%3C/svg%3E"); }
+
+.gam-body { flex: 1 1 auto; min-width: 0; }
+#gam-main { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.gam-k { font-weight: 900; font-size: .95rem; color: var(--ink); letter-spacing: -.01em; }
+/* הכותרת בצבע הטקסט של הערכה — קריאה בכל רקע; הצבע נמצא במדליה */
+#gam-strip .gam-k { color: var(--ink); }
+#gam-strip #gam-main .gam-bg b { color: #fff; }
+.gam-bg { font-size: .72rem; font-weight: 800; padding: 1px 8px; border-radius: 99px; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gc) 80%, #000), color-mix(in srgb, var(--gc) 55%, #000)); }
+.gam-bg b { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+#gam-outs:empty { display: none; }
+#gam-strip .gam-out { font-size: .74rem; color: var(--text-dim); margin-top: 2px; }
+#gam-strip .gam-out b { color: var(--text); font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+/* הזריקות המכריעות — בצבעי סגנון הקוביות שבחרת */
+#gam-strip .gam-rolls { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-inline-start: 6px; vertical-align: 1px; }
+#gam-strip .gam-rolls i { font-style: normal; font-weight: 800; font-size: .68rem; padding: 1px 5px; border-radius: 5px; border: 0;
+  background: linear-gradient(180deg, var(--die-a), var(--die-b)); color: var(--die-pip); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+
+/* הופעה כמו הישג: המדליה קופצת וברק עובר על הפס */
+#gam-strip.pop .gam-badge { animation: gamPop .55s cubic-bezier(.3, 1.6, .5, 1); }
+#gam-strip.pop::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .55) 45%, transparent 60%);
+  translate: 110% 0; animation: gamShine .9s .15s ease-out forwards; }
+#gam-strip.pop.risk::after { display: none; }
+@keyframes gamPop { 0% { transform: scale(.4) rotate(-20deg); } 70% { transform: scale(1.12); } }
+@keyframes gamShine { to { translate: -110% 0; } }
+@property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
+@media (prefers-reduced-motion: reduce) { #gam-strip.pop .gam-badge { animation: none; } #gam-strip.pop::after { display: none; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  #gam-strip { padding: 4px 8px; gap: 8px; }
+  .gam-badge { width: 36px; height: 36px; } #gam-pct { font-size: .8rem; }
+}
