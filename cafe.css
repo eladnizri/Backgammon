@@ -1357,79 +1357,10 @@ body[data-dice="greenwhite"], [data-dice="greenwhite"] {
 .dest.hit { border-color: rgba(255, 116, 106, .95); background: rgba(255, 116, 106, .18); }
 .borne.target { box-shadow: 0 0 0 2px var(--hl, var(--gold)), 0 0 16px var(--hl-glow, rgba(192, 120, 64, .55)); }
 
-/* ---------- ירוק-לבן: צבעי הקבוצה הירוקה מהכרמל, בלי סמלים ---------- */
-body[data-board="greenwhite"] {
-  --felt: #0E5A30;
-  --pnum: rgba(8, 74, 38, .85);
-  --pt-light-a: #FFFFFF; --pt-light-b: #DCE9E0;
-  --pt-dark-a: #16A352;  --pt-dark-b: #0B7038;
-  --frame-a: #F4F8F5; --frame-b: #DCE8E0; --frame-c: #BFD3C6;
-  --bar-a: #084424;   --bar-b: #0E5A30;
-  --chk-w-1: #FFFFFF; --chk-w-2: #F5F7F5; --chk-w-3: #D3DCD6; --chk-w-ring: #0A6B34;
-  --chk-b-1: #3A3A3A; --chk-b-2: #1C1C1C; --chk-b-3: #050505; --chk-b-ring: #CFE8D8;
-  --tdie-a: #FFFFFF; --tdie-b: #E3EEE6; --tdie-pip: #0A6B34;
-  --tdie-ai-a: #1C1C1C; --tdie-ai-b: #050505; --tdie-ai-pip: #FFFFFF;
-  --hl: #FFD23F; --hl-glow: rgba(255, 210, 63, .85); --hl-bg: rgba(255, 210, 63, .2);
-}
-body[data-board="greenwhite"] .checker.w { box-shadow: inset 0 0 0 1.5px rgba(10, 80, 40, .6), inset 0 -3px 5px rgba(10, 80, 40, .2), 0 3px 7px rgba(0, 0, 0, .45); }
-body[data-board="greenwhite"] .checker.b { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55), inset 0 -3px 5px rgba(0, 0, 0, .6), 0 3px 7px rgba(0, 0, 0, .55); }
-body[data-board="greenwhite"] .checker.w .cnt { color: #0A6B34; }
-body[data-board="greenwhite"] .pnum { text-shadow: none; }
-body[data-board="greenwhite"] .checker.b .cnt { color: #FFFFFF; }
-
-/* ---------- חנוכה: כחול לילה, נרות זהב ולבן, חנוכייה כסימן מים ---------- */
-body[data-board="hanukkah"] {
-  --felt: #13296A;
-  --pnum: rgba(242, 222, 160, .8);
-  --pt-light-a: #F6F8FC; --pt-light-b: #CBD5E8;
-  --pt-dark-a: #E6C25A;  --pt-dark-b: #B38A2A;
-  --frame-a: #0C1C4C; --frame-b: #081436; --frame-c: #050C22;
-  --bar-a: #081436;   --bar-b: #13296A;
-  --chk-w-1: #FFFFFF; --chk-w-2: #F2F4FA; --chk-w-3: #C9D2E4; --chk-w-ring: #1B3A8A;
-  --chk-b-1: #4A6CC4; --chk-b-2: #23439A; --chk-b-3: #0C1C50; --chk-b-ring: #F2D06B;
-  --tdie-a: #FFFFFF; --tdie-b: #DCE3F2; --tdie-pip: #13296A;
-  --tdie-ai-a: #E6C25A; --tdie-ai-b: #B38A2A; --tdie-ai-pip: #0C1C4C;
-  --hl: #5FE0FF; --hl-glow: rgba(95, 224, 255, .85); --hl-bg: rgba(95, 224, 255, .2);
-}
-body[data-board="hanukkah"] .checker.b { box-shadow: inset 0 0 0 1.5px #F2D06B, inset 0 -3px 5px rgba(0, 0, 0, .5), 0 3px 7px rgba(0, 0, 0, .6); }
-body[data-board="hanukkah"] .checker.w { box-shadow: inset 0 0 0 1px rgba(27, 58, 138, .45), inset 0 -3px 5px rgba(27, 58, 138, .2), 0 3px 7px rgba(0, 0, 0, .55); }
-body[data-board="hanukkah"] .checker.w .cnt { color: #1B3A8A; }
-body[data-board="hanukkah"] .checker.b .cnt { color: #FFF4CF; }
-body[data-board="hanukkah"] .board-art {
-  opacity: .16;
-  background-size: 46% auto;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150' fill='none' stroke='%23F2D06B' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M100 34v96M60 130h80M20 50c0 40 36 56 80 56s80-16 80-56M40 50c0 30 26 42 60 42s60-12 60-42M60 50c0 20 16 28 40 28s40-8 40-28M80 50c0 10 8 14 20 14s20-4 20-14'/%3E%3Cpath d='M20 50v-10M40 50v-10M60 50v-10M80 50v-10M120 50v-10M140 50v-10M160 50v-10M180 50v-10M100 34v-12'/%3E%3Cpath fill='%23F2D06B' stroke='none' d='M20 28c-4 5-4 8 0 10 4-2 4-5 0-10zM40 28c-4 5-4 8 0 10 4-2 4-5 0-10zM60 28c-4 5-4 8 0 10 4-2 4-5 0-10zM80 28c-4 5-4 8 0 10 4-2 4-5 0-10zM100 8c-4 5-4 8 0 10 4-2 4-5 0-10zM120 28c-4 5-4 8 0 10 4-2 4-5 0-10zM140 28c-4 5-4 8 0 10 4-2 4-5 0-10zM160 28c-4 5-4 8 0 10 4-2 4-5 0-10zM180 28c-4 5-4 8 0 10 4-2 4-5 0-10z'/%3E%3C/svg%3E");
-}
-
-/* ---------- לילה ניאון: כהה עם משולשים זוהרים. החיילים השחורים
-   מקבלים מילוי בהיר יותר וטבעת טורקיז, כדי שלא ייבלעו ברקע ---------- */
-body[data-board="neon"] {
-  --felt: #0A0A18;
-  --pnum: rgba(220, 230, 255, .7);
-  --pt-light-a: #D24BFF; --pt-light-b: #6E1C9E;
-  --pt-dark-a: #1FD6E8;  --pt-dark-b: #0B6176;
-  --frame-a: #16163A; --frame-b: #0C0C22; --frame-c: #050510;
-  --bar-a: #07071A;   --bar-b: #15153A;
-  --chk-w-1: #FFFFFF; --chk-w-2: #F3F0FF; --chk-w-3: #CFC6F0; --chk-w-ring: #9B4DFF;
-  --chk-b-1: #5A5A82; --chk-b-2: #2C2C4A; --chk-b-3: #10101E; --chk-b-ring: #5CF7FF;
-  --tdie-a: #FFFFFF; --tdie-b: #E4E0F5; --tdie-pip: #170F3A;
-  --tdie-ai-a: #22164A; --tdie-ai-b: #0D0826; --tdie-ai-pip: #5CF7FF;
-  --hl: #FFE45C; --hl-glow: rgba(255, 228, 92, .9); --hl-bg: rgba(255, 228, 92, .2);
-}
-body[data-board="neon"] .point { filter: drop-shadow(0 0 4px rgba(210, 75, 255, .35)); }
-body[data-board="neon"] .point.c0 { filter: drop-shadow(0 0 4px rgba(31, 214, 232, .35)); }
-body[data-board="neon"] .checker.b { box-shadow: inset 0 0 0 2px #5CF7FF, 0 0 8px rgba(92, 247, 255, .45), 0 3px 7px rgba(0, 0, 0, .7); }
-body[data-board="neon"] .checker.b::after { opacity: .55; }
-body[data-board="neon"] .checker.w { box-shadow: inset 0 0 0 1.5px rgba(155, 77, 255, .7), 0 0 8px rgba(210, 75, 255, .35), 0 3px 7px rgba(0, 0, 0, .7); }
-body[data-board="neon"] .checker.w .cnt { color: #5A2A99; }
-body[data-board="neon"] .checker.b .cnt { color: #DFFBFF; }
-
 /* תצוגה מקדימה של ערכה בכפתור הבחירה */
 #board-seg { display: grid; grid-template-columns: repeat(3, 1fr); }
 #board-seg button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; padding-bottom: 8px; }
 .board-sw { display: block; width: 52px; height: 30px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
-body[data-board="neon"] .point.src-hl  { filter: brightness(1.3) drop-shadow(0 0 6px rgba(255, 228, 92, .5)); }
-body[data-board="neon"] .point.dest-hl { filter: brightness(1.55) saturate(1.2) drop-shadow(0 0 8px rgba(255, 228, 92, .75)); }
 
 /* ==========================================================================
    דמויות מצוירות
@@ -1672,3 +1603,212 @@ li.rv-hot { box-shadow: inset -3px 0 0 #D4A52E; }
 .bt-clean { margin: 6px 0 0; font-size: .74rem; color: var(--text-dim); text-align: center; }
 .bt-clean:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .end-av, .end-cup, .rq-banner { animation: none; } }
+
+/* ==========================================================================
+   ערכות מסך מלא: כל ערכה צובעת את כל מסך המשחק — רקע, כפתורים, פסי
+   השחקנים, פס הסיכוי והטקסט — כדי שהלוח לא ייראה מודבק על שולחן הקפה.
+   משתני הלוח חלים תמיד; העטיפה רק כשמסך המשחק פתוח (data-screen).
+   ========================================================================== */
+/* כרטיסי נייר בתוך מסך המשחק נשארים בצבעי הנייר בכל ערכה */
+body[data-screen="game"] #rating, body[data-screen="game"] .coach-info, body[data-screen="game"] .replay-info,
+body[data-screen="game"] #emoji-bar, body[data-screen="game"] #net-warn, body[data-screen="game"] .match-chip,
+body[data-screen="game"] #replay-bar .replay-ctl {
+  --text: #2E2117; --text-dim: #5E4E40; --ink: #2E2117; color: var(--text);
+}
+
+/* ---------- מועדון ניאון: כל המסך חשוך, קצוות זוהרים בטורקיז ובסגול ---------- */
+body[data-board="neon"] { --felt:#0A0A18;--pnum:rgba(220,230,255,.7);--pt-light-a:#D24BFF;--pt-light-b:#6E1C9E;--pt-dark-a:#1FD6E8;--pt-dark-b:#0B6176; --frame-a:#14143A;--frame-b:#0C0C22;--frame-c:#050510;--bar-a:#07071A;--bar-b:#15153A; --chk-w-1:#FFFFFF;--chk-w-2:#F3F0FF;--chk-w-3:#CFC6F0;--chk-w-ring:#9B4DFF;--chk-b-1:#5A5A82;--chk-b-2:#2C2C4A;--chk-b-3:#10101E;--chk-b-ring:#5CF7FF; --tdie-a:#FFFFFF;--tdie-b:#E4E0F5;--tdie-pip:#170F3A;--tdie-ai-a:#22164A;--tdie-ai-b:#0D0826;--tdie-ai-pip:#5CF7FF;--hl:#FFE45C;--hl-glow:rgba(255,228,92,.9);--hl-bg:rgba(255,228,92,.2); }
+body[data-board="neon"] .checker.w .cnt { color: #3A2A1A; }
+body[data-screen="game"][data-board="neon"] { background-color:#07061A; background-image:radial-gradient(70% 45% at 15% 8%, rgba(210,75,255,.28), transparent 70%), radial-gradient(70% 45% at 90% 95%, rgba(31,214,232,.22), transparent 70%); background-size:auto; background-attachment:fixed; }
+body[data-screen="game"][data-board="neon"]::before { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.5) 100%); }
+body[data-screen="game"][data-board="neon"]::after { background:#07061A; }
+body[data-screen="game"][data-board="neon"] #screen-game { --text:#E9E4FF; --text-dim:#A7A0D8; --ink:#F7EEFF; color:#E9E4FF; }
+body[data-screen="game"][data-board="neon"] #topbar .title { color:#F7EEFF; text-shadow:0 0 12px rgba(210,75,255,.8); }
+body[data-screen="game"][data-board="neon"] #topbar .title-sub, body[data-screen="game"][data-board="neon"] .pipbox span, body[data-screen="game"][data-board="neon"] #status-text { color:#A7A0D8; }
+body[data-screen="game"][data-board="neon"] .pipbox b, body[data-screen="game"][data-board="neon"] .nm, body[data-screen="game"][data-board="neon"] #status-text b { color:#F7EEFF; }
+body[data-screen="game"][data-board="neon"] #screen-game .ghost-btn, body[data-screen="game"][data-board="neon"] #avg-chip.stat-chip, body[data-screen="game"][data-board="neon"] .roll-btn { background:rgba(255,255,255,.06); box-shadow:inset 0 0 0 1.5px rgba(92,247,255,.55), 0 0 14px rgba(92,247,255,.25); color:#E8FBFF; transform:none; }
+body[data-screen="game"][data-board="neon"] #screen-game .ghost-btn svg { stroke:#E8FBFF; }
+body[data-screen="game"][data-board="neon"] #avg-chip .stat-num, body[data-screen="game"][data-board="neon"] #avg-chip .stat-cap { color:#E8FBFF; }
+body[data-screen="game"][data-board="neon"] #actions .pill-btn:not(.confirm):not(.hint) { background:rgba(255,255,255,.06); color:#E8FBFF; box-shadow:inset 0 0 0 1.5px rgba(92,247,255,.55), 0 0 14px rgba(92,247,255,.25); }
+body[data-screen="game"][data-board="neon"] #actions .pill-btn.hint { background:rgba(210,75,255,.16); color:#F5D6FF; box-shadow:inset 0 0 0 1.5px rgba(210,75,255,.7), 0 0 14px rgba(210,75,255,.3); }
+body[data-screen="game"][data-board="neon"] #actions .pill-btn.hint svg { stroke:#F5D6FF; }
+body[data-screen="game"][data-board="neon"] .roll-btn .roll-face { background:#E8FBFF; }
+body[data-screen="game"][data-board="neon"] .strip { background:none; border-radius:16px; }
+body[data-screen="game"][data-board="neon"] .strip.active { background:rgba(92,247,255,.08); box-shadow:inset 0 0 0 1.5px rgba(92,247,255,.6), 0 0 16px rgba(92,247,255,.2); }
+body[data-screen="game"][data-board="neon"] .borne, body[data-screen="game"][data-board="neon"] .borne i { background:rgba(255,255,255,.06); }
+body[data-screen="game"][data-board="neon"] #win-bar::before { background:#1B1A3D; }
+body[data-screen="game"][data-board="neon"] #win-fill { background:linear-gradient(90deg,#5CF7FF,#FFFFFF); }
+body[data-screen="game"][data-board="neon"] #win-pct { background:#D24BFF; color:#fff; }
+body[data-screen="game"][data-board="neon"] #win-pct::after { border-top-color:#D24BFF; }
+body[data-screen="game"][data-board="neon"] #board { box-shadow:0 0 0 1.5px rgba(210,75,255,.55), 0 0 34px rgba(210,75,255,.3), 0 0 60px rgba(31,214,232,.15); }
+body[data-board="neon"] .point{filter:drop-shadow(0 0 4px rgba(210,75,255,.35))} body[data-board="neon"] .point.c0{filter:drop-shadow(0 0 4px rgba(31,214,232,.35))}
+body[data-board="neon"] .checker.b{box-shadow:inset 0 0 0 2px #5CF7FF,0 0 8px rgba(92,247,255,.45),0 3px 7px rgba(0,0,0,.7)}
+body[data-board="neon"] .checker.w{box-shadow:inset 0 0 0 1.5px rgba(155,77,255,.7),0 0 8px rgba(210,75,255,.35),0 3px 7px rgba(0,0,0,.7)}
+
+/* ---------- שש-בש דמשקאי: אגוז, שיבוץ במסגרת, פליז ---------- */
+body[data-board="damascus"] { --felt:#5A3820;--pnum:rgba(246,232,200,.8);--pt-light-a:#F2E8D2;--pt-light-b:#D9CBAA;--pt-dark-a:#2A170C;--pt-dark-b:#140A04; --frame-a:#6B4426;--frame-b:#4E2F18;--frame-c:#3A2312;--bar-a:#3A2312;--bar-b:#5A3820; --chk-w-1:#FFFBF0;--chk-w-2:#EFE3C8;--chk-w-3:#CDB98E;--chk-w-ring:#A9813A;--chk-b-1:#7A3A22;--chk-b-2:#5A2614;--chk-b-3:#341409;--chk-b-ring:#D9B56A; --tdie-a:#FFFBF0;--tdie-b:#EADCBE;--tdie-pip:#2A1A0C;--tdie-ai-a:#5A2614;--tdie-ai-b:#341409;--tdie-ai-pip:#F3DFB4;--hl:#FFD86B;--hl-glow:rgba(255,216,107,.85);--hl-bg:rgba(255,216,107,.22); }
+body[data-board="damascus"] .checker.w .cnt { color: #3A2A1A; }
+body[data-screen="game"][data-board="damascus"] { background-color:#2A1A10; background-image:repeating-linear-gradient(92deg, rgba(255,255,255,.025) 0 3px, transparent 3px 11px), radial-gradient(90% 60% at 50% 30%, #4A2E1A, #22140B); background-size:auto; background-attachment:fixed; }
+body[data-screen="game"][data-board="damascus"]::before { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.45) 100%); }
+body[data-screen="game"][data-board="damascus"]::after { background:#1C1009; }
+body[data-screen="game"][data-board="damascus"] #screen-game { --text:#F1E3C6; --text-dim:#C8B08A; --ink:#F3DFB4; color:#F1E3C6; }
+body[data-screen="game"][data-board="damascus"] #topbar .title { color:#F3DFB4; text-shadow:none; }
+body[data-screen="game"][data-board="damascus"] #topbar .title-sub, body[data-screen="game"][data-board="damascus"] .pipbox span, body[data-screen="game"][data-board="damascus"] #status-text { color:#C8B08A; }
+body[data-screen="game"][data-board="damascus"] .pipbox b, body[data-screen="game"][data-board="damascus"] .nm, body[data-screen="game"][data-board="damascus"] #status-text b { color:#F3DFB4; }
+body[data-screen="game"][data-board="damascus"] #screen-game .ghost-btn, body[data-screen="game"][data-board="damascus"] #avg-chip.stat-chip, body[data-screen="game"][data-board="damascus"] .roll-btn { background:linear-gradient(180deg,#D9B56A,#A9813A); box-shadow:0 3px 0 #6B4E1E, 0 8px 14px -6px rgba(0,0,0,.6); color:#2A1A0C; transform:none; }
+body[data-screen="game"][data-board="damascus"] #screen-game .ghost-btn svg { stroke:#2A1A0C; }
+body[data-screen="game"][data-board="damascus"] #avg-chip .stat-num, body[data-screen="game"][data-board="damascus"] #avg-chip .stat-cap { color:#2A1A0C; }
+body[data-screen="game"][data-board="damascus"] #actions .pill-btn:not(.confirm):not(.hint) { background:linear-gradient(180deg,#D9B56A,#A9813A); color:#2A1A0C; box-shadow:0 3px 0 #6B4E1E, 0 8px 14px -6px rgba(0,0,0,.6); }
+body[data-screen="game"][data-board="damascus"] #actions .pill-btn.hint { background:rgba(243,223,180,.12); color:#F3DFB4; box-shadow:inset 0 0 0 1.5px rgba(217,181,106,.6); }
+body[data-screen="game"][data-board="damascus"] #actions .pill-btn.hint svg { stroke:#F3DFB4; }
+body[data-screen="game"][data-board="damascus"] .roll-btn .roll-face { background:#2A1A0C; }
+body[data-screen="game"][data-board="damascus"] .strip { background:none; border-radius:16px; }
+body[data-screen="game"][data-board="damascus"] .strip.active { background:rgba(243,223,180,.08); box-shadow:inset 0 0 0 1.5px rgba(217,181,106,.7); }
+body[data-screen="game"][data-board="damascus"] .borne, body[data-screen="game"][data-board="damascus"] .borne i { background:rgba(0,0,0,.25); }
+body[data-screen="game"][data-board="damascus"] #win-bar::before { background:#1A0F08; }
+body[data-screen="game"][data-board="damascus"] #win-fill { background:linear-gradient(180deg,#FFF6E0,#E7D3AA); }
+body[data-screen="game"][data-board="damascus"] #win-pct { background:#D9B56A; color:#2A1A0C; }
+body[data-screen="game"][data-board="damascus"] #win-pct::after { border-top-color:#D9B56A; }
+body[data-screen="game"][data-board="damascus"] #board { box-shadow:0 0 0 3px #C9A25A, 0 0 0 5px #3A2312, 0 14px 30px rgba(0,0,0,.6); }
+body[data-board="damascus"] .field{background:repeating-linear-gradient(90deg,#5E3B22 0 5px,#56351E 5px 12px,#623E24 12px 14px,#5A3820 14px 20px);box-shadow:inset 0 2px 10px rgba(0,0,0,.5)}
+body[data-board="damascus"] #board{background:linear-gradient(90deg,#6B4426,#5A3820 50%,#6B4426);background-image:repeating-linear-gradient(45deg,rgba(243,223,180,.22) 0 2px,transparent 2px 9px),repeating-linear-gradient(-45deg,rgba(243,223,180,.22) 0 2px,transparent 2px 9px),linear-gradient(90deg,#6B4426,#4E2F18)}
+body[data-board="damascus"] .bar{background-image:repeating-linear-gradient(45deg,rgba(243,223,180,.3) 0 2px,transparent 2px 8px),repeating-linear-gradient(-45deg,rgba(243,223,180,.3) 0 2px,transparent 2px 8px),linear-gradient(90deg,#3A2312,#5A3820,#3A2312)}
+body[data-board="damascus"] .point.c1{background:linear-gradient(180deg,#F7EEDA,#DCCDA8)} body[data-board="damascus"] .point.c0{background:linear-gradient(180deg,#3A2010,#150A04)}
+
+/* ---------- מרצפות סבתא: מרצפות בטון רכות, זית, בורדו וחרדל ---------- */
+body[data-board="tiles"] { --felt:#EFE6D2;--pnum:rgba(59,42,26,.6);--pt-light-a:#9C3D2E;--pt-light-b:#82301F;--pt-dark-a:#6F7A3A;--pt-dark-b:#56602A; --frame-a:#D9A441;--frame-b:#C99232;--frame-c:#B07E26;--bar-a:#C99232;--bar-b:#D9A441; --chk-w-1:#FFFDF6;--chk-w-2:#F3EAD6;--chk-w-3:#D6C6A2;--chk-w-ring:#B9A17A;--chk-b-1:#3E4A5A;--chk-b-2:#27313D;--chk-b-3:#141A22;--chk-b-ring:#7D8A9A; --tdie-a:#FFFDF6;--tdie-b:#EFE3C6;--tdie-pip:#3B2A1A;--tdie-ai-a:#27313D;--tdie-ai-b:#141A22;--tdie-ai-pip:#F3EAD6;--hl:#2E8B9A;--hl-glow:rgba(46,139,154,.75);--hl-bg:rgba(46,139,154,.22); }
+body[data-board="tiles"] .checker.w .cnt { color: #3A2A1A; }
+body[data-screen="game"][data-board="tiles"] { background-color:#E9E0CC; background-image:linear-gradient(rgba(239,230,212,.78), rgba(239,230,212,.78)), radial-gradient(circle at 50% 50%, #9C3D2E 0 9px, transparent 10px), radial-gradient(circle at 0 0, #6F7A3A 0 14px, transparent 15px), radial-gradient(circle at 100% 0, #6F7A3A 0 14px, transparent 15px), radial-gradient(circle at 0 100%, #6F7A3A 0 14px, transparent 15px), radial-gradient(circle at 100% 100%, #6F7A3A 0 14px, transparent 15px), conic-gradient(from 45deg at 50% 50%, #D9A441 0 25%, #EFE6D2 0 50%, #D9A441 0 75%, #EFE6D2 0); background-size:56px 56px; background-attachment:fixed; }
+body[data-screen="game"][data-board="tiles"]::before { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(60,40,20,.25) 100%); }
+body[data-screen="game"][data-board="tiles"]::after { background:#6F7A3A; }
+body[data-screen="game"][data-board="tiles"] #screen-game { --text:#2E2117; --text-dim:#5E4E40; --ink:#3B2A1A; color:#2E2117; }
+body[data-screen="game"][data-board="tiles"] #topbar .title { color:#3B2A1A; text-shadow:none; }
+body[data-screen="game"][data-board="tiles"] #topbar .title-sub, body[data-screen="game"][data-board="tiles"] .pipbox span, body[data-screen="game"][data-board="tiles"] #status-text { color:#5E4E40; }
+body[data-screen="game"][data-board="tiles"] .pipbox b, body[data-screen="game"][data-board="tiles"] .nm, body[data-screen="game"][data-board="tiles"] #status-text b { color:#3B2A1A; }
+body[data-screen="game"][data-board="tiles"] #screen-game .ghost-btn, body[data-screen="game"][data-board="tiles"] #avg-chip.stat-chip, body[data-screen="game"][data-board="tiles"] .roll-btn { background:#FBF6EA; box-shadow:0 3px 0 #9B8B6A, 0 7px 12px -5px rgba(40,25,10,.4); color:#3B2A1A; transform:none; }
+body[data-screen="game"][data-board="tiles"] #screen-game .ghost-btn svg { stroke:#3B2A1A; }
+body[data-screen="game"][data-board="tiles"] #avg-chip .stat-num, body[data-screen="game"][data-board="tiles"] #avg-chip .stat-cap { color:#3B2A1A; }
+body[data-screen="game"][data-board="tiles"] #actions .pill-btn:not(.confirm):not(.hint) { background:#FBF6EA; color:#3B2A1A; box-shadow:0 3px 0 #9B8B6A, 0 7px 12px -5px rgba(40,25,10,.4); }
+body[data-screen="game"][data-board="tiles"] #actions .pill-btn.hint { background:#F3E1A8; color:#6A4A10; box-shadow:0 2px 0 rgba(122,90,28,.35); }
+body[data-screen="game"][data-board="tiles"] #actions .pill-btn.hint svg { stroke:#6A4A10; }
+body[data-screen="game"][data-board="tiles"] .roll-btn .roll-face { background:#3B2A1A; }
+body[data-screen="game"][data-board="tiles"] .strip { background:rgba(251,246,234,.82); border-radius:16px; }
+body[data-screen="game"][data-board="tiles"] .strip.active { background:rgba(251,246,234,.85); box-shadow:inset 0 0 0 2px #6F7A3A; }
+body[data-screen="game"][data-board="tiles"] .borne, body[data-screen="game"][data-board="tiles"] .borne i { background:rgba(59,42,26,.12); }
+body[data-screen="game"][data-board="tiles"] #win-bar::before { background:#6F7A3A; }
+body[data-screen="game"][data-board="tiles"] #win-fill { background:linear-gradient(180deg,#FFFDF6,#EFE3C6); }
+body[data-screen="game"][data-board="tiles"] #win-pct { background:#9C3D2E; color:#FFF6E8; }
+body[data-screen="game"][data-board="tiles"] #win-pct::after { border-top-color:#9C3D2E; }
+body[data-screen="game"][data-board="tiles"] #board { box-shadow:0 0 0 6px #FBF6EA, 0 0 0 8px #6F7A3A, 0 14px 26px rgba(40,25,10,.4); }
+body[data-board="tiles"] .field{background:#EFE6D2;background-image:radial-gradient(circle at 50% 50%, rgba(217,164,65,.18) 0 18px, transparent 19px);background-size:44px 44px}
+
+/* ---------- חוף תל אביב: חול ושמיים, טורקיז ואלמוג ---------- */
+body[data-board="beach"] { --felt:#F6EBD2;--pnum:rgba(14,78,99,.6);--pt-light-a:#1FB1BE;--pt-light-b:#138A96;--pt-dark-a:#E9604A;--pt-dark-b:#C8452F; --frame-a:#E7C189;--frame-b:#D9AE70;--frame-c:#C79A5A;--bar-a:#D9AE70;--bar-b:#EBCB98; --chk-w-1:#FFFFFF;--chk-w-2:#F2FAFA;--chk-w-3:#CFE3E3;--chk-w-ring:#9EC3C6;--chk-b-1:#1D5C78;--chk-b-2:#0F4058;--chk-b-3:#06263A;--chk-b-ring:#6BC6D4; --tdie-a:#FFFFFF;--tdie-b:#EAF6F6;--tdie-pip:#0E4E63;--tdie-ai-a:#0F4058;--tdie-ai-b:#06263A;--tdie-ai-pip:#FFFFFF;--hl:#FFB52E;--hl-glow:rgba(255,181,46,.85);--hl-bg:rgba(255,181,46,.25); }
+body[data-board="beach"] .checker.w .cnt { color: #3A2A1A; }
+body[data-screen="game"][data-board="beach"] { background-color:#EAD7AE; background-image:radial-gradient(circle at 20% 30%, rgba(190,160,110,.35) 0 1px, transparent 2px), radial-gradient(circle at 70% 60%, rgba(255,255,255,.4) 0 1px, transparent 2px), linear-gradient(180deg, #CDEBEA 0, #EAD7AE 22%); background-size:17px 19px, 23px 21px, 100% 100%; background-attachment:fixed; }
+body[data-screen="game"][data-board="beach"]::before { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(120,90,40,.18) 100%); }
+body[data-screen="game"][data-board="beach"]::after { background:#1E8FA0; }
+body[data-screen="game"][data-board="beach"] #screen-game { --text:#173A44; --text-dim:#4E6A6E; --ink:#0E4E63; color:#173A44; }
+body[data-screen="game"][data-board="beach"] #topbar .title { color:#0E4E63; text-shadow:none; }
+body[data-screen="game"][data-board="beach"] #topbar .title-sub, body[data-screen="game"][data-board="beach"] .pipbox span, body[data-screen="game"][data-board="beach"] #status-text { color:#4E6A6E; }
+body[data-screen="game"][data-board="beach"] .pipbox b, body[data-screen="game"][data-board="beach"] .nm, body[data-screen="game"][data-board="beach"] #status-text b { color:#0E4E63; }
+body[data-screen="game"][data-board="beach"] #screen-game .ghost-btn, body[data-screen="game"][data-board="beach"] #avg-chip.stat-chip, body[data-screen="game"][data-board="beach"] .roll-btn { background:#FFFFFF; box-shadow:0 3px 0 #B8C9C9, 0 7px 12px -5px rgba(20,60,70,.3); color:#0E4E63; transform:none; }
+body[data-screen="game"][data-board="beach"] #screen-game .ghost-btn svg { stroke:#0E4E63; }
+body[data-screen="game"][data-board="beach"] #avg-chip .stat-num, body[data-screen="game"][data-board="beach"] #avg-chip .stat-cap { color:#0E4E63; }
+body[data-screen="game"][data-board="beach"] #actions .pill-btn:not(.confirm):not(.hint) { background:#FFFFFF; color:#0E4E63; box-shadow:0 3px 0 #B8C9C9, 0 7px 12px -5px rgba(20,60,70,.3); }
+body[data-screen="game"][data-board="beach"] #actions .pill-btn.hint { background:#FFE9A8; color:#7A5410; box-shadow:0 2px 0 rgba(160,120,30,.35); }
+body[data-screen="game"][data-board="beach"] #actions .pill-btn.hint svg { stroke:#7A5410; }
+body[data-screen="game"][data-board="beach"] .roll-btn .roll-face { background:#0E4E63; }
+body[data-screen="game"][data-board="beach"] .strip { background:none; border-radius:16px; }
+body[data-screen="game"][data-board="beach"] .strip.active { background:rgba(255,255,255,.6); box-shadow:inset 0 0 0 2px #1E8FA0; }
+body[data-screen="game"][data-board="beach"] .borne, body[data-screen="game"][data-board="beach"] .borne i { background:rgba(14,78,99,.1); }
+body[data-screen="game"][data-board="beach"] #win-bar::before { background:#E9604A; }
+body[data-screen="game"][data-board="beach"] #win-fill { background:linear-gradient(180deg,#FFFFFF,#E4F4F3); }
+body[data-screen="game"][data-board="beach"] #win-pct { background:#0E4E63; color:#FFFFFF; }
+body[data-screen="game"][data-board="beach"] #win-pct::after { border-top-color:#0E4E63; }
+body[data-screen="game"][data-board="beach"] #board { box-shadow:0 6px 0 #C79A5A, 0 14px 24px rgba(80,60,20,.3); }
+body[data-board="beach"] #board{background:repeating-linear-gradient(90deg,#E7C189 0 9px,#DCB57C 9px 10px)}
+body[data-board="beach"] .field{background:#F6EBD2;background-image:radial-gradient(circle at 30% 40%,rgba(200,170,120,.3) 0 1px,transparent 1.5px);background-size:13px 11px}
+
+/* ---------- שקיעה במדבר: מסגול לכתום, אוכרה ובורדו ---------- */
+body[data-board="desert"] { --felt:#F0C892;--pnum:rgba(255,240,220,.92);--pt-light-a:#C2502E;--pt-light-b:#9C3A20;--pt-dark-a:#7A2E4A;--pt-dark-b:#5A1E36; --frame-a:#A8583A;--frame-b:#8E4530;--frame-c:#6E2E3A;--bar-a:#8E4530;--bar-b:#B0623F; --chk-w-1:#FFF8EC;--chk-w-2:#F7E8D0;--chk-w-3:#DCC29C;--chk-w-ring:#C9A57A;--chk-b-1:#4B2A5C;--chk-b-2:#331A42;--chk-b-3:#1C0C26;--chk-b-ring:#B884D0; --tdie-a:#FFF8EC;--tdie-b:#F4E0C4;--tdie-pip:#6A2A2A;--tdie-ai-a:#331A42;--tdie-ai-b:#1C0C26;--tdie-ai-pip:#FFE1C4;--hl:#FFF06A;--hl-glow:rgba(255,240,106,.85);--hl-bg:rgba(255,240,106,.25); }
+body[data-board="desert"] .checker.w .cnt { color: #3A2A1A; }
+body[data-screen="game"][data-board="desert"] { background-color:#E8945A; background-image:linear-gradient(180deg, #4B2A5C 0%, #A2456A 28%, #E8845A 55%, #F2B46E 78%, #E9A35E 100%); background-size:auto; background-attachment:fixed; }
+body[data-screen="game"][data-board="desert"]::before { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(40,10,30,.25) 100%); }
+body[data-screen="game"][data-board="desert"]::after { background:#4B2A5C; }
+body[data-screen="game"][data-board="desert"] #screen-game { --text:#FFF3E2; --text-dim:#FFE1C4; --ink:#FFF1DC; color:#FFF3E2; }
+body[data-screen="game"][data-board="desert"] #topbar .title { color:#FFF1DC; text-shadow:0 2px 0 rgba(80,30,40,.35); }
+body[data-screen="game"][data-board="desert"] #topbar .title-sub, body[data-screen="game"][data-board="desert"] .pipbox span, body[data-screen="game"][data-board="desert"] #status-text { color:#FFE1C4; }
+body[data-screen="game"][data-board="desert"] .pipbox b, body[data-screen="game"][data-board="desert"] .nm, body[data-screen="game"][data-board="desert"] #status-text b { color:#FFF1DC; }
+body[data-screen="game"][data-board="desert"] #screen-game .ghost-btn, body[data-screen="game"][data-board="desert"] #avg-chip.stat-chip, body[data-screen="game"][data-board="desert"] .roll-btn { background:rgba(255,244,228,.92); box-shadow:0 3px 0 rgba(120,50,40,.45), 0 8px 14px -6px rgba(60,20,30,.45); color:#6A2A2A; transform:none; }
+body[data-screen="game"][data-board="desert"] #screen-game .ghost-btn svg { stroke:#6A2A2A; }
+body[data-screen="game"][data-board="desert"] #avg-chip .stat-num, body[data-screen="game"][data-board="desert"] #avg-chip .stat-cap { color:#6A2A2A; }
+body[data-screen="game"][data-board="desert"] #actions .pill-btn:not(.confirm):not(.hint) { background:rgba(255,244,228,.92); color:#6A2A2A; box-shadow:0 3px 0 rgba(120,50,40,.45), 0 8px 14px -6px rgba(60,20,30,.45); }
+body[data-screen="game"][data-board="desert"] #actions .pill-btn.hint { background:rgba(255,244,228,.25); color:#FFF3E2; box-shadow:inset 0 0 0 1.5px rgba(255,244,228,.7); }
+body[data-screen="game"][data-board="desert"] #actions .pill-btn.hint svg { stroke:#FFF3E2; }
+body[data-screen="game"][data-board="desert"] .roll-btn .roll-face { background:#6A2A2A; }
+body[data-screen="game"][data-board="desert"] .strip { background:none; border-radius:16px; }
+body[data-screen="game"][data-board="desert"] .strip.active { background:rgba(255,244,228,.18); box-shadow:inset 0 0 0 2px rgba(255,244,228,.7); }
+body[data-screen="game"][data-board="desert"] .borne, body[data-screen="game"][data-board="desert"] .borne i { background:rgba(75,42,92,.25); }
+body[data-screen="game"][data-board="desert"] #win-bar::before { background:rgba(75,42,92,.55); }
+body[data-screen="game"][data-board="desert"] #win-fill { background:linear-gradient(180deg,#FFF8EC,#F6DFC2); }
+body[data-screen="game"][data-board="desert"] #win-pct { background:#4B2A5C; color:#FFF1DC; }
+body[data-screen="game"][data-board="desert"] #win-pct::after { border-top-color:#4B2A5C; }
+body[data-screen="game"][data-board="desert"] #board { box-shadow:0 6px 0 #6E2E3A, 0 16px 28px rgba(60,20,30,.45); }
+body[data-screen="game"][data-board="desert"] .field{background:linear-gradient(180deg,#F3D3A2,#EBBE84 50%,#F3D3A2)}
+body[data-screen="game"][data-board="desert"] #strip-me .pipbox span, body[data-screen="game"][data-board="desert"] #status-text{color:#6A2A3A} body[data-screen="game"][data-board="desert"] #strip-me .pipbox b, body[data-screen="game"][data-board="desert"] #strip-me .nm, body[data-screen="game"][data-board="desert"] #status-text b{color:#4B2A5C}
+body[data-screen="game"][data-board="desert"] #actions .pill-btn.hint{background:rgba(75,42,92,.85);color:#FFF1DC;box-shadow:0 3px 0 #2A1236} body[data-screen="game"][data-board="desert"] #actions .pill-btn.hint svg{stroke:#FFF1DC}
+
+/* ---------- אצטדיון: דשא מכוסח, מסגרת לבנה, לוח תוצאות ---------- */
+body[data-board="stadium"] { --felt:#2A9150;--pnum:rgba(14,90,44,.9);--pt-light-a:#FFFFFF;--pt-light-b:#E2EEE6;--pt-dark-a:#0E5A2C;--pt-dark-b:#083E1E; --frame-a:#F4F8F5;--frame-b:#E2EAE4;--frame-c:#C9D6CC;--bar-a:#083E1E;--bar-b:#0E5A2C; --chk-w-1:#FFFFFF;--chk-w-2:#F1F5F2;--chk-w-3:#CFDAD2;--chk-w-ring:#0E5A2C;--chk-b-1:#2A2F35;--chk-b-2:#15191D;--chk-b-3:#050708;--chk-b-ring:#FFE14D; --tdie-a:#FFFFFF;--tdie-b:#EAF1EC;--tdie-pip:#0E5A2C;--tdie-ai-a:#15191D;--tdie-ai-b:#050708;--tdie-ai-pip:#FFE14D;--hl:#FFE14D;--hl-glow:rgba(255,225,77,.9);--hl-bg:rgba(255,225,77,.25); }
+body[data-board="stadium"] .checker.w .cnt { color: #3A2A1A; }
+body[data-screen="game"][data-board="stadium"] { background-color:#1E7A3C; background-image:repeating-linear-gradient(180deg, #23874A 0 56px, #1C7339 56px 112px); background-size:auto; background-attachment:fixed; }
+body[data-screen="game"][data-board="stadium"]::before { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,30,10,.35) 100%); }
+body[data-screen="game"][data-board="stadium"]::after { background:#0E3D1E; }
+body[data-screen="game"][data-board="stadium"] #screen-game { --text:#F2FFF5; --text-dim:#C9E8D2; --ink:#FFFFFF; color:#F2FFF5; }
+body[data-screen="game"][data-board="stadium"] #topbar .title { color:#FFFFFF; text-shadow:0 2px 0 rgba(0,40,15,.45); }
+body[data-screen="game"][data-board="stadium"] #topbar .title-sub, body[data-screen="game"][data-board="stadium"] .pipbox span, body[data-screen="game"][data-board="stadium"] #status-text { color:#C9E8D2; }
+body[data-screen="game"][data-board="stadium"] .pipbox b, body[data-screen="game"][data-board="stadium"] .nm, body[data-screen="game"][data-board="stadium"] #status-text b { color:#FFFFFF; }
+body[data-screen="game"][data-board="stadium"] #screen-game .ghost-btn, body[data-screen="game"][data-board="stadium"] #avg-chip.stat-chip, body[data-screen="game"][data-board="stadium"] .roll-btn { background:#FFFFFF; box-shadow:0 3px 0 #0E4D24, 0 8px 14px -6px rgba(0,30,10,.5); color:#0E5A2C; transform:none; }
+body[data-screen="game"][data-board="stadium"] #screen-game .ghost-btn svg { stroke:#0E5A2C; }
+body[data-screen="game"][data-board="stadium"] #avg-chip .stat-num, body[data-screen="game"][data-board="stadium"] #avg-chip .stat-cap { color:#0E5A2C; }
+body[data-screen="game"][data-board="stadium"] #actions .pill-btn:not(.confirm):not(.hint) { background:#FFFFFF; color:#0E5A2C; box-shadow:0 3px 0 #0E4D24, 0 8px 14px -6px rgba(0,30,10,.5); }
+body[data-screen="game"][data-board="stadium"] #actions .pill-btn.hint { background:#FFE14D; color:#173A1F; box-shadow:0 3px 0 #9E8A1E; }
+body[data-screen="game"][data-board="stadium"] #actions .pill-btn.hint svg { stroke:#173A1F; }
+body[data-screen="game"][data-board="stadium"] .roll-btn .roll-face { background:#0E5A2C; }
+body[data-screen="game"][data-board="stadium"] .strip { background:#13502A; border-radius:16px; }
+body[data-screen="game"][data-board="stadium"] .strip.active { background:#0E3D1E; box-shadow:inset 0 0 0 2px #FFE14D; }
+body[data-screen="game"][data-board="stadium"] .borne, body[data-screen="game"][data-board="stadium"] .borne i { background:rgba(0,0,0,.25); }
+body[data-screen="game"][data-board="stadium"] #win-bar::before { background:#0E3D1E; }
+body[data-screen="game"][data-board="stadium"] #win-fill { background:linear-gradient(180deg,#FFFFFF,#E6F2EA); }
+body[data-screen="game"][data-board="stadium"] #win-pct { background:#FFE14D; color:#173A1F; }
+body[data-screen="game"][data-board="stadium"] #win-pct::after { border-top-color:#FFE14D; }
+body[data-screen="game"][data-board="stadium"] #board { box-shadow:0 0 0 3px #FFFFFF, 0 12px 26px rgba(0,30,10,.5); }
+body[data-board="stadium"] .field{background:repeating-linear-gradient(90deg,#2A9150 0 22px,#258548 22px 44px)}
+
+/* ---------- שחור-לבן מודרני: נקי, חיילים אדומים מול לבנים ---------- */
+body[data-board="mono"] { --felt:#1A1A1A;--pnum:rgba(255,255,255,.55);--pt-light-a:#F2F2F0;--pt-light-b:#DADAD6;--pt-dark-a:#4A4A4A;--pt-dark-b:#3A3A3A; --frame-a:#111111;--frame-b:#111111;--frame-c:#111111;--bar-a:#0A0A0A;--bar-b:#0A0A0A; --chk-w-1:#FFFFFF;--chk-w-2:#FAFAFA;--chk-w-3:#E2E2E2;--chk-w-ring:#BDBDBD;--chk-b-1:#E24A3B;--chk-b-2:#C93A2C;--chk-b-3:#A02A1E;--chk-b-ring:#FF8A7E; --tdie-a:#FFFFFF;--tdie-b:#F2F2F2;--tdie-pip:#111;--tdie-ai-a:#E24A3B;--tdie-ai-b:#C93A2C;--tdie-ai-pip:#FFFFFF;--hl:#3DD6FF;--hl-glow:rgba(61,214,255,.8);--hl-bg:rgba(61,214,255,.2); }
+body[data-board="mono"] .checker.w .cnt { color: #3A2A1A; }
+body[data-screen="game"][data-board="mono"] { background-color:#ECECEA; background-image:none; background-size:auto; background-attachment:fixed; }
+body[data-screen="game"][data-board="mono"]::before { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, transparent 100%); }
+body[data-screen="game"][data-board="mono"]::after { background:#111111; }
+body[data-screen="game"][data-board="mono"] #screen-game { --text:#151515; --text-dim:#6B6B6B; --ink:#111111; color:#151515; }
+body[data-screen="game"][data-board="mono"] #topbar .title { color:#111111; text-shadow:none; }
+body[data-screen="game"][data-board="mono"] #topbar .title-sub, body[data-screen="game"][data-board="mono"] .pipbox span, body[data-screen="game"][data-board="mono"] #status-text { color:#6B6B6B; }
+body[data-screen="game"][data-board="mono"] .pipbox b, body[data-screen="game"][data-board="mono"] .nm, body[data-screen="game"][data-board="mono"] #status-text b { color:#111111; }
+body[data-screen="game"][data-board="mono"] #screen-game .ghost-btn, body[data-screen="game"][data-board="mono"] #avg-chip.stat-chip, body[data-screen="game"][data-board="mono"] .roll-btn { background:#FFFFFF; box-shadow:inset 0 0 0 1.5px #111; color:#111; transform:none; }
+body[data-screen="game"][data-board="mono"] #screen-game .ghost-btn svg { stroke:#111; }
+body[data-screen="game"][data-board="mono"] #avg-chip .stat-num, body[data-screen="game"][data-board="mono"] #avg-chip .stat-cap { color:#111; }
+body[data-screen="game"][data-board="mono"] #actions .pill-btn:not(.confirm):not(.hint) { background:transparent; color:#111; box-shadow:inset 0 0 0 1.5px currentColor; }
+body[data-screen="game"][data-board="mono"] #actions .pill-btn.hint { background:#111111; color:#FFFFFF; box-shadow:none; }
+body[data-screen="game"][data-board="mono"] #actions .pill-btn.hint svg { stroke:#FFFFFF; }
+body[data-screen="game"][data-board="mono"] .roll-btn .roll-face { background:#111; }
+body[data-screen="game"][data-board="mono"] .strip { background:none; border-radius:16px; }
+body[data-screen="game"][data-board="mono"] .strip.active { background:#FFFFFF; box-shadow:inset 0 0 0 2px #111; }
+body[data-screen="game"][data-board="mono"] .borne, body[data-screen="game"][data-board="mono"] .borne i { background:rgba(0,0,0,.06); }
+body[data-screen="game"][data-board="mono"] #win-bar::before { background:#CFCFCC; }
+body[data-screen="game"][data-board="mono"] #win-fill { background:#111111; }
+body[data-screen="game"][data-board="mono"] #win-pct { background:#111111; color:#FFFFFF; }
+body[data-screen="game"][data-board="mono"] #win-pct::after { border-top-color:#111111; }
+body[data-screen="game"][data-board="mono"] #board { box-shadow:0 10px 24px rgba(0,0,0,.18); }
+body[data-board="mono"] #board{border-radius:14px} body[data-board="mono"] .point{opacity:.95}

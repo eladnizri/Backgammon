@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.95";
+const APP_VERSION = "1.0.96";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -5827,6 +5827,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     hideModal(); hideSheet(); hideProfiles();
     $("#dbl-bar").hidden = true;
     SCREENS.forEach(s => $("#screen-" + s).classList.toggle("on", s === name));
+    document.body.dataset.screen = name;   // ערכות הלוח צובעות את כל מסך המשחק
+    syncThemeColor();
     Social.setStatus(name === "game" ? "playing" : "idle");
     if (name === "friends") { renderSocial(); renderFriends(); }
     if (name === "home") { renderFriendsBtn(); renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
@@ -6761,25 +6763,39 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   };
 
   const BOARD_KEY = "shesh-besh-board";
+  /* ערכות שהוחלפו בגרסה 1.0.96 — מי שבחר בהן עובר לקרובה ביותר */
+  const BOARD_IDS = ["cafe", "ivory", "neon", "damascus", "tiles", "beach", "desert", "stadium", "mono"];
+  const BOARD_OLD = { night: "neon", wood: "damascus", felt: "stadium", coast: "beach", lagoon: "beach",
+                      greenwhite: "stadium", hanukkah: "cafe" };
+  /* צבע שורת הסטטוס של הטלפון במסך המשחק, לפי הערכה */
+  const BOARD_BAR = { neon: "#07061A", damascus: "#1C1009", tiles: "#6F7A3A", beach: "#1E8FA0",
+                      desert: "#4B2A5C", stadium: "#0E3D1E", mono: "#111111" };
+  function syncThemeColor() {
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = (document.body.dataset.screen === "game" && BOARD_BAR[document.body.dataset.board]) || "#DBD1C0";
+  }
   function setBoardTheme(v) {
+    v = BOARD_OLD[v] || v;
+    if (!BOARD_IDS.includes(v)) v = "cafe";
     document.body.dataset.board = v;
+    syncThemeColor();
     try { localStorage.setItem(BOARD_KEY, v); } catch (_) {}
     Analytics.track("theme_changed", { theme: v });
     [...$("#board-seg").children].forEach(c => c.classList.toggle("on", c.dataset.v === v));
   }
   /* תצוגה מקדימה קטנה בכל כפתור: מסגרת, משטח, משולשים בשני הצבעים ושני חיילים */
   const BOARD_SW = {
-    cafe:       ["#8A5A30", "#D3AE78", "#A8452A", "#4A2F19", "#FFFDF6", "#2B1D14"],
-    night:      ["#231c14", "#140f0c", "#584a38", "#231c14", "#f3efe6", "#40393a"],
-    wood:       ["#7a4f26", "#c9a273", "#f2dbb0", "#8d5a2b", "#f0e6cd", "#392a1d"],
-    felt:       ["#3b2a18", "#12351f", "#e8dcc0", "#1f5c33", "#f2ece0", "#2a1414"],
-    ivory:      ["#cdc5b4", "#e8e3d8", "#f4f1e8", "#a8b2bd", "#f7f4ec", "#2f3841"],
-    coast:      ["#22394a", "#e7ded0", "#f4eee0", "#24404f", "#eee6d4", "#182b37"],
-    lagoon:     ["#6f4720", "#a9762f", "#f2d69d", "#1c6f78", "#f4e7c9", "#0d434b"],
-    greenwhite: ["#DCE8E0", "#0E5A30", "#FFFFFF", "#16A352", "#FFFFFF", "#1C1C1C"],
-    hanukkah:   ["#081436", "#13296A", "#F6F8FC", "#E6C25A", "#FFFFFF", "#23439A"],
-    neon:       ["#0C0C22", "#0A0A18", "#D24BFF", "#1FD6E8", "#FFFFFF", "#2C2C4A"],
+    cafe:     ["#8A5A30", "#D3AE78", "#A8452A", "#4A2F19", "#FFFDF6", "#2B1D14"],
+    ivory:    ["#cdc5b4", "#e8e3d8", "#f4f1e8", "#a8b2bd", "#f7f4ec", "#2f3841"],
+    neon:     ["#14143A", "#0A0A18", "#D24BFF", "#1FD6E8", "#FFFFFF", "#2C2C4A"],
+    damascus: ["#6B4426", "#5A3820", "#F2E8D2", "#2A170C", "#FFFBF0", "#5A2614"],
+    tiles:    ["#D9A441", "#EFE6D2", "#9C3D2E", "#6F7A3A", "#FFFDF6", "#27313D"],
+    beach:    ["#E7C189", "#F6EBD2", "#1FB1BE", "#E9604A", "#FFFFFF", "#0F4058"],
+    desert:   ["#A8583A", "#F0C892", "#C2502E", "#7A2E4A", "#FFF8EC", "#331A42"],
+    stadium:  ["#F4F8F5", "#2A9150", "#FFFFFF", "#0E5A2C", "#FFFFFF", "#15191D"],
+    mono:     ["#111111", "#1A1A1A", "#F2F2F0", "#4A4A4A", "#FFFFFF", "#C93A2C"],
   };
+
   function boardSwatch(c) {
     const tri = (x, top, col) => top
       ? `<path d="M${x} 3l4 10 4-10z" fill="${col}"/>` : `<path d="M${x} 27l4-10 4 10z" fill="${col}"/>`;
