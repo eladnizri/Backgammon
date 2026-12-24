@@ -2739,14 +2739,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     /* מאזן אישי מול כל יריב מקוון, לפי שמו — סופר גם משחקים וגם נקודות
        (מארס = 2, מארס טורקי = 3), כדי שהמאזן ישקף את שיטת הניקוד */
+    let rv = null;
     if (online && Game.oppName) {
-      const vs = Stats.d.vs || (Stats.d.vs = {});
-      const rec = vs[Game.oppName] || (vs[Game.oppName] = { w: 0, l: 0, d: 0, pf: 0, pa: 0 });
-      if (rec.pf == null) rec.pf = rec.w;   // המרה ממאזן ישן שספר רק משחקים
-      if (rec.pa == null) rec.pa = rec.l;
-      if (won) { rec.w++; rec.pf += points; }
-      else { rec.l++; rec.pa += points; }
-      logVsGame(Game.oppName, won ? points : 0, won ? 0 : points);
+      rv = Rival.record(won ? "w" : "l", points, kind, reason);
+      if (rv.counted) logVsGame(Game.oppName, won ? points : 0, won ? 0 : points);
     }
     if (won) {
       Stats.add("wins"); lvl.w++;
@@ -2772,7 +2768,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       Fx.celebrate(kind);
     } else Sfx.lose();                 // בהפסד: בלי קונפטי ובלי רעידות
     const rec = online ? (Stats.d.vs || {})[Game.oppName] : null;
-    Game.lastResult = { won, kindTxt, points, sum, online, rec };
+    Game.lastResult = { won, kindTxt, points, sum, online, rec, kind, reason: reason || "", rv,
+      close: !won && kind === 1 && !reason && pipCount(Game.state, Game.me) <= 20 };
+    if (online) Game.lastResult.bt = battleData();
     if (Game.match) {
       if (won) Game.match.my += points; else Game.match.their += points;
       Game.lastResult.match = Object.assign({}, Game.match);
@@ -2848,35 +2846,44 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function showGameOverModal() {
     const r = Game.lastResult;
     if (!r) return;
+    /* מול חבר: מסך תחרותי עם עדכון המאזן; מול המחשב — המסך הרגיל */
+    const comp = r.online && r.rv;
+    const opp = escapeHtml(Game.oppName);
+    const matchEnd = r.match && (r.match.my >= r.match.len || r.match.their >= r.match.len);
+    const againTxt = r.match && !matchEnd ? "למשחק הבא"
+      : r.match ? "משחקון חדש" : comp && !r.won && !r.draw ? "נקמה עכשיו" : "משחק חוזר";
     showModal(`
-      <h2>${r.draw ? "תיקו 🤝" : r.won ? "ניצחת! 🎉" : `${Game.oppName} ניצח`}</h2>
-      <div class="win-kind">${r.kindTxt}</div>
+      ${comp ? endHeadHtml(r) : `
+      <h2>${r.draw ? "תיקו 🤝" : r.won ? "ניצחת! 🎉" : `${opp} ניצח`}</h2>
+      <div class="win-kind">${r.kindTxt}</div>`}
       ${!r.draw && r.points ? `<div class="points-badge ${r.won ? "won" : "lost"}">
           <span class="pts-n">${r.points}</span>
           <span class="pts-lbl">${r.points === 1 ? "נקודה" : "נקודות"}</span>
         </div>` : ""}
-      ${r.rec ? (() => { const pts = recPts(r.rec); return `<div class="h2h">
+      ${comp ? endRivalHtml(r) : r.rec ? (() => { const pts = recPts(r.rec); return `<div class="h2h">
           <span class="h2h-side"><b>${pts.pf}</b>${escapeHtml(Profiles.active().name)}</span>
           <span class="h2h-vs">מאזן נקודות${r.rec.d ? ` · ${r.rec.d} תיקו` : ""}</span>
-          <span class="h2h-side"><b>${pts.pa}</b>${escapeHtml(Game.oppName)}</span>
+          <span class="h2h-side"><b>${pts.pa}</b>${opp}</span>
         </div>
         <p class="h2h-games" dir="ltr">${r.rec.w}–${r.rec.l} משחקים</p>`; })() : ""}
       ${matchBoardHtml(r)}
+      ${r.online ? `<div id="m-rq" class="rq-banner" role="alert" hidden></div>` : ""}
+      ${comp ? battleHtml(r) : ""}
       ${r.online ? pushAskHtml() : ""}
       ${coachCompareHtml()}
       ${r.online ? (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : "")
         : r.won || r.draw ? summaryHtml(r.sum) : (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : '')}
       <div class="actions">
-        <button class="pill-btn wide gold" id="m-again">${!r.match ? "משחק חוזר" : (r.match.my >= r.match.len || r.match.their >= r.match.len) ? "משחקון חדש" : "למשחק הבא"}</button>
-        <button class="pill-btn wide" id="m-home">${r.online ? "יציאה ללובי" : "מסך הבית"}</button>
+        <button class="pill-btn wide gold" id="m-again" data-txt="${againTxt}">${againTxt}</button>
+        <button class="pill-btn wide" id="${comp ? "m-share" : "m-home"}">${comp ? "שתף תוצאה" : r.online ? "יציאה ללובי" : "מסך הבית"}</button>
       </div>
       <div class="actions">
         <button class="pill-btn wide" id="m-replay">צפה במשחק</button>
-        <button class="pill-btn wide" id="m-share">שתף</button>
+        <button class="pill-btn wide" id="${comp ? "m-home" : "m-share"}">${comp ? "חזרה לבית" : "שתף"}</button>
       </div>
       <p class="note" id="m-note" hidden></p>`);
     $("#m-again").onclick = () => {
-      if (r.online) return requestRematch();
+      if (r.online) return Game.net && Game.net.myRematch ? cancelRematch() : requestRematch();
       if (Game.match && matchOver()) startMatch(Game.match.len);   // משחקון חדש מאפס
       newGame({ rematch: true });
     };
@@ -2884,7 +2891,84 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (r.online) noteRematch();
     $("#m-replay").onclick = enterReplay;
     $("#m-share").onclick = shareSummary;
+    const tp = $("#m-turn");
+    if (tp) tp.onclick = () => { const i = +tp.dataset.i; enterReplay(); replayGoto(i); };
+    if (comp) Rival.animate($("#modal"), 450);
     bindPushAsk();
+  }
+
+  /* כותרת לפי ההקשר: מה המשחק הזה עשה ליריבות */
+  function endTitle(r) {
+    const b = r.rv.before, a = r.rv.after;
+    const db = b.pf - b.pa, da = a.pf - a.pa;
+    const lastB = b.last[b.last.length - 1];
+    if (r.draw) return "תיקו. היריבות נשארת פתוחה";
+    if (r.won) {
+      if (r.kind >= 3 && r.reason !== "resign") return "מארס טורקי. בלי רחמים";
+      if (r.kind === 2 && r.reason !== "resign") return "מארס. בלי רחמים";
+      if (r.matchWon === true) return "המשחקון שלך!";
+      if (b.st <= -2) return "שברת את הרצף שלו";
+      if (lastB && lastB.r === "l") return "נקמה הושלמה";
+      if (!b.n) return "ניצחון ראשון ביריבות";
+      if (db > 0) return "הכתר נשאר אצלך";
+      if (da > 0) return "הכתר עבר אליך";
+      return "ניצחת את הסיבוב";
+    }
+    if (r.matchWon === false) return "הוא לקח את המשחקון";
+    if (r.close) return "כל כך קרוב";
+    if (a.st <= -2) return "הרצף שלו נמשך";
+    if (db >= 0 && da < 0) return "הכתר עבר אליו";
+    return "הוא לקח את הסיבוב";
+  }
+
+  function endHeadHtml(r) {
+    const me = Profiles.active();
+    return `${r.won ? `<div class="end-av" aria-hidden="true"><span class="end-cup">🏆</span>${avatarHtml(me.avatar)}</div>` : ""}
+      <h2 class="end-title${r.won ? " won" : ""}">${endTitle(r)}</h2>
+      <div class="win-kind">${r.kindTxt}</div>`;
+  }
+
+  /* המאזן לפני → אחרי, הפס זז והנקודה החדשה נוספת */
+  function endRivalHtml(r) {
+    const a = r.rv.after, b = r.rv.before, opp = escapeHtml(Game.oppName);
+    const d = a.pf - a.pa;
+    const sc = (x, y) => `<span dir="ltr">${x}–${y}</span>`;
+    let gap;
+    if (d > 0) gap = `אתה מוביל ${sc(a.pf, a.pa)}`;
+    else if (d === 0) gap = `שוויון במאזן ${sc(a.pf, a.pa)}`;
+    else gap = `${opp} מוביל ${sc(a.pa, a.pf)} · ${d === -1 ? "ניצחון אחד משווה" : `ניצחון מצמצם ל-${sc(a.pa, a.pf + 1)}`}`;
+    return `<div class="rv-end">
+        ${Rival.faceHtml(a, Game.oppName, Game.oppAv || "🙋", b)}
+        ${Rival.dotsHtml(a.last, !!r.rv.after.n && a.n > b.n)}
+        <p class="rv-line-big">${gap}${Rival.streakTxt(Rival.get(Game.oppName), Game.oppName) ? ` · ${Rival.streakTxt(Rival.get(Game.oppName), Game.oppName)}` : ""}</p>
+      </div>`;
+  }
+
+  /* סטטיסטיקות קרב — זהות בניצחון ובהפסד */
+  /* נאסף ברגע הסיום ונשמר עם התוצאה, כדי שאחרי רענון יוצג אותו דבר */
+  function battleData() {
+    const hits = { me: 0, them: 0 };
+    for (const e of Game.log) for (const m of e.moves || []) if (m.hit) hits[e.mine ? "me" : "them"]++;
+    const st = Game.state;
+    let worst = null;
+    for (const x of Game.ratings) if (!x.forced && x.score != null && x.score < 95 && (!worst || (x.probLoss || 0) > (worst.probLoss || 0))) worst = x;
+    return { hits, off: st && st.off ? { me: st.off[Game.me], them: st.off[-Game.me] } : null,
+      worst: worst ? { turn: worst.turn, dice: worst.dice, score: worst.score, i: Game.log.findIndex(e => e.rating === worst) } : null };
+  }
+  function battleHtml(r) {
+    const bt = r.bt || battleData();
+    const hits = bt.hits, off = bt.off, worst = bt.worst;
+    const wi = worst && Game.log[worst.i] ? worst.i : -1;    // אחרי רענון אין יומן — בלי כפתור
+    const rows = [["הכאות", hits.me, hits.them]];
+    if (off) rows.push(["חיילים בחוץ", off.me, off.them]);
+    return `<div class="battle">
+        <div class="bt-head"><span>אתה</span><span>קרב</span><span>${escapeHtml(Game.oppName)}</span></div>
+        ${rows.map(([k, x, y]) => `<div class="bt-row"><b class="${x > y ? "lead" : ""}">${x}</b><span>${k}</span><b class="${y > x ? "lead" : ""}">${y}</b></div>`).join("")}
+        ${worst && wi >= 0 ? `<button class="bt-turn" id="m-turn" data-i="${wi}">
+            <span>${r.won ? "הטעות שלך שלא עלתה ביוקר" : "איפה זה התהפך"}: תור ${worst.turn}, <span dir="ltr">${worst.dice[0]}-${worst.dice[1]}</span> · ציון ${worst.score}</span>
+            <b>צפה ברגע ›</b></button>`
+          : `<p class="bt-clean">${r.sum && r.sum.count ? "בלי טעויות גדולות במשחק הזה" : ""}</p>`}
+      </div>`;
   }
 
   /* אחרי משחק מול חבר — הרגע שבו התראות שוות משהו. כפתור שמפעיל ישר
@@ -3506,11 +3590,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Stats.add("playMs", Math.max(0, Date.now() - Game.startedAt));
     Stats.add("onlineGames");
     Stats.add("draws");
-    if (Game.oppName) {
-      const vs = Stats.d.vs || (Stats.d.vs = {});
-      const rec = vs[Game.oppName] || (vs[Game.oppName] = { w: 0, l: 0, d: 0, pf: 0, pa: 0 });
-      rec.d = (rec.d || 0) + 1;
-    }
+    const rv = Game.oppName ? Rival.record("d", 0, 0) : null;
     if (sum.count) {
       if (Stats.d.bestGame == null || sum.avg > Stats.d.bestGame) Stats.d.bestGame = sum.avg;
       if (Stats.d.worstGame == null || sum.avg < Stats.d.worstGame) Stats.d.worstGame = sum.avg;
@@ -3519,9 +3599,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     Sfx.off();
     const rec = (Stats.d.vs || {})[Game.oppName];
-    Game.lastResult = { draw: true, kindTxt: "תיקו בהסכמה 🤝", sum, online: true, rec };
+    Game.lastResult = { draw: true, kindTxt: "תיקו בהסכמה 🤝", sum, online: true, rec, rv, bt: battleData() };
     if (Game.match) Game.lastResult.match = Object.assign({}, Game.match);
-    logVsGame(Game.oppName, 0, 0, true);
+    if (rv && rv.counted) logVsGame(Game.oppName, 0, 0, true);
     renderMatchChip();
     if (Game.net) {
       Game.net.result = { draw: true, coach: coachBrief(sum) };
@@ -3546,6 +3626,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function netTeardown() {
     cancelHostInvite();
+    Vs.abort();
     if (!Game.net) return;
     Game.net.closing = true;               // מונע ניסיון חיבור-מחדש בזמן סגירה יזומה
     clearInterval(Game.net.hbTimer);
@@ -3574,14 +3655,18 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       const tr = makeTransport();
       tr.onMessage = onNetMessage;
       /* כשהחיבור החדש נסגר שוב — מתזמנים ניסיון נוסף */
-      tr.onStatus = s => { if (s === "closed" && Game.net && !Game.net.closing) setTimeout(netReopen, 1500); };
+      tr.onStatus = s => {
+      if (s !== "closed" || !Game.net || Game.net.closing) return;
+      if (Vs.on) Vs.release();             // ניתוק באמצע השקף: חוזרים למצב הניתוק הרגיל
+      setTimeout(netReopen, 1500);
+    };
       await tr.open(room, role);
       if (!Game.net || Game.net.closing) { try { tr.close(); } catch (_) {} return; }
       Game.net.tr = tr;
       Game.net.lastSeen = Date.now();
       /* מכריזים נוכחות: אורח שעדיין לא התחיל מבקש שוב welcome; אחרת ping + phase */
       if (Game.net.role === "guest" && !Game.net.started) {
-        netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid(), av: Profiles.active().avatar });
+        netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid(), av: Profiles.active().avatar, vs: 1 });
       } else {
         netPing();
       }
@@ -3604,7 +3689,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.net = { tr, role, room, lastSeen: Date.now(), started: false };
     tr.onMessage = onNetMessage;
     /* כשהחיבור נסגר (ניתוק) — מתזמנים חיבור-מחדש */
-    tr.onStatus = s => { if (s === "closed" && Game.net && !Game.net.closing) setTimeout(netReopen, 1500); };
+    tr.onStatus = s => {
+      if (s !== "closed" || !Game.net || Game.net.closing) return;
+      if (Vs.on) Vs.release();             // ניתוק באמצע השקף: חוזרים למצב הניתוק הרגיל
+      setTimeout(netReopen, 1500);
+    };
     await tr.open(room, role);
 
     Game.net.hbTimer = setInterval(netPing, 3000);
@@ -3626,7 +3715,22 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.net.heard = Date.now();          // רק הודעה מהיריב עצמו — לא חיבור-מחדש שלי
     netAlive();
 
+    /* היריב כבר משחק (גרסה ישנה, או שהשקף שלו נגמר) — סוגרים את השקף */
+    if (Vs.on && /^(roll|turn|pass|double|swap|resign|snap|drawoffer)$/.test(m.t)) Vs.release();
+
     switch (m.t) {
+      case "vsReady":
+        if (m.g === Game.net.g) Vs.theirs();
+        return;
+      /* המאזן של היריב מולי. מציגים תמיד את המקומי שלי; פער רק נרשם */
+      case "rv": {
+        const mine = Rival.snap(Rival.get(Game.oppName));
+        if (Number.isFinite(m.pf) && Number.isFinite(m.pa) && (m.pf !== mine.pa || m.pa !== mine.pf)) {
+          Game.net.rvGap = { mine: [mine.pf, mine.pa], theirs: [m.pa, m.pf] };
+          console.info("[rivalry] local balance differs from opponent's", Game.net.rvGap);
+        }
+        return;
+      }
       case "emoji":
         if (EMOJIS.includes(m.e)) { flyEmoji(m.e, false); Sfx.pop && Sfx.pop(); }
         return;
@@ -3637,6 +3741,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         /* רק המארח מגריל, וגם אם ההודעה חוזרת פעמיים לא מתחילים משחק שני */
         Game.net.theirName = m.name || "יריב";
         Game.net.theirAv = safeAv(m.av);     // גרסה ישנה לא שולחת; מזהה לא מוכר → ברירת מחדל
+        Game.net.peerVs = m.vs === 1;        // גרסה ישנה לא מכירה את שקף הפתיחה — לא מחכים לה
         socialMet(m.pid);
         if (Game.net.role !== "host" || Game.net.started) {
           if (Game.net.role === "host") netSend(welcomeMsg());
@@ -3658,6 +3763,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         clearInterval(Game.net.helloTimer);   // המארח ענה — מפסיקים להכריז
         Game.net.theirName = m.name || "יריב";
         Game.net.theirAv = safeAv(m.av);
+        Game.net.peerVs = m.vs === 1;
         socialMet(m.pid);
         Game.net.started = true;
         Game.variant = m.variant === "turkish" ? "turkish" : "regular";
@@ -3778,6 +3884,17 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         if (Game.net.role === "host" && Game.net.myRematch) hostStartRematch();
         break;
 
+      /* גרסה חדשה בלבד: ביטול בקשה או סירוב. גרסה ישנה מתעלמת מהן */
+      case "rematchCancel":
+        Game.net.theirRematch = false;
+        noteRematch(`${Game.oppName} ביטל את הבקשה`);
+        break;
+      case "rematchNo":
+        if (!Game.net.myRematch) break;
+        Game.net.myRematch = false;
+        noteRematch(`${Game.oppName} לא רוצה עכשיו`);
+        break;
+
       case "rematchGo":
         if (Game.net.role !== "guest" || !(m.g > Game.net.g)) return;
         Game.net.myRematch = Game.net.theirRematch = false;
@@ -3818,7 +3935,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function welcomeMsg() {
     return { t: "welcome", v: NET_PROTO, first: Game.net.first, name: myName(),
-             variant: Game.variant, match: Game.net.matchLen || 0, pid: socialPid(), av: Profiles.active().avatar };
+             variant: Game.variant, match: Game.net.matchLen || 0, pid: socialPid(), av: Profiles.active().avatar, vs: 1 };
   }
 
   function protoMismatch() {
@@ -4020,7 +4137,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!Game.net || !Game.net.started || !Game.net.snap) return;
     const d = {
       room: Game.net.room, role: Game.net.role, name: Game.oppName, av: Game.net.theirAv || null, variant: Game.variant,
-      g: Game.net.g, snap: Game.net.snap, result: Game.net.result || null,
+      g: Game.net.g, gid: Game.net.gid || null, snap: Game.net.snap, result: Game.net.result || null,
       lr: Game.net.result ? Game.lastResult : null,
       matchLen: Game.net.matchLen || 0, ts: Date.now(),
     };
@@ -4072,7 +4189,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.net.matchLen = d.matchLen;
     Game.net.first = d.snap.toAct;
     startMatch(d.matchLen);
-    startOnlineGame(d.snap.me, d.snap.toAct, d.g);
+    startOnlineGame(d.snap.me, d.snap.toAct, d.g, { resume: true, gid: d.gid });
     if (d.result) {
       /* המשחק כבר הסתיים ונרשם — רק מחזירים את מסך הסיום, בלי לספור שוב */
       Game.net.result = d.result;
@@ -4253,20 +4370,56 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     startOnlineGame(WHITE, first, g);
   }
 
-  function noteRematch() {
+  /* מצב בקשת המשחק החוזר במסך הסיום: באנר לבקשה נכנסת (קבל / לא עכשיו),
+     ובקשה יוצאת מחכה עם אפשרות ביטול. בלי תפוגה — עד שעונים או יוצאים. */
+  function noteRematch(msg) {
     const n = $("#m-note");
     if (!n || !Game.net) return;
-    n.hidden = !Game.net.myRematch && !Game.net.theirRematch;
-    const next = Game.match && !matchOver() ? "להמשיך למשחק הבא" : "משחק חוזר";
-    n.textContent = Game.net.myRematch
-      ? `ממתין ל${Game.oppName}…`
-      : `${Game.oppName} רוצה ${next}`;
+    const opp = escapeHtml(Game.oppName);
+    const mid = Game.match && !matchOver();
+    const again = $("#m-again");
+    if (again) {
+      again.textContent = Game.net.myRematch ? `ממתין ל${Game.oppName}… · ביטול` : again.dataset.txt || "משחק חוזר";
+      again.classList.toggle("waiting", !!Game.net.myRematch);
+    }
+    const rq = $("#m-rq");
+    if (rq) {
+      const show = Game.net.theirRematch && !Game.net.myRematch;
+      rq.hidden = !show;
+      if (show) {
+        const r = Game.lastResult || {};
+        const ask = mid ? `${opp} מוכן למשחק הבא` : r.won ? `${opp} רוצה נקמה — מקבל?` : `${opp} רוצה עוד סיבוב — מקבל?`;
+        rq.innerHTML = `<span>${ask}</span>
+          <button class="pill-btn gold" id="m-rq-yes">${mid ? "יאללה" : "קבל"}</button>
+          <button class="pill-btn" id="m-rq-no">לא עכשיו</button>`;
+        $("#m-rq-yes").onclick = requestRematch;
+        $("#m-rq-no").onclick = declineRematch;
+      }
+    }
+    n.hidden = !msg;
+    n.textContent = msg || "";
+  }
+  function cancelRematch() {
+    if (!Game.net) return;
+    Game.net.myRematch = false;
+    netSend({ t: "rematchCancel" });
+    noteRematch("הבקשה בוטלה");
+  }
+  function declineRematch() {
+    if (!Game.net) return;
+    Game.net.theirRematch = false;
+    netSend({ t: "rematchNo" });
+    noteRematch();
   }
 
-  function startOnlineGame(myColor, first, g) {
+
+  function startOnlineGame(myColor, first, g, opt) {
+    opt = opt || {};
     Analytics.track("online_game", { variant: Game.variant, match: Game.match ? Game.match.len : 0 });
     if (Game.net) {
       Game.net.g = g;
+      /* מזהה המשחק נשמר עם המשחק: אחרי רענון באמצע לא נספור אותו פעמיים */
+      Game.net.gid = opt.gid || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
       Game.net.seq = 0;
       Game.net.snap = null;
       Game.net.result = null;
@@ -4316,21 +4469,106 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     if (Game.net) netStable(first);
     renderMatchChip();
-    if (first === myColor) {
-      Game.phase = "playerRoll";
-      updateButtons();
-      const dealMs = dealOpening();
-      status("אתה פותח" + head);
-      const g = Game.gen;
-      if (dealMs) setTimeout(() => { if (!stale(g)) armAutoRoll(); }, dealMs);
-      else armAutoRoll();
-    } else {
-      Game.phase = "remote";
-      updateButtons();
-      dealOpening();
-      status(`${Game.oppName} פותח${head}`);
-    }
+    const begin = () => {
+      if (first === myColor) {
+        Game.phase = "playerRoll";
+        updateButtons();
+        const dealMs = dealOpening();
+        status("אתה פותח" + head);
+        const g = Game.gen;
+        if (dealMs) setTimeout(() => { if (!stale(g)) armAutoRoll(); }, dealMs);
+        else armAutoRoll();
+      } else {
+        Game.phase = "remote";
+        updateButtons();
+        dealOpening();
+        status(`${Game.oppName} פותח${head}`);
+      }
+    };
+    if (opt.resume || !Game.net) return begin();
+    /* שקף הפתיחה: עד ששניהם סיימו (או שהזמן עבר) אף אחד לא מטיל */
+    Game.phase = "remote";
+    updateButtons();
+    status(`מתחילים מול ${escapeHtml(Game.oppName)}…`);
+    Vs.start({ short: g > 1, begin, myFirst: first === myColor });   // g משותף לשני הצדדים
   }
+
+  /* ---------- שקף פתיחה מול חבר ----------
+     כ-2.8 שניות לפני המשחק הראשון בחיבור, כ-1.5 לפני משחק חוזר או
+     המשחק הבא במשחקון. לחיצה בכל מקום מדלגת. כל צד מודיע "vsReady"
+     כשסיים, והמשחק מתחיל כששניהם סיימו, או אחרי 4 שניות המתנה, או
+     מיד אם היריב בגרסה ישנה שלא מכירה את השקף. */
+  const Vs = {
+    on: false, el: null, t1: 0, t2: 0, mine: false, their: false, begin: null, gen: 0, g: 0,
+    start(o) {
+      this.abort();
+      this.on = true; this.mine = this.their = false;
+      this.begin = o.begin; this.gen = Game.gen; this.g = Game.net.g;
+      const opp = Game.oppName, rec = Rival.get(opp), sn = Rival.snap(rec);
+      const zero = Object.assign({}, sn, { pf: 0, pa: 0 });
+      const M = Game.match;
+      const meta = [Game.variant === "turkish" ? "טורקי" : "רגיל",
+        M ? `משחק עד ${M.len}` : "משחק בודד",
+        M && (M.my || M.their) ? `<span dir="ltr">${M.my}–${M.their}</span> במשחקון` : ""].filter(Boolean).join(" · ");
+      const lines = [Rival.lastTxt(rec, opp), Rival.streakTxt(rec, opp)].filter(Boolean);
+      const el = document.createElement("div");
+      el.id = "vs-ov";
+      el.className = "vs-ov" + (o.short ? " short" : "") + (Fx.ok() ? "" : " calm");
+      el.setAttribute("role", "dialog");
+      el.setAttribute("aria-modal", "true");
+      el.setAttribute("aria-label", `שקף פתיחה מול ${opp}`);
+      el.innerHTML = `
+        <div class="vs-box">
+          <h2 class="vs-title" aria-live="polite">${Rival.headline(sn, o.short)}</h2>
+          <p class="vs-meta">${meta}</p>
+          <div class="vs-stage">
+            ${Rival.faceHtml(sn, opp, Game.net.theirAv || "🙋", zero)}
+            <div class="vs-mark" aria-hidden="true">VS</div>
+            ${o.short ? "" : `<div class="vs-dice" aria-hidden="true">${dieHtml(6)}${dieHtml(5, true)}</div>`}
+          </div>
+          ${Rival.dotsHtml(sn.last)}
+          ${lines.length ? `<p class="vs-lines">${lines.join(" · ")}</p>` : ""}
+          <p class="vs-foot" id="vs-foot">${o.myFirst ? "אתה פותח. מוכן?" : `${escapeHtml(opp)} פותח. מוכן?`}</p>
+          <button class="vs-skip" id="vs-skip">דלג</button>
+        </div>`;
+      document.body.appendChild(el);
+      this.el = el;
+      if (!o.short) netSend({ t: "rv", pf: sn.pf, pa: sn.pa });
+      el.addEventListener("click", () => this.done());
+      Rival.animate(el, o.short ? 250 : 650);
+      if (!o.short) setTimeout(() => { if (this.el === el) Sfx.roll(); }, 450);
+      this.t1 = setTimeout(() => this.done(), o.short ? 1500 : 2800);
+      setTimeout(() => { const b = el.querySelector("#vs-skip"); b && b.focus({ preventScroll: true }); }, 50);
+    },
+    /* הצד שלי סיים (הזמן עבר או דילוג) */
+    done() {
+      if (!this.on || this.mine) return;
+      this.mine = true;
+      clearTimeout(this.t1);
+      if (Game.net) netSend({ t: "vsReady", g: this.g });
+      if (this.their || !Game.net || !Game.net.peerVs) return this.release();
+      const f = this.el && this.el.querySelector("#vs-foot");
+      if (f) f.textContent = `ממתין ל${Game.oppName}…`;
+      this.t2 = setTimeout(() => this.release(), 4000);
+    },
+    theirs() {
+      this.their = true;
+      if (this.mine) this.release();
+    },
+    /* סוגר ומתחיל את המשחק — פעם אחת, ורק אם עדיין באותו משחק */
+    release() {
+      if (!this.on) return;
+      const begin = this.begin, gen = this.gen;
+      this.abort();
+      if (begin && gen === Game.gen && Game.mode === "online") begin();
+    },
+    abort() {
+      clearTimeout(this.t1); clearTimeout(this.t2);
+      this.on = false; this.begin = null;
+      const el = this.el; this.el = null;
+      if (el) { el.classList.add("out"); setTimeout(() => el.remove(), 220); }
+    },
+  };
 
   function setOpponentLabel(name, av) {
     $("#strip-ai .nm").textContent = name;
@@ -4390,7 +4628,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       let tries = 0;
       const announce = () => {
         if (!Game.net || Game.net.started) { clearInterval(Game.net && Game.net.helloTimer); return; }
-        if (Game.net.tr.isOpen()) netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid(), av: Profiles.active().avatar });
+        if (Game.net.tr.isOpen()) netSend({ t: "hello", v: NET_PROTO, name: myName(), pid: socialPid(), av: Profiles.active().avatar, vs: 1 });
         if (++tries === 6) $("#join-status").textContent = "אין תשובה — בדקו את הקוד, או שהחבר יפתח את החדר מחדש";
       };
       announce();
@@ -4482,11 +4720,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const fr = names.filter(n => !real.has(n)).sort((a, b) => (last[b] || 0) - (last[a] || 0));
     $("#friends-hist-title").hidden = !fr.length;
     $("#friends-list").innerHTML = fr.map(n => {
-      const pt = recPts(Stats.d.vs[n]);
-      return `<li>
+      const rec = Stats.d.vs[n];
+      return `<li class="${Rival.hot(rec) ? "rv-hot" : ""}">
           <span class="fr-av" aria-hidden="true">${escapeHtml([...n][0] || "?")}</span>
-          <span class="fr-txt">${escapeHtml(n)}<small><span dir="ltr">${pt.pf}-${pt.pa}</span> נק׳${last[n] ? ` · ${ago(last[n])}` : ""}</small></span>
-          <button class="pill-btn gold fr-inv" data-name="${escapeHtml(n)}">הזמן</button></li>`;
+          <button class="fr-txt fr-open" data-open="${escapeHtml(n)}" aria-label="היריבות מול ${escapeHtml(n)}">${escapeHtml(n)}<small>${last[n] ? ago(last[n]) : ""}</small>${Rival.lineHtml(rec, n)}</button>
+          <button class="pill-btn gold fr-inv" data-name="${escapeHtml(n)}">${Rival.cta(rec)}</button></li>`;
     }).join("");
   }
 
@@ -4495,8 +4733,43 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
      החדר נפתח ברשת */
   $("#friends-list").onclick = e => {
     const b = e.target.closest(".fr-inv");
-    if (b) shareInviteTo(b.dataset.name);
+    if (b) return shareInviteTo(b.dataset.name);
+    const o = e.target.closest("[data-open]");
+    if (o) openRivalCard(o.dataset.open, null, () => shareInviteTo(o.dataset.open));
   };
+
+  /* כרטיס יריבות קצר: מאזן, 5 אחרונים, שיאים, מארסים והיסטוריה אחרונה */
+  function openRivalCard(name, av, onInvite) {
+    const rec = Rival.get(name);
+    const s = Rival.snap(rec);
+    const n = s.n;
+    const T = { w: "ניצחת", l: `${escapeHtml(name)} ניצח`, d: "תיקו" };
+    const hist = rec && rec.last ? rec.last.slice(-5).reverse().map(e => `<li class="${e.r}">
+        <span>${T[e.r]}${e.m ? ` <span dir="ltr">${e.r === "l" ? `${e.m[1]}–${e.m[0]}` : `${e.m[0]}–${e.m[1]}`}</span>`
+          : e.k >= 3 ? " · מארס טורקי" : e.k === 2 ? " · מארס" : ""}${e.q ? " · פרישה" : ""}</span>
+        <small>${e.r === "d" ? "" : `${e.r === "w" ? "+" : "−"}${e.p} נק׳ · `}${ago(e.t)}</small></li>`).join("") : "";
+    showModal(`
+      <div class="rv-card">
+        ${Rival.faceHtml(s, name, av || "🙋")}
+        ${n ? `${Rival.dotsHtml(s.last)}
+        <p class="rv-line-big">${[Rival.lastTxt(rec, name), Rival.streakTxt(rec, name)].filter(Boolean).join(" · ")}</p>
+        <div class="rv-facts">
+          <div><b dir="ltr">${rec.w || 0}–${rec.l || 0}</b><small>משחקים${rec.d ? ` · ${rec.d} תיקו` : ""}</small></div>
+          <div><b>${rec.bw || 0}</b><small>שיא רצף שלך</small></div>
+          <div><b>${rec.bl || 0}</b><small>שיא רצף שלו</small></div>
+          <div><b dir="ltr">${rec.gw || 0}–${rec.gl || 0}</b><small>מארסים</small></div>
+        </div>
+        ${hist ? `<h4 class="rv-h">אחרונים</h4><ul class="rv-hist">${hist}</ul>` : ""}
+        <p class="rv-local">המאזן נשמר במכשיר הזה ומחושב מהמשחקים שלך מולו</p>`
+        : `<p class="rv-line-big">עוד לא שיחקתם. המשחק הראשון פותח את היריבות.</p>`}
+      </div>
+      <div class="actions">
+        <button class="pill-btn wide gold" id="m-rv-go">${Rival.cta(rec)}</button>
+        <button class="pill-btn wide" id="m-rv-close">סגור</button>
+      </div>`);
+    $("#m-rv-go").onclick = () => { hideModal(); onInvite && onInvite(); };
+    $("#m-rv-close").onclick = hideModal;
+  }
   /* name — למי ההזמנה (לטקסט בלבד); בלי שם, הזמנה כללית */
   function shareInviteTo(name) {
     const code = makeRoomCode();
@@ -4642,17 +4915,20 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#s-code").textContent = me.code;
 
     const rank = f => { const p = Social.presence(f.id); return p === "idle" ? 0 : p === "playing" ? 1 : 2; };
+    /* בתוך אותו מצב נוכחות: יריבות צמודה ופעילה קודם */
+    const hot = f => Rival.hot(Rival.get(f.name)) ? 0 : 1;
     const list = Social.friends().slice().sort((a, b) =>
-      rank(a) - rank(b) || (Date.parse(b.last_seen || 0) - Date.parse(a.last_seen || 0)));
+      rank(a) - rank(b) || hot(a) - hot(b) || (Date.parse(b.last_seen || 0) - Date.parse(a.last_seen || 0)));
     $("#sfriends-empty").hidden = list.length > 0;
     const nOn = list.filter(f => Social.presence(f.id)).length;
     $("#sf-count").textContent = !list.length ? "" : nOn ? `· ${nOn} ${nOn === 1 ? "מחובר" : "מחוברים"} עכשיו` : `· ${list.length}`;
     $("#sfriends").innerHTML = list.map(f => {
       const st = presenceText(f);
-      return `<li data-id="${escapeHtml(f.id)}" class="${st.cls}">
+      const rec = Rival.get(f.name);
+      return `<li data-id="${escapeHtml(f.id)}" class="${st.cls}${Rival.hot(rec) ? " rv-hot" : ""}">
           <span class="fr-av sf-av" aria-hidden="true">${avatarHtml(f.avatar)}<i class="sf-dot ${st.cls}"></i></span>
-          <span class="fr-txt">${escapeHtml(f.name)}<small class="sf-st ${st.cls}">${st.txt}</small></span>
-          <button class="pill-btn gold fr-inv" data-sinv>הזמן</button>
+          <button class="fr-txt fr-open" data-sopen aria-label="היריבות מול ${escapeHtml(f.name)}">${escapeHtml(f.name)}<small class="sf-st ${st.cls}">${st.txt}</small>${Rival.lineHtml(rec, f.name)}</button>
+          <button class="pill-btn gold fr-inv" data-sinv>${Rival.cta(rec)}</button>
           <button class="sf-more" data-sdel aria-label="הסר את ${escapeHtml(f.name)} מהחברים">⋯</button></li>`;
     }).join("");
     renderNotifCard();
@@ -4833,6 +5109,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const f = Social.friends().find(x => x.id === li.dataset.id);
     if (!f) return;
     if (e.target.closest("[data-sinv]")) { inviteFriend(f); return; }
+    if (e.target.closest("[data-sopen]")) { openRivalCard(f.name, f.avatar, () => inviteFriend(f)); return; }
     const del = e.target.closest("[data-sdel]");
     if (del) inlineConfirm(li, `להסיר את ${escapeHtml(f.name)} מהחברים?`, () => {
       Social.removeFriend(f.id).catch(() => snack("ההסרה נכשלה — נסה שוב"));
@@ -5796,6 +6073,138 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     pa: r.pa != null ? r.pa : (r.l || 0),
   });
 
+  /* ---------- יריבות מול חבר ----------
+     הכול נשמר מקומית, מנקודת המבט שלי: מאזן הנקודות (מארס = 2, מארס
+     טורקי = 3, כפול הקובייה), התוצאות האחרונות, הרצף והשיאים. כל משחק
+     נספר פעם אחת לפי המזהה שלו, גם אחרי רענון או חזרה למסך הסיום. */
+  const Rival = {
+    get(name) { return (Stats.d.vs || {})[name] || null; },
+    snap(rec) {
+      const pt = rec ? recPts(rec) : { pf: 0, pa: 0 };
+      return { pf: pt.pf, pa: pt.pa, st: (rec && rec.st) || 0,
+               last: rec && rec.last ? rec.last.slice(-5) : [],
+               n: rec ? (rec.w || 0) + (rec.l || 0) + (rec.d || 0) : 0 };
+    },
+    record(res, points, kind, reason) {
+      const vs = Stats.d.vs || (Stats.d.vs = {});
+      const rec = vs[Game.oppName] || (vs[Game.oppName] = { w: 0, l: 0, d: 0, pf: 0, pa: 0 });
+      if (rec.pf == null) rec.pf = rec.w || 0;   // המרה ממאזן ישן שספר רק משחקים
+      if (rec.pa == null) rec.pa = rec.l || 0;
+      const gid = Game.net && Game.net.gid;
+      if (gid && rec.gk === gid) return { before: rec.gb || Rival.snap(rec), after: Rival.snap(rec), counted: false };
+      const before = Rival.snap(rec);
+      if (res === "w") { rec.w++; rec.pf += points; if (kind >= 2) rec.gw = (rec.gw || 0) + 1; }
+      else if (res === "l") { rec.l++; rec.pa += points; if (kind >= 2) rec.gl = (rec.gl || 0) + 1; }
+      else rec.d = (rec.d || 0) + 1;
+      const st = rec.st || 0;
+      rec.st = res === "w" ? Math.max(0, st) + 1 : res === "l" ? Math.min(0, st) - 1 : 0;
+      rec.bw = Math.max(rec.bw || 0, rec.st);
+      rec.bl = Math.max(rec.bl || 0, -rec.st);
+      const e = { r: res, p: points, k: kind || 0, t: Date.now() };
+      if (reason === "resign" || reason === "abandon") e.q = 1;
+      if (Game.match && res !== "d") {
+        const my = Game.match.my + (res === "w" ? points : 0), th = Game.match.their + (res === "l" ? points : 0);
+        if (my >= Game.match.len || th >= Game.match.len) e.m = [my, th];   // סוף משחקון: הניקוד שלו
+      }
+      rec.last = (rec.last || []).concat(e).slice(-20);
+      rec.t = e.t; rec.gk = gid || null; rec.gb = before;
+      Stats.save();
+      return { before, after: Rival.snap(rec), counted: true };
+    },
+    /* "בפעם האחרונה: ניצחת 5–3" / "דנה לקחה את האחרון" */
+    lastTxt(rec, opp) {
+      const e = rec && rec.last && rec.last[rec.last.length - 1];
+      if (!e) return "";
+      const sc = e.m ? ` <span dir="ltr">${e.r === "w" ? `${e.m[0]}–${e.m[1]}` : `${e.m[1]}–${e.m[0]}`}</span>`
+        : e.k >= 3 ? " במארס טורקי" : e.k === 2 ? " במארס" : "";
+      return e.r === "d" ? "בפעם האחרונה: תיקו"
+        : e.r === "w" ? `בפעם האחרונה: ניצחת${sc}` : `${escapeHtml(opp)} לקח את האחרון${sc}`;
+    },
+    streakTxt(rec, opp) {
+      const st = (rec && rec.st) || 0;
+      return st >= 2 ? `${st} ניצחונות רצופים שלך` : st <= -2 ? `${escapeHtml(opp)} ברצף של ${-st} עליך` : "";
+    },
+    /* כותרת לפי ההקשר. again = משחק חוזר או המשחק הבא במשחקון */
+    headline(s, again) {
+      const lastE = s.last[s.last.length - 1];
+      if (again) return lastE && lastE.r === "l" ? "נקמה מיידית?" : "סיבוב נוסף";
+      const d = s.pf - s.pa;
+      if (!s.n) return "יריבות חדשה מתחילה";
+      if (s.st <= -3) return "אפשר בכלל לעצור אותו?";
+      if (lastE && lastE.r === "l") return "זמן לנקמה?";
+      if (d === 0) return "הכול פתוח. מי שובר שוויון?";
+      if (d > 0) return "הוא בא לקחת לך את הכתר";
+      return d === -1 ? "עוד ניצחון אחד וזה שוויון" : "צמצם את הפער";
+    },
+    dotsHtml(last, fresh) {
+      if (!last.length) return "";
+      const T = { w: "ניצחון", l: "הפסד", d: "תיקו" };
+      return `<div class="rv-dots" role="img" aria-label="תוצאות אחרונות: ${last.map(e => T[e.r]).join(", ")}">${
+        last.map((e, i) => `<i class="rv-dot ${e.r}${fresh && i === last.length - 1 ? " fresh" : ""}">${e.r === "w" ? "נ" : e.r === "l" ? "ה" : "ת"}</i>`).join("")}</div>`;
+    },
+    share(s) { return s.pf + s.pa ? Math.round(100 * s.pf / (s.pf + s.pa)) : 50; },
+    /* יריבות צמודה ופעילה: הפרש של עד 2 נקודות ומפגש בשבועיים האחרונים */
+    hot(rec) {
+      if (!rec || !rec.t) return false;
+      const pt = recPts(rec);
+      return Math.abs(pt.pf - pt.pa) <= 2 && Date.now() - rec.t < 14 * 86400e3;
+    },
+    cta(rec) {
+      const e = rec && rec.last && rec.last[rec.last.length - 1];
+      return e && e.r === "l" ? "נקמה" : rec ? "אתגר" : "הזמן";
+    },
+    /* שורה ברשימת החברים: מי מחזיק בכתר, תוצאה אחרונה ורצף */
+    lineHtml(rec, opp) {
+      if (!rec) return "";
+      const pt = recPts(rec);
+      const d = pt.pf - pt.pa;
+      const crown = d > 0 ? "👑 אתה מוביל" : d < 0 ? `👑 ${escapeHtml(opp)} מוביל` : "שוויון";
+      const e = rec.last && rec.last[rec.last.length - 1];
+      const st = rec.st || 0;
+      const bits = [`${crown} <b dir="ltr">${pt.pf}–${pt.pa}</b>`];
+      if (Math.abs(st) >= 2) bits.push(st > 0 ? `${st} ברצף שלך` : `${-st} ברצף שלו`);
+      else if (e) bits.push(e.r === "w" ? "ניצחת אחרון" : e.r === "l" ? "הפסדת אחרון" : "תיקו אחרון");
+      return `<small class="rv-row">${bits.join(" · ")}</small>`;
+    },
+    /* הפנים של היריבות: שני אווטארים, מאזן גדול, פס ונקודות. from = מצב
+       קודם שממנו מונפשים המספרים והפס (במסך הסיום) */
+    faceHtml(s, opp, oppAv, from) {
+      const lead = s.pf > s.pa ? "me" : s.pa > s.pf ? "them" : "";
+      const f = from || s;
+      const me = Profiles.active();
+      return `<div class="rv-face">
+          <div class="rv-side me${lead === "me" ? " lead" : ""}"><span class="rv-crown" aria-hidden="true">👑</span>
+            <span class="rv-av">${avatarHtml(me.avatar)}</span><b class="rv-nm">${escapeHtml(me.name)}</b></div>
+          <div class="rv-mid"><div class="rv-score" aria-label="מאזן נקודות: ${s.pf} שלך, ${s.pa} של ${escapeHtml(opp)}">
+              <span class="rv-n" data-to="${s.pf}">${f.pf}</span><span class="rv-dash" aria-hidden="true">—</span><span class="rv-n" data-to="${s.pa}">${f.pa}</span></div>
+            <small>מאזן נקודות</small></div>
+          <div class="rv-side them${lead === "them" ? " lead" : ""}"><span class="rv-crown" aria-hidden="true">👑</span>
+            <span class="rv-av">${avatarHtml(oppAv)}</span><b class="rv-nm">${escapeHtml(opp)}</b></div>
+        </div>
+        <div class="rv-bar" aria-hidden="true"><i style="width:${Rival.share(f)}%" data-to="${Rival.share(s)}"></i></div>`;
+    },
+    /* מונה עולה למספרים ופס שזז אל הערך החדש */
+    animate(root, delay) {
+      if (!root) return;
+      const calm = !Fx.ok();
+      setTimeout(() => {
+        root.querySelectorAll(".rv-n[data-to]").forEach(el => {
+          const a = +el.textContent, b = +el.dataset.to;
+          if (a === b) return;
+          if (calm) { el.textContent = b; return; }
+          const t0 = performance.now(), dur = 600;
+          const step = now => {
+            const k = Math.min(1, (now - t0) / dur);
+            el.textContent = Math.round(a + (b - a) * k);
+            if (k < 1) requestAnimationFrame(step); else el.classList.add("bump");
+          };
+          requestAnimationFrame(step);
+        });
+        root.querySelectorAll(".rv-bar i[data-to]").forEach(el => { el.style.width = el.dataset.to + "%"; });
+      }, calm ? 0 : delay || 0);
+    },
+  };
+
   /* המאזן הוא קיצור למשחק חוזר מול אותו חבר: חבר רשום מקבל הזמנה עם
      התראה, אחר — קישור. בלי יריבים — הזמנה כללית בקישור. */
   $("#home-rivals").onclick = () => {
@@ -6650,7 +7059,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   window.__bg = {
-    Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, render, newGame, playerRoll, aiTurn, endPlayerTurn,
+    Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
     updateButtons, gameOver, showStatsModal, showScreen, startGame, fitBoard,
     startTimer, stopTimer, resign, requestRematch,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,
