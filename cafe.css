@@ -1883,3 +1883,23 @@ body[data-board="mono"] #board{border-radius:14px} body[data-board="mono"] .poin
   #gam-strip { padding: 4px 8px; gap: 8px; }
   .gam-badge { width: 36px; height: 36px; } #gam-pct { font-size: .8rem; }
 }
+
+/* ==========================================================================
+   בחירת רמה: הכול נכנס במסך אחד, בלי גלילה, גם בספארי עם הסרגלים
+   ========================================================================== */
+#level-backdrop .sheet { padding-top: 8px; }
+#level-backdrop .sheet h3 { font-size: 1.55rem; margin: 10px 0 7px; }
+#level-backdrop .sheet .grabber + h3 { margin-top: 4px; }
+#level-backdrop .seg button { padding-top: 9px; padding-bottom: 9px; }
+#level-backdrop .seg-note { margin: 5px 2px 2px; font-size: .76rem; }
+#level-backdrop .seg-note:empty { display: none; }
+#level-backdrop .lvl-cards { gap: 7px; }
+#level-backdrop .lvl-card { min-height: 0; padding: 9px 14px; gap: 1px 12px; }
+#level-backdrop .lvl-name { font-size: 1.02rem; }
+#level-backdrop .lvl-desc { font-size: .78rem; line-height: 1.3; }
+#level-backdrop .lvl-dots { width: 30px; height: 44px; }
+#level-backdrop .lvl-dots i { width: 30px; height: 30px; }
+#level-backdrop .lvl-dots { height: 46px; }
+#level-backdrop .lvl-dots i:nth-child(2) { bottom: 5px; }
+#level-backdrop .lvl-dots i:nth-child(3) { bottom: 10px; }
+#level-backdrop .lvl-dots i:nth-child(4) { bottom: 15px; }
