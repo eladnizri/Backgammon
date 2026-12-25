@@ -1270,7 +1270,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* ---------- זרימת המשחק ---------- */
 
   function newGame(opts = {}) {
-    if (Game.mode !== "cpu" || Game.histView) return;
+    if (Game.mode !== "cpu") return;
     cpuClear();                            // משחק חדש מחליף את השמור
     beginMatchGame();
     renderMatchChip();
@@ -2800,7 +2800,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
     status(won ? "ניצחת!" : `${Game.oppName} ניצח`);
     if (cpuSaveable()) cpuClear();
-    History.record();
     showGameOverModal();
     if (CoachOnboard.needed()) setTimeout(() => CoachOnboard.start(), 600);
   }
@@ -2884,7 +2883,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <p class="h2h-games" dir="ltr">${r.rec.w}–${r.rec.l} משחקים</p>`; })() : ""}
       ${matchBoardHtml(r)}
       ${r.online ? `<div id="m-rq" class="rq-banner" role="alert" hidden></div>` : ""}
-      ${comp ? battleHtml(r) : ""}
+      ${comp ? battleHtml(r) : momentHtml(r)}
       ${r.online ? pushAskHtml() : ""}
       ${coachCompareHtml()}
       ${r.online ? (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : "")
@@ -2894,7 +2893,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <button class="pill-btn wide" id="${comp ? "m-share" : "m-home"}">${comp ? "שתף תוצאה" : r.online ? "יציאה ללובי" : "מסך הבית"}</button>
       </div>
       <div class="actions">
-        <button class="pill-btn wide" id="m-replay">צפה במשחק</button>
         <button class="pill-btn wide" id="${comp ? "m-home" : "m-share"}">${comp ? "חזרה לבית" : "שתף"}</button>
       </div>
       <p class="note" id="m-note" hidden></p>`);
@@ -2905,7 +2903,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     };
     $("#m-home").onclick = goHome;
     if (r.online) noteRematch();
-    $("#m-replay").onclick = enterReplay;
     $("#m-share").onclick = shareSummary;
     const tp = $("#m-turn");
     if (tp) tp.onclick = () => { const i = +tp.dataset.i; enterReplay(); replayGoto(i); };
@@ -2974,17 +2971,22 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function battleHtml(r) {
     const bt = r.bt || battleData();
     const hits = bt.hits, off = bt.off, worst = bt.worst;
-    const wi = worst && Game.log[worst.i] ? worst.i : -1;    // אחרי רענון אין יומן — בלי כפתור
     const rows = [["הכאות", hits.me, hits.them]];
     if (off) rows.push(["חיילים בחוץ", off.me, off.them]);
     return `<div class="battle">
         <div class="bt-head"><span>אתה</span><span>קרב</span><span>${escapeHtml(Game.oppName)}</span></div>
         ${rows.map(([k, x, y]) => `<div class="bt-row"><b class="${x > y ? "lead" : ""}">${x}</b><span>${k}</span><b class="${y > x ? "lead" : ""}">${y}</b></div>`).join("")}
-        ${worst && wi >= 0 ? `<button class="bt-turn" id="m-turn" data-i="${wi}">
-            <span>${r.won ? "הטעות שלך שלא עלתה ביוקר" : "איפה זה התהפך"}: תור ${worst.turn}, <span dir="ltr">${worst.dice[0]}-${worst.dice[1]}</span> · ציון ${worst.score}</span>
-            <b>צפה ברגע ›</b></button>`
-          : `<p class="bt-clean">${r.sum && r.sum.count ? "בלי טעויות גדולות במשחק הזה" : ""}</p>`}
+        ${momentHtml(r, bt) || `<p class="bt-clean">${r.sum && r.sum.count ? "בלי טעויות גדולות במשחק הזה" : ""}</p>`}
       </div>`;
+  }
+  /* "צפה ברגע": קפיצה ישר לטעות הגדולה במשחק, עם המאמן. זו הדרך היחידה
+     לחזור למהלך אחרי המשחק (צפייה במשחק המלא הוסרה) */
+  function momentHtml(r, bt) {
+    const worst = (bt || r.bt || battleData()).worst;
+    if (!worst || !Game.log[worst.i]) return "";      // אחרי רענון אין יומן — בלי כפתור
+    return `<button class="bt-turn" id="m-turn" data-i="${worst.i}">
+            <span>${r.won ? "הטעות שלך שלא עלתה ביוקר" : "איפה זה התהפך"}: תור ${worst.turn}, <span dir="ltr">${worst.dice[0]}-${worst.dice[1]}</span> · ציון ${worst.score}</span>
+            <b>צפה ברגע ›</b></button>`;
   }
 
   /* אחרי משחק מול חבר — הרגע שבו התראות שוות משהו. כפתור שמפעיל ישר
@@ -3449,7 +3451,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.replay = null;
     $("#replay-bar").hidden = true;
     $("#dock").hidden = false;
-    if (Game.histView) { closeHistoryGame(); return; }
     Game.phase = "over";
     Game.view = Game.state;
     Game.dice = [];
@@ -3625,7 +3626,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       netPing();
     }
     status("תיקו 🤝");
-    History.record();
     showGameOverModal();
   }
 
@@ -4063,7 +4063,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
      או סגירת האפליקציה לא מאבדות אותו — "חזור למשחק" במסך הבית ממשיך. */
   const CPU_KEY = "shesh-besh-cpu-v1";
   const cpuSaveable = () => Game.mode === "cpu" && !Game.academy && !Game.daily && !Game.challenge &&
-    !Game.histView && !Tutorial.active && !!Game.state;
+    !Tutorial.active && !!Game.state;
 
   function cpuSave(toAct, dice) {
     if (!cpuSaveable()) return;
@@ -5868,7 +5868,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* עוזב את המשחק הנוכחי: מבטל טיימרים תלויים כדי שהמחשב לא ימשיך לשחק ברקע */
   function goHome() {
-    if (Game.histView) leaveHistory();
     Game.gen++;
     stopTimer();
     clearTimeout(Game.rollTimer);
@@ -6381,166 +6380,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => showScreen("home"));
 
-  /* ---------- היסטוריית משחקים ----------
-     20 המשחקים האחרונים של כל שחקן נשמרים במכשיר, עם כל התורות והציונים,
-     כדי שאפשר יהיה לחזור למשחק ישן ולצפות בו עם המאמן. נשמר במפתח נפרד
-     מהפרופיל, כי הפרופיל נכתב בכל תור. */
-  const History = {
-    MAX: 20,
-    key() { return "shesh-besh-history-" + Profiles.active().id; },
-    list() {
-      try { const l = JSON.parse(localStorage.getItem(this.key())); return Array.isArray(l) ? l : []; }
-      catch (_) { return []; }
-    },
-    write(l) {
-      if (!l.length) { try { localStorage.removeItem(this.key()); } catch (_) {} return; }
-      /* אם האחסון מלא — מוותרים על המשחקים הישנים עד שזה נכנס */
-      while (l.length) {
-        try { localStorage.setItem(this.key(), JSON.stringify(l)); return; }
-        catch (_) { l.pop(); }
-      }
-    },
-    packRating(r) {
-      if (!r) return null;
-      return { s: r.score, f: r.forced ? 1 : 0, g: r.grade && r.grade.cls, gl: r.grade && r.grade.label,
-               x: r.explanation, b: r.bestMoves || null, bm: r.bestIsMine ? 1 : 0 };
-    },
-    record() {
-      const r = Game.lastResult;
-      if (!r || !Game.log.length || Game.academy || Game.daily || Game.challenge) return;
-      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-      let prev = null;
-      const log = Game.log.map(e => {
-        const o = { c: e.color, d: e.dice, m: e.moves, a: e.after, w: e.mine ? 1 : 0, r: this.packRating(e.rating) };
-        if (!prev || !same(prev, e.before)) o.bf = e.before;   // אחרי החלפת צדדים בטורקי
-        prev = e.after;
-        return o;
-      });
-      const l = this.list();
-      l.unshift({
-        ts: Date.now(), opp: Game.oppName, oa: Game.oppAv || "🤖",
-        mode: Game.mode, level: Game.level, variant: Game.variant, me: Game.me,
-        won: !!r.won, draw: !!r.draw, pts: r.points || 0, kind: r.kindTxt,
-        avg: r.sum && r.sum.count ? r.sum.avg : null, match: r.match ? r.match.len : 0,
-        log,
-      });
-      if (l.length > this.MAX) l.length = this.MAX;
-      this.write(l);
-    },
-    unpack(rec) {
-      let prev = null;
-      return rec.log.map(o => {
-        const before = o.bf || prev;
-        prev = o.a;
-        const e = { color: o.c, dice: o.d, moves: o.m, before, after: o.a, mine: !!o.w, rating: null };
-        if (o.r) e.rating = {
-          score: o.r.s, forced: !!o.r.f, grade: { cls: o.r.g, label: o.r.gl }, explanation: o.r.x,
-          bestMoves: o.r.b, bestIsMine: !!o.r.bm, before, myMoves: o.m, myAfter: o.a, color: o.c, dice: o.d,
-        };
-        return e;
-      });
-    },
-  };
-
-  function historyWhen(ts) {
-    const d = new Date(ts), now = new Date();
-    const hm = d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
-    if (d.toDateString() === now.toDateString()) return "היום " + hm;
-    const y = new Date(now); y.setDate(now.getDate() - 1);
-    if (d.toDateString() === y.toDateString()) return "אתמול " + hm;
-    return d.toLocaleDateString("he-IL", { day: "numeric", month: "numeric" }) + " " + hm;
-  }
-
-  function historySectionHtml() {
-    const l = History.list();
-    if (!l.length) return "";
-    const row = (h, i) => {
-      const res = h.draw ? "תיקו" : h.won ? `ניצחת · ${h.pts} נק׳` : `הפסדת · ${h.pts} נק׳`;
-      const cls = h.draw ? "" : h.won ? "lead" : "trail";
-      const what = h.mode === "online" ? `מול ${escapeHtml(h.opp)}` : `מול המחשב · ${LEVEL_NAME[h.level] || ""}`;
-      return `<button class="hist-row" data-hist="${i}">
-          <span class="hist-avg ${h.avg == null ? "none" : ""}">${h.avg == null ? "—" : h.avg}</span>
-          <span class="hist-main"><b>${what}${h.variant === "turkish" ? " · טורקי" : ""}</b><small>${historyWhen(h.ts)} · ${h.log.length} תורות</small></span>
-          <span class="hist-res ${cls}">${res}</span>
-        </button>`;
-    };
-    const first = l.slice(0, 5).map(row).join("");
-    const rest = l.slice(5).map((h, i) => row(h, i + 5)).join("");
-    return `<div class="stat-sec">
-        <h4>המשחקים האחרונים · הקש לצפייה עם המאמן</h4>
-        <div class="hist-list">${first}</div>
-        ${rest ? `<details class="hist-more"><summary>עוד ${l.length - 5} משחקים</summary><div class="hist-list">${rest}</div></details>` : ""}
-      </div>`;
-  }
-
-  function bindHistoryRows(host) {
-    host.querySelectorAll("[data-hist]").forEach(b => {
-      b.onclick = () => {
-        const busy = !["idle", "over"].includes(Game.phase);
-        if (busy && Game.mode === "online" && Game.net) { snack("קודם סיים את המשחק מול החבר"); return; }
-        if (busy) inlineConfirm(b, "המשחק הנוכחי ייסגר. להמשיך?", () => openHistoryGame(+b.dataset.hist));
-        else openHistoryGame(+b.dataset.hist);
-      };
-    });
-  }
-
-  function openHistoryGame(i) {
-    const rec = History.list()[i];
-    if (!rec || !rec.log || !rec.log.length) return;
-    Analytics.track("history_opened", { mode: rec.mode });
-    netTeardown();
-    Game.gen++;
-    stopTimer();
-    clearTimeout(Game.rollTimer);
-    hideToast();
-    Game.mode = rec.mode === "online" ? "history" : "cpu";
-    Game.silentCoach = false; showTheirLiveCoach(false);
-    Game.variant = rec.variant === "turkish" ? "turkish" : "regular"; setEngineVariant(Game.variant);
-    Game.level = rec.level || "medium";
-    Game.me = rec.me || WHITE;
-    Game.oppName = rec.opp || "יריב";
-    Game.match = null; renderMatchChip();
-    Game.challenge = Game.academy = Game.daily = null;
-    Game.cube = 1; Game.cubeOwner = 0;
-    Game.log = History.unpack(rec);
-    Game.ratings = Game.log.map(e => e.rating).filter(Boolean);
-    Game.state = Game.view = Game.log[Game.log.length - 1].after;
-    Game.histView = true;
-    Game.lastResult = null;
-    layoutPoints(); applyStripColors();
-    setOpponentLabel(rec.opp || "יריב", rec.oa || "🤖");
-    setMeLabel();
-    $("#net-warn").hidden = true;
-    $("#emoji-btn").hidden = true;
-    $("#title-level").textContent = "צפייה במשחק";
-    updateWinBar(); updateGammonStrip(0);
-    showScreen("game");
-    Game.phase = "over";
-    enterReplay();
-  }
-
-  /* יציאה מצפייה במשחק שמור: מחזירים את כל מה שהצפייה שינתה — כולל שם
-     היריב, כדי שמשחק הבא מול המחשב לא יוצג בשם של חבר מהמשחק השמור */
-  function leaveHistory() {
-    if (Game.replay && Game.replay.timer) clearInterval(Game.replay.timer);
-    Game.replay = null;
-    Game.histView = false;
-    Game.coachFromReplay = null;
-    Game.phase = "idle";
-    Game.log = []; Game.ratings = [];
-    Game.mode = "cpu";
-    Game.dice = [];
-    Game.oppName = "המחשב";
-    setOpponentLabel("מחשב", "🤖");
-    $("#replay-bar").hidden = true;
-    $("#coach-bar").hidden = true;
-    $("#dock").hidden = false;
-  }
-
-  function closeHistoryGame() {
-    leaveHistory();
-    showScreen("stats");
-  }
+  /* היסטוריית המשחקים (צפייה במשחק ישן) הוסרה — מנקים את מה שנשמר במכשיר */
+  try { Object.keys(localStorage).filter(k => k.startsWith("shesh-besh-history-")).forEach(k => localStorage.removeItem(k)); } catch (_) {}
 
   /* ---------- מסך הסטטיסטיקות ---------- */
 
@@ -6694,12 +6535,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     const me = Profiles.active();
     host.innerHTML = `<div class="stats-who"><span class="stats-av${AV[me.avatar] ? " drawn" : ""}">${avatarHtml(me.avatar)}</span><b>${escapeHtml(me.name)}</b></div>` +
-      historySectionHtml() + html;
-    bindHistoryRows(host);
+      html;
     $("#stats-reset").onclick = () => {
-      inlineConfirm($("#stats-reset"), "לאפס את כל הסטטיסטיקות והמשחקים השמורים?", () => {
+      inlineConfirm($("#stats-reset"), "לאפס את כל הסטטיסטיקות?", () => {
         Stats.reset();
-        History.write([]);
         renderStatsScreen();
       });
     };
@@ -6722,8 +6561,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     /* "פרוש" רק במשחק פעיל; "משחק חדש" רק מול המחשב — מול חבר הוא היה
        זהה ל"מסך הבית" */
     /* בצפייה במשחק שמור אין משחק פעיל — לא "משחק חדש" ולא "פרוש" */
-    const inGame = Game.phase !== "idle" && !Game.histView;
-    $("#sheet-new").hidden = Game.mode !== "cpu" || !!Game.histView;
+    const inGame = Game.phase !== "idle";
+    $("#sheet-new").hidden = Game.mode !== "cpu";
     $("#sheet-resign").hidden = !inGame;
     setSheetMode(mode);
     $("#sheet-backdrop").hidden = false;
