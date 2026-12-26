@@ -16,6 +16,10 @@
 <meta name="twitter:description" content="משחק השש-בש הטוב ביותר — עם מאמן אישי שמדרג כל מהלך.">
 <meta name="twitter:image" content="https://6besh.site/og-image.png">
 <link rel="canonical" href="https://6besh.site/">
+<!-- מדיניות תוכן: סקריפטים רק מהאתר עצמו, וחיבור רשת רק לשרת שלנו.
+     גם אם שם או הודעה זדוניים יחמקו איכשהו לדף, הדפדפן לא יריץ קוד
+     מוזרק ולא ישלח נתונים לשום מקום אחר -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://gytxwjlicawlfdehszil.supabase.co wss://gytxwjlicawlfdehszil.supabase.co; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -683,9 +687,6 @@
 <script src="js/gammon-odds.js"></script>
 <script src="js/academy-levels.js"></script>
 <script src="js/daily-levels.js"></script>
-<!-- ספריית החיבור הישיר. אם היא לא נטענת (אופליין) המשחק המקוון נופל
-     למצב מקומי, וכל השאר ממשיך לעבוד כרגיל. -->
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1/dist/peerjs.min.js"></script>
 <script src="js/net.js"></script>
 <script src="js/social.js"></script>
 <script src="js/app.js"></script>

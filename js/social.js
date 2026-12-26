@@ -35,6 +35,21 @@ const Social = (() => {
   const T_PRES = "realtime:bg-presence";
   const tInbox = id => "realtime:bg-inbox-" + id;
 
+  /* בערוץ הנוכחות כולם רואים את כולם, ולכן לא מפרסמים שם את המזהה
+     עצמו (איתו אפשר לפנות לשחקן) אלא גיבוב שלו. חבר מכיר את המזהה שלי
+     ומחשב את אותו גיבוב; זר רואה רק מחרוזת שאי אפשר לפנות אליה */
+  const presKey = new Map();   // id -> גיבוב
+  async function hashId(id) {
+    if (presKey.has(id)) return presKey.get(id);
+    let h = id;
+    try {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("6besh-presence:" + id));
+      h = "p" + [...new Uint8Array(buf)].slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
+    } catch (_) {}
+    presKey.set(id, h);
+    return h;
+  }
+
   const on = (ev, fn) => { (handlers[ev] = handlers[ev] || []).push(fn); };
   const emit = (ev, data) => (handlers[ev] || []).forEach(fn => { try { fn(data); } catch (e) { console.error(e); } });
 
@@ -53,6 +68,8 @@ const Social = (() => {
       err.code = body && body.code;
       throw err;
     }
+    /* שגיאה שהשרת מחזיר כערך (כדי שניסיון כושל עדיין ייספר בהגבלת הקצב) */
+    if (body && typeof body.error === "string" && body.error.startsWith("bg_")) throw new Error(body.error);
     return body;
   }
   const auth = () => ({ p_id: me.id, p_secret: me.secret });
@@ -104,8 +121,10 @@ const Social = (() => {
     }
   }
 
-  function connect() {
+  async function connect() {
     if (!me || !ready()) return;
+    const myKey = await hashId(me.id);
+    if (!me) return;
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
     clearTimeout(reconnectTimer);
     const url = `${U().replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${encodeURIComponent(K())}&vsn=1.0.0`;
@@ -113,7 +132,7 @@ const Social = (() => {
     joinedPresence = false;
     ws.onopen = () => {
       backoff = 1000;
-      push(T_PRES, "phx_join", { config: { broadcast: { self: false }, presence: { key: me.id }, private: false }, access_token: K() });
+      push(T_PRES, "phx_join", { config: { broadcast: { self: false }, presence: { key: myKey }, private: false }, access_token: K() });
       push(tInbox(me.id), "phx_join", { config: { broadcast: { self: false }, private: false }, access_token: K() });
       clearInterval(hb);
       hb = setInterval(() => push("phoenix", "heartbeat", {}), 25000);
@@ -181,6 +200,7 @@ const Social = (() => {
   async function loadFriends() {
     if (!me) return friends;
     try { friends = await rpc("bg_friends_list", auth()) || []; } catch (_) {}
+    await Promise.all(friends.map(f => hashId(f.id)));
     emit("friends", friends);
     return friends;
   }
@@ -403,7 +423,8 @@ const Social = (() => {
     on, start, syncProfile, setStatus,
     me: () => me,
     friends: () => friends,
-    presence: id => online.get(id) || null,
+    /* חבר בגרסה ישנה עדיין מפרסם את המזהה עצמו */
+    presence: id => online.get(presKey.get(id)) || online.get(id) || null,
     loadFriends, addByCode, addById, removeFriend,
     invite, cancelInvite, respond, pendingInvites, getInvite,
     createTransfer, claimTransfer, adopt,

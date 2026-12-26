@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.99";
+const APP_VERSION = "1.0.100";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -3725,8 +3725,66 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     return tr;
   }
 
+  /* ---------- כל מה שמגיע מהרשת עובר כאן ----------
+     הצד השני (או מי שהצטרף לחדר) יכול לשלוח כל דבר. שם נכנס לדף רק
+     אחרי ניקוי, וקוביות, מהלכים, תמונת מצב וציון מאמן חייבים להיות
+     בצורה הצפויה — אחרת ההודעה נזרקת ולא נוגעת בלוח או ב-HTML */
+  const NAME_MAX = 20;
+  function cleanName(v, fb = "יריב") {
+    if (typeof v !== "string") return fb;
+    const t = v.replace(/[\u0000-\u001f\u007f-\u009f<>&"'`\\]/g, "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();
+    return t || fb;
+  }
+  const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  const isSide = v => v === 1 || v === -1;
+  const validDice = d => Array.isArray(d) && d.length === 2 && isInt(d[0], 1, 6) && isInt(d[1], 1, 6);
+  const validMove = mv => mv && typeof mv === "object" &&
+    (mv.from === "bar" || isInt(mv.from, 0, 23)) && (mv.to === "off" || isInt(mv.to, 0, 23)) &&
+    (mv.die == null || isInt(mv.die, 0, 6));          // 0: העברה בטורקי (relocate)
+  const validMoves = ms => Array.isArray(ms) && ms.length <= 30 && ms.every(validMove);
+  function validState(st) {
+    if (!st || typeof st !== "object" || !Array.isArray(st.points) || st.points.length !== 24) return false;
+    if (!st.points.every(v => isInt(v, -15, 15)) || !st.bar || !st.off) return false;
+    for (const c of [1, -1]) {
+      if (!isInt(st.bar[c], 0, 15) || !isInt(st.off[c], 0, 15)) return false;
+      const onBoard = st.points.reduce((a, v) => a + (Math.sign(v) === c ? Math.abs(v) : 0), 0);
+      if (onBoard + st.bar[c] + st.off[c] !== 15) return false;
+    }
+    return true;
+  }
+  const validMatch = ms => ms == null || (typeof ms === "object" && [0, 3, 5, 7, 11].includes(ms.len) &&
+    isInt(ms.a, 0, 99) && isInt(ms.b, 0, 99));
+  const validSnap = sn => sn && typeof sn === "object" && isInt(sn.seq, 0, 1e6) && validState(sn.state) &&
+    isSide(sn.toAct) && isSide(sn.me) && [1, 2, 4, 8, 16, 32, 64].includes(sn.cube) &&
+    (sn.cubeOwner === 0 || isSide(sn.cubeOwner)) && validMatch(sn.match);
+  const validCoach = c => c && typeof c === "object" && (c.avg == null || (typeof c.avg === "number" && c.avg >= 0 && c.avg <= 100)) &&
+    isInt(c.count || 0, 0, 999) &&
+    (c.worst == null || (typeof c.worst === "object" && typeof c.worst.score === "number" && validDice(c.worst.dice) && isInt(c.worst.turn, 0, 999)));
+  const OVER_REASONS = ["resign", "cube-drop", "abandon", "timeout"];
+  function cleanOver(o) {
+    if (!o || typeof o !== "object") return null;
+    const r = {};
+    if (o.draw === true) r.draw = true;
+    if (o.reason) { if (!OVER_REASONS.includes(o.reason) || !isSide(o.w)) return null; r.reason = o.reason; }
+    if (isSide(o.w)) r.w = o.w;
+    if (o.coach != null) { if (!validCoach(o.coach)) return null; r.coach = o.coach; }
+    return r;
+  }
+  function netClean(m) {
+    if (!m || typeof m !== "object" || typeof m.t !== "string") return false;
+    if ("name" in m) m.name = cleanName(m.name);
+    if (m.dice !== undefined && !validDice(m.dice)) return false;
+    if (m.moves !== undefined && !validMoves(m.moves)) return false;
+    if (m.first !== undefined && !isSide(m.first)) return false;
+    if (m.snap !== undefined && !validSnap(m.snap)) return false;
+    if (m.match !== undefined && m.t !== "welcome" && !validMatch(m.match)) return false;
+    if (m.t === "welcome" && m.match != null && ![0, 3, 5, 7, 11].includes(m.match)) return false;
+    if (m.over !== undefined) m.over = cleanOver(m.over);
+    return true;
+  }
+
   function onNetMessage(m) {
-    if (!m || !Game.net) return;
+    if (!m || !Game.net || !netClean(m)) return;
     if (m.t !== "bye") Game.net.left = false;
     Game.net.heard = Date.now();          // רק הודעה מהיריב עצמו — לא חיבור-מחדש שלי
     netAlive();
@@ -4167,6 +4225,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     try {
       const d = JSON.parse(localStorage.getItem(ONLINE_KEY));
       if (!d || !d.snap || Date.now() - d.ts > 6 * 3600e3) return null;
+      d.name = cleanName(d.name);         // נשמר לפני שהשמות נוקו
       return d;
     } catch (_) { return null; }
   }
@@ -5072,6 +5131,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function friendErr(e) {
     const m = (e && e.message) || "";
     if (m.includes("bg_no_such_code")) return "לא מצאתי חבר עם הקוד הזה — בדוק שוב";
+    if (m.includes("bg_rate")) return "יותר מדי ניסיונות — נסה שוב בעוד שעה";
     if (m.includes("bg_self")) return "זה הקוד שלך 🙂";
     return "לא הצלחתי להוסיף — בדוק את החיבור לאינטרנט";
   }
@@ -5188,6 +5248,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     } catch (e) {
       const m = (e && e.message) || "";
       st.textContent = m.includes("bg_rate") ? "יותר מדי הזמנות בדקה האחרונה — חכה רגע"
+        : m.includes("bg_not_friend") ? `${f.name} עוד לא הוסיף אותך כחבר — שלח לו את הקישור 👇`
         : "ההזמנה לא נשלחה — אפשר לשלוח לחבר את הקישור 👇";
     }
   }
@@ -5201,7 +5262,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* ---------- הודעות נכנסות ---------- */
   function onInbox(m) {
     if (!m || typeof m !== "object") return;
-    if (m.t === "invite") { receiveInvite(m); return; }
+    if (m.t === "invite") { verifyInvite(m); return; }
     if (m.t === "cancel") {
       if (openInvite && openInvite.id === m.id) { openInvite = null; hideModal(); snack("החבר ביטל את ההזמנה"); }
       return;
@@ -5217,6 +5278,15 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (m.t === "accepted" && hostInvite && hostInvite.id === m.id && Game.net && !Game.net.started) {
       $("#host-status").textContent = `${hostInvite.name} מצטרף…`;
     }
+  }
+
+  /* הזמנה שהגיעה בערוץ המיידי מוצגת רק אחרי שהשרת מאשר שהיא קיימת,
+     ממתינה ומיועדת אליי — ועם השם, האווטאר והחדר שהשרת מחזיר. כך
+     הודעה מזויפת ("אמא מזמינה אותך" לחדר של זר) פשוט לא מופיעה */
+  async function verifyInvite(m) {
+    if (!m.id || typeof m.id !== "string" || shownInvites.has(m.id)) return;
+    const inv = await Social.getInvite(m.id);
+    if (inv && inv.fresh && inv.status === "pending") receiveInvite(inv);
   }
 
   const inOnlineGame = () => Game.mode === "online" && Game.net && Game.net.started && Game.phase !== "over";
@@ -6409,7 +6479,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const host = $("#stats-body");
     if (!d.games && !d.rated) {
       host.innerHTML = `<p class="stat-empty">עוד לא שיחקת משחק.<br>הסטטיסטיקות ייאספו מעצמן תוך כדי משחק.</p>
-        <button class="pill-btn wide gold" onclick="document.getElementById('stats-back').click(); document.getElementById('btn-play').click();">התחל לשחק</button>`;
+        <button class="pill-btn wide gold" id="stats-start">התחל לשחק</button>`;
+      $("#stats-start").onclick = () => { showScreen("home"); $("#btn-play").click(); };
       return;
     }
     const avg = Stats.avgScore();
@@ -6930,7 +7001,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   window.__bg = {
-    Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, updateGammonStrip, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
+    Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, updateGammonStrip, netClean, cleanName, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
     updateButtons, gameOver, showStatsModal, showScreen, startGame, fitBoard,
     startTimer, stopTimer, resign, requestRematch,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,
