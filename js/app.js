@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.100";
+const APP_VERSION = "1.0.101";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -130,7 +130,73 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   };
 
   /* ---------- אנליטיקס ----------
-     מעקב מקומי אחרי שימוש באפליקציה — שומר ב-localStorage בלבד, בלי שרת חיצוני */
+     כל אירוע נשמר במכשיר, ובנוסף נשלח לשרת בצורה אנונימית: מזהה אקראי
+     של המכשיר (לא השחקן, לא השם, לא החברים), שם האירוע, נתונים טכניים
+     קצרים, הגרסה ומקור ההגעה (?src= בכניסה הראשונה). כך אפשר לדעת כמה
+     נכנסו, כמה סיימו משחק, כמה הזמינו חבר וכמה חזרו — ולראות שגיאות */
+  const Remote = {
+    AID: "shesh-besh-aid", SRC: "shesh-besh-src",
+    q: [], timer: null, aid: null, src: null, errs: 0, lastErrs: [],
+    on: !/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname) || !!window.__bgTrackDev,
+    init() {
+      try {
+        this.aid = localStorage.getItem(this.AID);
+        if (!/^[a-z0-9]{8,32}$/.test(this.aid || "")) {
+          const a = new Uint8Array(10); crypto.getRandomValues(a);
+          this.aid = [...a].map(b => (b % 36).toString(36)).join("");
+          localStorage.setItem(this.AID, this.aid);
+        }
+        const fromUrl = (new URLSearchParams(location.search).get("src") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+        this.src = localStorage.getItem(this.SRC);
+        if (!this.src) {
+          this.src = fromUrl || (document.referrer && !document.referrer.includes(location.host)
+            ? "ref:" + (new URL(document.referrer).hostname || "").replace(/^www\./, "").slice(0, 30) : "direct");
+          localStorage.setItem(this.SRC, this.src);
+        }
+        this.visitSrc = fromUrl || null;
+        this.viaLink = /[?&](join|invite)=/.test(location.search) ? 1 : 0;
+      } catch (_) { this.on = false; }
+    },
+    push(n, d) {
+      if (!this.on || !this.aid) return;
+      this.q.push({ n, t: Date.now(), d: d || undefined });
+      if (this.q.length >= 40) this.flush();
+      else if (!this.timer) this.timer = setTimeout(() => this.flush(), 30000);
+    },
+    flush(beacon) {
+      clearTimeout(this.timer); this.timer = null;
+      if (!this.q.length || typeof NET_CONFIG === "undefined" || !NET_CONFIG.url) return;
+      const events = this.q.splice(0, 50);
+      const body = JSON.stringify({ p_aid: this.aid, p_src: this.src, p_v: APP_VERSION, p_events: events });
+      try {
+        fetch(`${NET_CONFIG.url}/rest/v1/rpc/bg_track`, {
+          method: "POST", keepalive: !!beacon && body.length < 60000,
+          headers: { apikey: NET_CONFIG.key, "Content-Type": "application/json" }, body,
+        }).catch(() => {});
+      } catch (_) {}
+    },
+    /* שגיאה בקוד: הודעה קצרה ומיקום בקובץ, עד 5 בכל פתיחה, בלי כפילויות */
+    error(msg, file, line) {
+      const m = String(msg || "").replace(/https?:\/\/\S+/g, "").slice(0, 160);
+      const at = String(file || "").split("/").pop().split("?")[0].slice(0, 40) + (line ? ":" + line : "");
+      const key = m + at;
+      if (this.lastErrs.some(e => e.key === key)) return;
+      this.lastErrs.push({ key, m, at, t: Date.now() });
+      if (this.lastErrs.length > 5) this.lastErrs.shift();
+      if (this.errs++ >= 5) return;
+      this.push("js_error", { m, at, scr: document.body && document.body.dataset.screen || "" });
+    },
+  };
+  Remote.init();
+  window.addEventListener("error", e => Remote.error(e.message, e.filename, e.lineno));
+  window.addEventListener("unhandledrejection", e => {
+    const r = e.reason;
+    if (r && /bg_|Failed to fetch|NetworkError|Load failed|aborted/i.test(String(r.message || r))) return;   // רשת ושגיאות שרת צפויות
+    Remote.error("promise: " + ((r && r.message) || r), r && r.stack && (r.stack.match(/\/([\w.-]+\.js):(\d+)/) || [])[1], r && r.stack && (r.stack.match(/\.js:(\d+)/) || [])[1]);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) Remote.flush(true); });
+  window.addEventListener("pagehide", () => Remote.flush(true));
+
   const Analytics = {
     KEY: "shesh-besh-analytics-v1",
     d: null,
@@ -148,6 +214,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       if (this.d.events.length > 500) this.d.events = this.d.events.slice(-500);
       this.d.features[name] = (this.d.features[name] || 0) + 1;
       this.save();
+      Remote.push(name, data);
     },
     save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.d)); } catch (_) {} },
     session() {
@@ -155,6 +222,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       this.d.sessions++;
       this.d.lastSeen = Date.now();
       this.save();
+      const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+      Remote.push("app_open", { n: this.d.sessions, inst: standalone ? 1 : 0, w: innerWidth,
+        os: /iPhone|iPad|iPod/.test(navigator.userAgent) ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "other",
+        via: Remote.visitSrc || undefined, link: Remote.viaLink || undefined });
+      Remote.flush();
     },
   };
   Analytics.session();
@@ -5346,6 +5418,60 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
 
+  /* ---------- דווח על בעיה ----------
+     ההודעה נשמרת בשרת יחד עם פרטים טכניים בלבד: גרסה, מכשיר, גודל מסך,
+     המסך הנוכחי והשגיאות האחרונות. בלי שם, בלי מזהה שחקן ובלי חברים */
+  function reportCtx() {
+    const ua = navigator.userAgent;
+    return {
+      os: /iPhone|iPad|iPod/.test(ua) ? "ios " + ((ua.match(/OS (\d+)_/) || [])[1] || "") : /Android/.test(ua) ? "android " + ((ua.match(/Android (\d+)/) || [])[1] || "") : "other",
+      br: /CriOS|Chrome/.test(ua) ? "chrome" : /FxiOS|Firefox/.test(ua) ? "firefox" : /Safari/.test(ua) ? "safari" : "other",
+      inst: ((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true) ? 1 : 0,
+      w: innerWidth, h: innerHeight, scr: document.body.dataset.screen || "",
+      board: document.body.dataset.board || "", mode: Game.mode || "", phase: Game.phase || "",
+      errs: Remote.lastErrs.map(e => `${e.m} @${e.at}`),
+    };
+  }
+  function openReport() {
+    hideSheet && hideSheet();
+    showModal(`
+      <h2>דווח על בעיה</h2>
+      <p class="note">מה קרה, או מה היית רוצה שיהיה? נשלחים רק ההודעה ופרטים טכניים (גרסה, סוג מכשיר, מסך) — בלי השם שלך.</p>
+      <label class="sr-only" for="fb-text">ההודעה</label>
+      <textarea id="fb-text" maxlength="1000" rows="5" placeholder="למשל: אחרי ההכפלה הלוח נתקע"></textarea>
+      <p class="fb-status" id="fb-status" aria-live="polite"></p>
+      <div class="actions">
+        <button class="pill-btn wide gold" id="fb-send" disabled>שלח</button>
+        <button class="pill-btn wide" id="fb-cancel">ביטול</button>
+      </div>`);
+    const ta = $("#fb-text"), send = $("#fb-send");
+    ta.oninput = () => { send.disabled = !ta.value.trim(); };
+    $("#fb-cancel").onclick = hideModal;
+    send.onclick = async () => {
+      const msg = ta.value.trim();
+      if (!msg) return;
+      send.disabled = true; ta.disabled = true;
+      $("#fb-status").textContent = "שולח…";
+      try {
+        const r = await fetch(`${NET_CONFIG.url}/rest/v1/rpc/bg_feedback_send`, {
+          method: "POST", headers: { apikey: NET_CONFIG.key, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_aid: Remote.aid, p_msg: msg, p_v: APP_VERSION, p_ctx: reportCtx() }),
+        });
+        if (!r.ok) throw new Error((await r.text()).includes("bg_rate") ? "rate" : "http");
+        Analytics.track("feedback_sent");
+        hideModal();
+        snack("תודה! ההודעה התקבלה 🙏");
+      } catch (e) {
+        $("#fb-status").textContent = e.message === "rate"
+          ? "שלחת כבר כמה הודעות בשעה האחרונה — נסה שוב מאוחר יותר"
+          : "לא הצלחתי לשלוח — בדוק את החיבור ונסה שוב";
+        send.disabled = false; ta.disabled = false;
+      }
+    };
+    setTimeout(() => ta.focus(), 50);
+  }
+  document.addEventListener("click", e => { if (e.target.closest("[data-report]")) openReport(); });
+
   /* ---------- אתגר יומי ---------- */
 
   const todayKey = () => {
@@ -6334,6 +6460,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Profiles.isNew = false;
     delete Profiles.d.pendingWelcome;
     Profiles.save();
+    Analytics.track("welcome_done", { link: Remote.viaLink });
     Sfx.boot();                 // המחווה הראשונה — מרשה לדפדפן להשמיע צליל
     showScreen("home");
     joinFromLink();

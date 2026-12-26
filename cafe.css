@@ -1879,3 +1879,17 @@ body[data-board="mono"] #board{border-radius:14px} body[data-board="mono"] .poin
 #level-backdrop .lvl-dots i:nth-child(2) { bottom: 5px; }
 #level-backdrop .lvl-dots i:nth-child(3) { bottom: 10px; }
 #level-backdrop .lvl-dots i:nth-child(4) { bottom: 15px; }
+
+/* ---------- דווח על בעיה ---------- */
+.report-btn { margin-top: 14px; }
+.sheet .report-btn { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(62, 39, 21, .3); color: var(--ink); }
+#fb-text {
+  width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px 12px;
+  font: inherit; font-size: 16px; line-height: 1.45; color: var(--ink);
+  background: rgba(255, 252, 244, .85); border: 1.5px solid rgba(62, 39, 21, .3); border-radius: 6px;
+  resize: vertical; min-height: 110px; text-align: right;
+}
+#fb-text:focus-visible { outline: 2px solid #A8452A; outline-offset: 1px; }
+.fb-status { min-height: 1.2em; margin: 6px 0 0; font-size: .85rem; color: #A8452A; }
+.about-section .report-btn { margin-top: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
