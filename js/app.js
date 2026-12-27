@@ -1268,7 +1268,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.phase = "cubeOffer";
     updateButtons();
     cubeOfferEl.hidden = false;
-    $("#cube-offer-val").textContent = newVal;
     $("#cube-offer-text").innerHTML = `${Game.oppName} מציע להכפיל ל-<b>${newVal}</b>`;
     return true;
   }
@@ -4534,7 +4533,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         Game.cubeOffered = true;
         Game.phase = "cubeOffer";
         cubeOfferEl.hidden = false;
-        $("#cube-offer-val").textContent = newVal;
         $("#cube-offer-text").innerHTML = `${Game.oppName} מציע להכפיל ל-<b>${newVal}</b>`;
         updateButtons(); render();
         break;
