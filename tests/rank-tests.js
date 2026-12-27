@@ -156,5 +156,25 @@ st = placedAt(7, 62);
 assert(Rank.progressText(st) === "עוד 38 נקודות לזהב I", Rank.progressText(st));
 assert(Rank.seasonKey(Date.UTC(2026, 11, 31, 23)) === "2027-01", "עונה לפי שעון ישראל");
 
+console.log("פרסים");
+{
+  const st = Rank.blank(NOW);
+  assert(Rank.has(st, "dice", "classic") && Rank.has(st, "board", "cafe"), "פריט שלא בקטלוג פתוח לכולם");
+  assert(!Rank.has(st, "dice", "red"), "לפני דירוג: קוביות אדומות נעולות");
+  st.placed = true; st.d = 0; st.peak = 0;
+  assert(Rank.has(st, "dice", "red") && Rank.has(st, "frame", "bronze") && !Rank.has(st, "dice", "blue"), "ברונזה III פותחת את הפרסים שלה בלבד");
+  st.peak = 7; st.d = 3;
+  assert(Rank.has(st, "avatar", "pirate") && Rank.has(st, "dice", "gold") && !Rank.has(st, "board", "desert"), "לפי השיא, גם אחרי ירידה");
+  st.keep = ["board:neon"];
+  assert(Rank.has(st, "board", "neon") && !Rank.has(st, "board", "stadium"), "פריט שמור (משתמש קיים) נשאר פתוח");
+  assert(Rank.rewardDiv("name", "gold") === 15 && Rank.rewardDiv("dice", "wood") === -1, "שם בזהב במאסטר; עץ חופשי");
+  const u = Rank.unlocksBetween(-1, 0).map(x => x.t + ":" + x.id).join(",");
+  assert(u === "frame:bronze,dice:red,checkers:redcream", "דירוג ראשון פותח את פרסי ברונזה III");
+  assert(Rank.unlocksBetween(6, 8).length === 4 && Rank.unlocksBetween(8, 8).length === 0, "עלייה של שתי דרגות פותחת את שתיהן, בלי כפילות");
+  const all = new Set(); let dup = false;
+  for (let d = 0; d <= Rank.top(); d++) for (const x of Rank.rewardsAt(d)) { const k = x.t + ":" + x.id; if (all.has(k)) dup = true; all.add(k); }
+  assert(!dup && Rank.rewardsAt(Rank.top() + 1).length === 0, "אין פריט שמופיע פעמיים בקטלוג");
+}
+
 console.log(failed ? `\n${failed}/${n} נכשלו ✗` : `\nכל ${n} בדיקות הראנק עברו ✓`);
 process.exit(failed ? 1 : 0);

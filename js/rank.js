@@ -68,6 +68,35 @@ const RANK_CFG = {
   seenKeep: 80,              // כמה מזהי משחקים לזכור נגד ספירה כפולה
 };
 
+/* ---------- פרסים לפי דרגה ----------
+   כל פריט נפתח לפי השיא (peak) ונשאר לתמיד — ירידה או איפוס עונה לא
+   לוקחים אותו. פריט שלא מופיע כאן פתוח לכולם. האינדקס הוא הדיוויז'ן:
+   0 = ברונזה III … 16 = אגדה. */
+const RANK_REWARDS = [
+  /* 0  ברונזה III */ [["frame", "bronze"], ["dice", "red"], ["checkers", "redcream"]],
+  /* 1  ברונזה II  */ [["dice", "blue"], ["avatar", "lion"]],
+  /* 2  ברונזה I   */ [["dice", "green"], ["board", "beach"]],
+  /* 3  כסף III    */ [["frame", "silver"], ["dice", "purple"], ["checkers", "blueivory"]],
+  /* 4  כסף II     */ [["dice", "orange"], ["avatar", "robot"]],
+  /* 5  כסף I      */ [["board", "damascus"], ["dice", "greenwhite"]],
+  /* 6  זהב III    */ [["frame", "gold"], ["dice", "gold"], ["checkers", "jade"]],
+  /* 7  זהב II     */ [["avatar", "pirate"], ["dice", "marble"]],
+  /* 8  זהב I      */ [["board", "desert"], ["avbg", "sunrise"]],
+  /* 9  פלטינום III*/ [["frame", "platinum"], ["dice", "neon"], ["checkers", "marble"]],
+  /* 10 פלטינום II */ [["avatar", "queen"], ["avatar", "p1"], ["dice", "glass"]],
+  /* 11 פלטינום I  */ [["board", "neon"], ["avbg", "stars"]],
+  /* 12 יהלום III  */ [["frame", "diamond"], ["dice", "crystal"], ["checkers", "metal"]],
+  /* 13 יהלום II   */ [["avatar", "astro"], ["avatar", "p2"]],
+  /* 14 יהלום I    */ [["board", "stadium"], ["board", "crystal"]],
+  /* 15 מאסטר      */ [["name", "gold"], ["frame", "master"], ["dice", "goldmetal"], ["checkers", "blackgold"], ["avatar", "ninja"], ["avatar", "p3"]],
+  /* 16 אגדה       */ [["name", "shimmer"], ["frame", "legend"], ["board", "legend"], ["dice", "fire"], ["avatar", "p4"]],
+];
+const RANK_REWARD_AT = (() => {
+  const m = {};
+  RANK_REWARDS.forEach((list, d) => list.forEach(([t, id]) => { m[t + ":" + id] = d; }));
+  return m;
+})();
+
 const Rank = {
   cfg: RANK_CFG,
   top() { return RANK_CFG.targets.length - 1; },
@@ -290,6 +319,25 @@ const Rank = {
   expire(st, now) {
     const lim = (now || Date.now()) - RANK_CFG.pendingDays * 864e5;
     st.pending = st.pending.filter(p => (p.now || 0) >= lim);
+  },
+
+  /* ---------- פרסים ---------- */
+  rewardsAt(d) { return (RANK_REWARDS[d] || []).map(([t, id]) => ({ t, id, d })); },
+  /* הדיוויז'ן שפותח את הפריט, או -1 אם הוא פתוח לכולם */
+  rewardDiv(t, id) { const d = RANK_REWARD_AT[t + ":" + id]; return d == null ? -1 : d; },
+  has(st, t, id) {
+    const d = this.rewardDiv(t, id);
+    if (d < 0) return true;
+    if (st && st.placed && st.peak >= d) return true;
+    return !!(st && Array.isArray(st.keep) && st.keep.includes(t + ":" + id));
+  },
+  /* השיא כפי שהוא נחשב לפרסים: ‎-1 עד שמקבלים דרגה ראשונה */
+  peakOf(st) { return st && st.placed ? st.peak : -1; },
+  /* הפריטים שנפתחו בין שני שיאים (לא כולל הקודם) */
+  unlocksBetween(from, to) {
+    const out = [];
+    for (let d = Math.max(0, from + 1); d <= to; d++) out.push(...this.rewardsAt(d));
+    return out;
   },
 
   /* ---------- טקסטים לתצוגה ---------- */
