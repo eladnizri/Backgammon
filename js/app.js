@@ -625,8 +625,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     lastCoach: null,   // הדירוג האחרון שניתן להקיש עליו להסבר
     gen: 0,            // מבטל טיימרים ישנים אחרי "משחק חדש"
     toastTimer: null,
-    hintCount: 0,      // כמה רמזים נלקחו במשחק הנוכחי (מול המחשב)
-    hintMove: null,    // { from, to } — המהלך המומלץ המסומן כעת על הלוח
     cube: 1,           // ערך קוביית ההכפלה הנוכחי
     cubeOwner: 0,      // 0=מרכז (שניהם יכולים), WHITE/BLACK=בעלים
     cubeOffered: false, // האם מוצגת הצעת הכפלה כרגע
@@ -637,7 +635,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   const rollBtn = $("#roll-btn");
   const undoBtn = $("#undo-btn");
   const confirmBtn = $("#confirm-btn");
-  const hintBtn = $("#hint-btn");
   const ratingEl = $("#rating");
   const cubeBtn = $("#dbl-cube-btn");
   const cubeOfferEl = $("#cube-offer");
@@ -876,17 +873,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     renderDice();
     renderSelection();
-    renderHint();
     renderHud(s);
-  }
-
-  /* מסמן על הלוח את המהלך שהרמז ממליץ עליו (מקור + יעד) */
-  function renderHint() {
-    pointEls.forEach(p => p.classList.remove("hint-hl"));
-    const h = Game.hintMove;
-    if (!h || Game.phase !== "playerMove") return;
-    if (typeof h.from === "number" && pointEls[h.from]) pointEls[h.from].classList.add("hint-hl");
-    if (typeof h.to === "number" && pointEls[h.to]) pointEls[h.to].classList.add("hint-hl");
   }
 
   /* אנימציית פתיחה: מציירים את הלוח ואז "מגישים" את החיילים למקומם
@@ -1160,8 +1147,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     /* ביטול זמין כל עוד התור לא אושר, כולל בשלב האישור וההעברה */
     undoBtn.hidden = !(Game.prefix.length > 0 &&
       (Game.phase === "playerMove" || Game.phase === "confirm" || Game.phase === "relocate"));
-    /* רמז — רק מול המחשב, כשיש לשחקן מהלך רגיל לבחור */
-    if (hintBtn) hintBtn.hidden = !(Game.mode === "cpu" && Game.phase === "playerMove" && !Game.challenge && !Game.academy && !Game.daily);
     /* קוביית הכפלה — מוצגת תמיד במשחק רגיל כדי שהמקום בסרגל לא יזוז,
        ופעילה רק לפני ההטלה כשזכות ההכפלה בידי השחקן */
     if (cubeBtn) {
@@ -1360,7 +1345,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.ratings = []; Game.cubeDecisions = []; Game.log = []; Game.replay = null;
     Game.coach = null; Game.lastCoach = null;
     Game.aiScores = [];
-    Game.hintCount = 0; Game.hintMove = null; Game.bearOffHinted = false;
+    Game.bearOffHinted = false;
     Game.gid = newGid();
     Game.cube = 1; Game.cubeOwner = 0; Game.cubeOffered = false;
     Game.turnNumber = 0;
@@ -1448,7 +1433,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.view = Game.state;
     Game.prefix = []; Game.chunks = [];
     Game.selected = null;
-    Game.hintMove = null;
     Game.turnNumber++;
     Game.turnsResult = generateTurns(Game.state, Game.me, dice);
     Game.phase = "playerMove";
@@ -1639,7 +1623,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   function commitMove(m) {
-    Game.hintMove = null;             // המהלך בוצע — מנקים את סימון הרמז
     if (m.hit) Stats.add("hitsMade");
     if (m.to === "off") Stats.add("borneOff");
     if (m.from === "bar") Stats.add("barEntries");
@@ -1686,7 +1669,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     for (const m of Game.prefix) s = applyMove(s, Game.me, m).state;
     Game.view = s;
     Game.selected = null;
-    Game.hintMove = null;
     if (reloc) {
       Game.relocLeft = 2 - Game.prefix.length;
       Game.phase = "relocate";
@@ -2463,52 +2445,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     }
   }
 
-  /* ---------- רמז ----------
-     מציג לשחקן את המהלך המומלץ (ציון 100) עם הסבר קצר, ומסמן אותו על הלוח.
-     אין הגבלה על מספר הרמזים — רק קריצת הומור אחרי שימוש מוגזם. */
-  function showHint() {
-    if (Game.mode !== "cpu" || Game.phase !== "playerMove") return;
-    const tr = Game.turnsResult;
-    if (!tr || tr.maxLen === 0) return;
-
-    /* המהלך השלם הטוב ביותר שמתיישב עם מה שכבר שיחקת בתור */
-    const finals = uniqueFinalStates(tr).filter(q => movesMatchPrefix(q.moves, Game.prefix));
-    if (!finals.length) return;
-    let best = finals[0], bestV = evaluate(best.state, Game.me);
-    for (const q of finals) {
-      const v = evaluate(q.state, Game.me);
-      if (v > bestV) { bestV = v; best = q; }
-    }
-
-    const remaining = best.moves.slice(Game.prefix.length);
-    if (!remaining.length) return;
-    const first = remaining[0];
-    Game.hintMove = { from: first.from, to: first.to };
-
-    /* חתימה: (prev, c, chosen, bestState, score, race, wastedPips). הרמז
-       הוא המהלך הטוב ביותר, ולכן הציון 100 וההפרש אפס. */
-    const expl = buildExplanation(Game.turnStart, Game.me, best.state, best.state,
-                                  100, isRace(Game.turnStart), 0);
-    hideToast();
-    status(`💡 <b>מומלץ:</b> ${movesHtml(remaining)} — ${expl}`);
-    render();
-
-    Game.hintCount++;
-    if (Game.hintCount === 1 && Game.variant === "regular" && !Game.academy && !Game.daily && !Game.challenge)
-      setTimeout(() => snack("משחק עם רמז לא נספר לדירוג — אפשר להמשיך להיעזר כמה שצריך"), 900);
-    Analytics.track("hint_used");
-    hintNudge(Game.hintCount);
-  }
-
-  /* קריצות הומור לפי כמות הרמזים — בלי להגביל בפועל */
-  function hintNudge(n) {
-    let msg = null;
-    if (n > 10) msg = "שמע יש לך מזל שלא עשיתי הגבלה 😅";
-    else if (n > 5) msg = "עם כל העזרה הזאת עדיף תשחק דמקה 🙃";
-    else if (n > 3) msg = "אח שלי הגזמת, שחק קצת לבד 💪";
-    if (msg) setTimeout(() => snack(msg), 2500);
-  }
-
   /* ---------- אישור inline (תחליף ל-confirm) ---------- */
   function inlineConfirm(anchor, msg, onYes) {
     const existing = anchor.parentNode.querySelector(".inline-confirm");
@@ -2963,7 +2899,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const g = {
       id: Game.gid, kind: online ? "friend" : "cpu", level: Game.level, variant: Game.variant,
       practice: !!(Game.academy || Game.daily || Game.challenge), reason: reason || "",
-      hinted: !online && Game.hintCount > 0,
       pr: sum.pr ? sum.pr.pr : null, decisions: sum.pr ? sum.pr.decisions : 0,
       won, winKind: kind, now: Date.now(),
     };
@@ -3007,7 +2942,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     short: "משחק קצר מדי לדירוג — צריך לפחות 15 החלטות",
     turkish: "משחקי טורקי עוד לא מדורגים",
     abandon: "משחק שננטש לא נספר לדירוג",
-    hint: "השתמשת ברמז במשחק הזה, ולכן הוא לא נספר לדירוג",
     "easy-placement": "משחקי הדירוג הראשונים נספרים מהרמה הבינונית ומעלה, או מול חבר",
   };
   const num = v => `<bdi dir="ltr">${v}</bdi>`;
@@ -3029,7 +2963,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           <div class="rk-head">${rankBadge(0, 40, true)}<div class="rk-ttl"><b>משחק דירוג ${num(res.placement + "/" + res.of)}</b>
             <span>${num("PR " + res.gamePr)} במשחק הזה</span><span>${num("PR " + res.rolling)} מתגלגל</span></div></div>
           <div class="rk-dots" aria-hidden="true">${dots}</div>
-          <p class="rk-next">אחרי ${res.of} משחקים תקבל דרגה לפי ה-PR המתגלגל</p></div>`;
+          <p class="rk-next">אחרי ${res.of} משחקים תקבל דרגה לפי ה-PR המתגלגל</p>
+          <button class="rk-info" data-ranks>איך עובדות הדרגות</button></div>`;
     }
 
     const d = res.after.d, name = Rank.divName(d);
@@ -3072,11 +3007,116 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         ${shieldTxt}
         ${chips ? `<ul class="rk-parts">${chips}</ul>` : ""}
         ${action}
+        <button class="rk-info" data-ranks>איך עובדות הדרגות</button>
       </div>`;
   }
+  /* ---------- דרגה: שלט הבית, בחירת רמה ומסך הדרגות ---------- */
+  function renderRankChip() {
+    const st = rankSt();
+    const placed = st.placed;
+    $("#rc-badge").innerHTML = rankBadge(st.d, 34, !placed);
+    $("#rc-name").textContent = placed ? Rank.divName(st.d) : "טרם דורגת";
+    $("#rc-fill").style.width = (placed ? st.pts : st.pl.length / Rank.cfg.placementGames * 100) + "%";
+    const top = placed && st.d >= Rank.top();
+    $("#rc-sub").textContent = !placed ? `משחקי היכרות ${st.pl.length}/${Rank.cfg.placementGames}`
+      : top ? "הדרגה הגבוהה" : `עוד ${Math.max(0, 100 - st.pts)} ל${Rank.divName(st.d + 1)}`;
+    $("#rank-chip").setAttribute("aria-label", `הדרגה שלי: ${$("#rc-name").textContent}, ${$("#rc-sub").textContent}. פתח את מסך הדרגות`);
+  }
+
+  function renderLevelRanks() {
+    const st = rankSt();
+    document.querySelectorAll("#lvl-cards .lvl-card").forEach(c => {
+      let el = c.querySelector(".lvl-rank");
+      if (!el) { el = document.createElement("span"); el.className = "lvl-rank"; c.appendChild(el); }
+      const lv = c.dataset.v, cap = Rank.cfg.levelCap[lv];
+      let t, cls = "";
+      if (pendingVariant === "turkish") t = "טורקי עוד לא מדורג";
+      else if (!st.placed && !Rank.cfg.placementLevels.includes(lv)) t = `לא נספר למשחקי ההיכרות · תקרה: ${Rank.divName(cap)}`;
+      else if (cap >= Rank.top()) t = "בלי תקרת דרגה";
+      else if (st.placed && st.d > cap) { t = `מתחת לדרגה שלך — לא מזיז נקודות`; cls = "dim"; }
+      else if (st.placed && st.d === cap && st.pts >= 100) { t = `הגעת לתקרה: ${Rank.divName(cap)}`; cls = "dim"; }
+      else t = `תקרה: ${Rank.divName(cap)}`;
+      el.textContent = t;
+      el.className = "lvl-rank" + (cls ? " " + cls : "");
+    });
+  }
+
+  function renderRanksScreen() {
+    const st = rankSt();
+    const R = Rank.cfg;
+    const roll = Rank.rolling(st.recent);
+    const pend = st.pending.length;
+    const top = st.placed && st.d >= Rank.top();
+    const me = st.placed ? `
+        <div class="rk-me">
+          ${rankBadge(st.d, 64)}
+          <div class="rk-me-txt"><b>${Rank.divName(st.d)}</b>
+            <span>${top ? "הדרגה הגבוהה ביותר" : Rank.progressText(st)}</span></div>
+        </div>
+        <div class="rk-bar big" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${st.pts}" aria-label="נקודות בדרגה"><i style="width:${st.pts}%"></i></div>
+        <div class="rk-facts">
+          <span><b>${num(st.pts)}</b>נקודות</span>
+          <span><b>${roll == null ? "—" : num(roll)}</b>PR מתגלגל</span>
+          <span><b>${num("PR " + Rank.target(st.d))}</b>היעד לעלייה</span>
+          <span><b>${num(st.games)}</b>משחקים מדורגים</span>
+        </div>
+        ${st.peak > st.d ? `<p class="rk-note">השיא שלך: ${Rank.divName(st.peak)}</p>` : ""}
+        ${st.shield > 0 ? `<p class="rk-note">מגן ירידה: עוד ${num(st.shield)} ${st.shield === 1 ? "משחק" : "משחקים"}</p>` : ""}` : `
+        <div class="rk-me">
+          ${rankBadge(0, 64, true)}
+          <div class="rk-me-txt"><b>טרם דורגת</b><span>${R.placementGames} משחקי היכרות קובעים את הדרגה הראשונה</span></div>
+        </div>
+        <div class="rk-dots" aria-hidden="true">${Array.from({ length: R.placementGames }, (_, i) => `<i class="${i < st.pl.length ? "on" : ""}"></i>`).join("")}</div>
+        <p class="rk-note">שוחקו ${num(st.pl.length + "/" + R.placementGames)}${roll != null ? ` · PR מתגלגל ${num(roll)}` : ""}. נספרים משחקים מול חבר או מול המחשב מהרמה הבינונית ומעלה.</p>`;
+
+    /* הסולם: כל ראנק עם טווח ה-PR שלו */
+    let i = 0;
+    const ladder = R.ranks.map(r => {
+      const first = i, last = i + r.divs - 1; i += r.divs;
+      const lo = R.targets[last], hi = first === 0 ? null : R.targets[first - 1];
+      const range = hi == null ? `מעל ${num(lo)}` : last === Rank.top() ? `מתחת ל-${num(hi)}` : num(`${lo}–${hi}`);
+      const mine = st.placed && st.d >= first && st.d <= last;
+      return `<li class="${mine ? "mine" : ""}">${rankBadge(last, 30)}<span class="rk-l-name">${r.name}${mine ? `<small>אתה כאן: ${Rank.divName(st.d)}</small>` : ""}</span>
+          <span class="rk-l-pr">${range}</span></li>`;
+    }).reverse().join("");
+
+    const caps = LEVEL_ORDER.map(l => `<li><span>${LEVEL_NAME[l]}</span><b>${R.levelCap[l] >= Rank.top() ? "בלי תקרה" : "עד " + Rank.divName(R.levelCap[l])}</b></li>`).join("")
+      + `<li><span>מול חבר</span><b>בלי תקרה · נקודות מלאות</b></li>`;
+
+    $("#ranks-body").innerHTML = `
+      <section class="rk-sec rk-mine">${me}
+        ${pend ? `<p class="rk-note">${num(pend)} ${pend === 1 ? "משחק מול חבר ממתין" : "משחקים מול חברים ממתינים"} לאישור</p>` : ""}
+      </section>
+      <section class="rk-sec">
+        <h4>איך עולים בדרגה</h4>
+        <ul class="rk-how">
+          <li>רוב הנקודות מגיעות מאיכות ההחלטות: ה-PR שלך במשחק מול היעד של הדרגה. משחק טוב מעלה גם בהפסד.</li>
+          <li>ניצחון מוסיף בונוס. מול חבר הבונוס גדול יותר, ועוד יותר מול חבר שמדורג מעליך.</li>
+          <li>משחק ראשון השבוע מול כל חבר: ‎+10.</li>
+          <li>מול המחשב מקבלים חצי מהנקודות, ולכל רמה יש תקרה.</li>
+          <li>אחרי עלייה יש מגן ירידה ל-${num(R.shieldGames)} משחקים, ובאמצע עונה לא יורדים לראנק נמוך יותר (למשל מזהב לכסף).</li>
+          <li>לא נספרים: טורקי, אקדמיה, אתגר יומי, משחק שננטש ומשחק עם פחות מ-${num(R.minDecisions)} החלטות.</li>
+        </ul>
+      </section>
+      <section class="rk-sec">
+        <h4>הסולם <small class="rk-h-sub">טווח PR</small></h4>
+        <ul class="rk-ladder">${ladder}</ul>
+        <p class="rk-foot">PR נמוך יותר = משחק טוב יותר. ברונזה עד יהלום מתחלקים לשלוש דרגות: III, אחריה II ואז I.</p>
+      </section>
+      <section class="rk-sec">
+        <h4>תקרה לפי רמה</h4>
+        <ul class="rk-caps">${caps}</ul>
+      </section>
+      <p class="rk-foot">הדרגה נשמרת במכשיר הזה.</p>`;
+  }
+
   function bindRankEnd() {
     const bar = document.querySelector("#modal .rk-bar i");
     if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + "%"; }));
+    document.querySelectorAll("#modal [data-ranks]").forEach(b => b.onclick = () => {
+      Analytics.track("ranks_open", { from: "end" });
+      hideModal(); showScreen("ranks");
+    });
     const go = $("#m-rk-next");
     if (go) go.onclick = () => {
       Analytics.track("level_up_after_cap", { to: go.dataset.level });
@@ -3287,7 +3327,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     },
     {
       title: "זהו, אפשר להתחיל",
-      body: "ברמה הקלה המחשב סלחן, אז זה מקום טוב ללמוד. אחרי כל תור המאמן ייתן לך ציון, ואם נתקעת — לחץ על ״רמז״. בהצלחה!",
+      body: "ברמה הקלה המחשב סלחן, אז זה מקום טוב ללמוד. אחרי כל תור המאמן ייתן לך ציון ויראה לך מה היה עדיף. בהצלחה!",
     },
   ];
 
@@ -3380,7 +3420,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   const COACH_STEPS = [
     { title: "מאמן אישי", body: "המשחק מדרג כל מהלך שלך ומראה לך כמה טוב שיחקת. שים לב לפס הצבעוני שמופיע אחרי כל תור." },
-    { title: "💡 רמזים", body: "נתקעת? לחץ על כפתור הרמז כדי לראות את המהלך המומלץ. המאמן מסביר גם למה זה המהלך הנכון." },
+    { title: "👁 המהלך המומלץ", body: "אחרי תור שהיה בו מהלך טוב יותר, לחץ ״הצג״ בכרטיס של המאמן כדי לראות אותו על הלוח — ולמה הוא עדיף." },
     { title: "📊 סיכום משחק", body: "בסוף כל משחק תקבל ציון כללי ופירוט של התורות — כך תוכל ללמוד מטעויות ולהשתפר!" },
   ];
 
@@ -4321,7 +4361,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       cube: Game.cube, cubeOwner: Game.cubeOwner, turnNumber: Game.turnNumber,
       playMs: Math.max(0, Date.now() - Game.startedAt), match: Game.match || null,
       ratings: Game.ratings, cubeDecisions: Game.cubeDecisions, log: Game.log, aiScores: Game.aiScores,
-      gid: Game.gid, hints: Game.hintCount || 0,
+      gid: Game.gid,
     };
     try { localStorage.setItem(CPU_KEY, JSON.stringify(d)); }
     catch (_) {
@@ -4369,7 +4409,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.ratings = d.ratings || []; Game.cubeDecisions = d.cubeDecisions || [];
     Game.log = d.log || []; Game.replay = null; Game.aiScores = d.aiScores || [];
     Game.coach = null; Game.lastCoach = null;
-    Game.hintCount = d.hints || 0; Game.hintMove = null; Game.bearOffHinted = false;
+    Game.bearOffHinted = false;
     Game.gid = d.gid || newGid();        // אותו משחק אחרי סגירה — לא נספר פעמיים
     Game.cube = d.cube || 1; Game.cubeOwner = d.cubeOwner || 0; Game.cubeOffered = false;
     Game.turnNumber = d.turnNumber || 0;
@@ -6154,7 +6194,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* ---------- ניווט בין מסכים ---------- */
 
-  const SCREENS = ["welcome", "home", "game", "stats", "online", "friends", "about", "academy"];
+  const SCREENS = ["welcome", "home", "game", "stats", "ranks", "online", "friends", "about", "academy"];
   function showScreen(name) {
     /* שכבות צפות שייכות למסך שממנו יצאנו — אחרת הן נשארות תלויות מעליו */
     hideModal(); hideSheet(); hideProfiles();
@@ -6166,6 +6206,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (name === "friends") { renderSocial(); renderFriends(); }
     if (name === "home") { renderFriendsBtn(); renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
     if (name === "stats") renderStatsScreen();
+    if (name === "ranks") renderRanksScreen();
     if (name === "game") fitBoard();
     setTimeout(armBack, 0);
   }
@@ -6282,6 +6323,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function syncVariantNote() {
     $("#variant-note").textContent = VARIANT_NOTE[pendingVariant];
+    renderLevelRanks();
   }
 
   let pendingMatch = 0;                 // אורך המשחקון מול המחשב (0 = בודד)
@@ -6356,6 +6398,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* ---------- מסך הבית ---------- */
 
   function renderHomeQuick() {
+    renderRankChip();
     const d = Stats.d;
     /* PR במקום הציון הממוצע: הוא בסולם התחרותי המקובל, סופר גם את
        החלטות הקוביה, ואפשר להשוות אותו לעולם שבחוץ. */
@@ -6704,9 +6747,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       c.classList.toggle("last", on);
       if (on) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current");
     });
+    renderLevelRanks();
     $("#level-backdrop").hidden = false;
   };
   $("#btn-stats").onclick = () => showScreen("stats");
+  $("#rank-chip").onclick = () => { Analytics.track("ranks_open", { from: "home" }); showScreen("ranks"); };
   $("#btn-settings").onclick = () => showSheet("prefs");
   $("#btn-about").onclick = () => { showScreen("about"); const v = $("#about-version"); if (v) v.textContent = "גרסה " + APP_VERSION; };
   { const lbl = $("#app-version-lbl"); if (lbl) lbl.textContent = "גרסה " + APP_VERSION; }
@@ -7131,7 +7176,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   rollBtn.addEventListener("click", playerRoll);
   undoBtn.addEventListener("click", undoChunk);
-  if (hintBtn) hintBtn.addEventListener("click", showHint);
   confirmBtn.addEventListener("click", () => {
     if (Game.phase === "confirm") endPlayerTurn(false);
   });

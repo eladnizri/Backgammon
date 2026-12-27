@@ -52,7 +52,6 @@ assert(Rank.apply(st, game({ decisions: 10 })).why === "short", "פחות מ-15 
 assert(Rank.apply(st, game({ practice: true })).why === "practice", "אקדמיה / אתגר יומי");
 assert(Rank.apply(st, game({ variant: "turkish" })).why === "turkish", "טורקי");
 assert(Rank.apply(st, game({ reason: "abandon" })).why === "abandon", "נטישה");
-assert(Rank.apply(st, game({ hinted: true })).why === "hint", "שימוש ברמז");
 assert(Rank.apply(st, game({ level: "easy" })).why === "easy-placement", "קלה לא נספרת ל-Placement");
 assert(st.games === 0 && !st.placed, "כל אלה לא שינו מצב");
 const once = game({});

@@ -135,12 +135,11 @@ const Rank = {
   },
 
   /* ---------- האם המשחק מדורג ----------
-     g: { id, kind: "cpu"|"friend", level, variant, practice, reason, hinted, pr, decisions } */
+     g: { id, kind: "cpu"|"friend", level, variant, practice, reason, pr, decisions } */
   why(st, g) {
     if (g.variant === "turkish") return "turkish";
     if (g.practice) return "practice";
     if (g.reason === "abandon" || g.reason === "timeout") return "abandon";
-    if (g.hinted) return "hint";
     if (g.pr == null || !(g.decisions >= RANK_CFG.minDecisions)) return "short";
     if (g.id && st.seen.includes(g.id)) return "dup";
     if (!st.placed && g.kind === "cpu" && !RANK_CFG.placementLevels.includes(g.level)) return "easy-placement";

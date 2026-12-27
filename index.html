@@ -71,6 +71,13 @@
           <svg class="who-swap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
         </button>
       </div>
+      <!-- הדרגה: לחיצה פותחת את מסך הדרגות -->
+      <button class="rank-chip" id="rank-chip" aria-label="הדרגה שלי">
+        <span class="rc-badge" id="rc-badge" aria-hidden="true"></span>
+        <b class="rc-name" id="rc-name">טרם דורגת</b>
+        <span class="rc-bar" aria-hidden="true"><i id="rc-fill"></i></span>
+        <small class="rc-sub" id="rc-sub"></small>
+      </button>
     </header>
 
     <button class="home-btn resume" id="btn-resume" hidden>
@@ -226,10 +233,6 @@
       </div>
     </div>
     <div id="actions">
-      <button id="hint-btn" class="pill-btn hint" hidden aria-label="רמז">
-        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.4 1 2.5h6c0-1.1.4-1.9 1-2.5A6 6 0 0 0 12 3z"/></svg>
-        רמז
-      </button>
       <button id="undo-btn" class="pill-btn" hidden>
         <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
         בטל
@@ -499,6 +502,15 @@
 
 
 <!-- ============================ סטטיסטיקות ============================ -->
+<div id="screen-ranks" class="screen">
+  <header class="sub-top">
+    <button class="ghost-btn back" data-home aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="title">דרגות</div>
+    <span class="ghost-spacer"></span>
+  </header>
+  <div class="sub-scroll" id="ranks-body"></div>
+</div>
+
 <div id="screen-stats" class="screen">
   <header class="sub-top">
     <button class="ghost-btn back" data-home aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
