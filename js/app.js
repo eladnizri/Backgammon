@@ -44,6 +44,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   const AV_S = 'stroke="#2B1D14" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
   const AV_EYES = (y = 36, l = 26, r = 38) => `<circle cx="${l}" cy="${y}" r="2.1" fill="#2B1D14"/><circle cx="${r}" cy="${y}" r="2.1" fill="#2B1D14"/>`;
   const AV_SMILE = (y = 42) => `<path d="M26 ${y}c3 3 9 3 12 0" fill="none" ${AV_S}/>`;
+  /* ניצוץ ארבע-קצוות לדמויות המושקעות */
+  const AV_STAR = (x, y, r, c = "#F2C94C") => `<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z" fill="${c}"/>`;
   const AV_CHEEKS = (y = 40) => `<circle cx="22" cy="${y}" r="2.4" fill="#F08A8A" opacity=".55"/><circle cx="42" cy="${y}" r="2.4" fill="#F08A8A" opacity=".55"/>`;
   const DRAWN = [
     { id: "player", name: "שחקן", em: "🙂", bg: "#F2C14E", art:
@@ -72,18 +74,32 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       `<circle cx="32" cy="33" r="20" fill="#F4F6FA" ${AV_S}/><rect x="19" y="24" width="26" height="18" rx="9" fill="#1E2A4A" ${AV_S}/><path d="M24 29c2-2 5-3 8-3" fill="none" stroke="#9FD8FF" stroke-width="2.4" stroke-linecap="round"/><circle cx="51" cy="30" r="3" fill="#E24B3B" ${AV_S}/><circle cx="14" cy="14" r="1.4" fill="#FFF6E8"/><circle cx="52" cy="12" r="1.2" fill="#FFF6E8"/><circle cx="10" cy="44" r="1" fill="#FFF6E8"/>` },
     { id: "ninja", name: "נינג'ה", em: "🥷", bg: "#F2C14E", art:
       `<circle cx="32" cy="34" r="18" fill="#2B1D14" ${AV_S}/><path d="M48 28l9-4-4 7 6 2-9 1" fill="#E24B3B" ${AV_S}/><rect x="16" y="27" width="32" height="11" rx="5.5" fill="#F2C49A"/><path d="M22 32c2-2 5-2 7 0M35 32c2-2 5-2 7 0" fill="none" ${AV_S}/><path d="M14 26h36" fill="none" stroke="#E24B3B" stroke-width="3.4" stroke-linecap="round"/>` },
+    /* דמויות מושקעות — פרסי דרגה */
+    { id: "p1", name: "קוסם", em: "🧙", bg: "#4B2E83", art:
+      `<circle cx="32" cy="32" r="27" fill="#5B3A9E"/>${AV_STAR(52, 18, 3.4)}${AV_STAR(11, 26, 2.6, "#FFF1B8")}${AV_STAR(50, 44, 2.2, "#FFF1B8")}<path d="M20 40c0 10 5 17 12 19 7-2 12-9 12-19-3 3-7 4-12 4s-9-1-12-4z" fill="#F4F1EA" ${AV_S}/><circle cx="32" cy="36" r="11" fill="#FFD9A8" ${AV_S}/>${AV_EYES(35, 28, 36)}<path d="M26 42c2-2 4-2 6 0 2-2 4-2 6 0" fill="none" ${AV_S}/><path d="M18 29L33 5l2 5 2-1 7 20z" fill="#3A2470" ${AV_S}/>${AV_STAR(30, 18, 2.6)}${AV_STAR(37, 24, 1.8, "#FFF1B8")}<path d="M13 30c7-3 31-3 38 0l-2 3H15z" fill="#2E1A5E" ${AV_S}/>` },
+    { id: "p2", name: "דרקון", em: "🐲", bg: "#1E7A6E", art:
+      `<circle cx="32" cy="32" r="27" fill="#23907F"/><path d="M21 22l-5-13 10 8z" fill="#F4E3B8" ${AV_S}/><path d="M43 22l5-13-10 8z" fill="#F4E3B8" ${AV_S}/><path d="M25 18l3-7 4 5 4-5 3 7" fill="#2E8F63" ${AV_S}/><path d="M13 35c0-12 8-19 19-19s19 7 19 19c0 6-2 10-5 13H18c-3-3-5-7-5-13z" fill="#4CC08A" ${AV_S}/><ellipse cx="32" cy="45" rx="12" ry="7.5" fill="#9BE6BE" ${AV_S}/><circle cx="28" cy="43" r="1.5" fill="#2B1D14"/><circle cx="36" cy="43" r="1.5" fill="#2B1D14"/><ellipse cx="23.5" cy="32" rx="4.4" ry="3.6" fill="#FFE14D" ${AV_S}/><ellipse cx="40.5" cy="32" rx="4.4" ry="3.6" fill="#FFE14D" ${AV_S}/><rect x="22.8" y="29.5" width="1.6" height="5" rx=".8" fill="#2B1D14"/><rect x="39.6" y="29.5" width="1.6" height="5" rx=".8" fill="#2B1D14"/><path d="M26 49c4 2.5 8 2.5 12 0" fill="none" ${AV_S}/><path d="M28 49.6l1.2 2.6 1.2-2.2M35.6 49.8l1.2 2.4 1.2-2.6" fill="#FFFDF6" stroke="#2B1D14" stroke-width="1.2" stroke-linejoin="round"/>` },
+    { id: "p3", name: "פניקס", em: "🔥", bg: "#3A1210", art:
+      `<circle cx="32" cy="32" r="27" fill="#561A14"/><path d="M30 42C17 40 8 29 8 15c5 6 10 9 15 9-3-4-4-9-3-13 3 7 8 12 13 14z" fill="#FF8A2C" ${AV_S}/><path d="M34 42c13-2 22-13 22-27-5 6-10 9-15 9 3-4 4-9 3-13-3 7-8 12-13 14z" fill="#FF8A2C" ${AV_S}/><path d="M28 38c-7-2-12-7-14-14 4 3 8 4 11 4M36 38c7-2 12-7 14-14-4 3-8 4-11 4" fill="#FFD27A"/><path d="M26 49l6 11 6-11" fill="#FFD27A" ${AV_S}/><ellipse cx="32" cy="40" rx="8" ry="12" fill="#E2452F" ${AV_S}/><path d="M28 16l4-9 4 9" fill="#FFD27A" ${AV_S}/><circle cx="32" cy="24" r="7.5" fill="#F05A3A" ${AV_S}/><circle cx="34.5" cy="23" r="1.8" fill="#2B1D14"/><path d="M38.5 24.5l6 1.8-6 1.8z" fill="#F2C94C" ${AV_S}/>${AV_STAR(14, 40, 2.2, "#FFD27A")}${AV_STAR(50, 42, 2.2, "#FFD27A")}` },
+    { id: "p4", name: "מלך", em: "🤴", bg: "#7A1420", art:
+      `<circle cx="32" cy="32" r="28.5" fill="none" stroke="#F2C94C" stroke-width="2.5"/><path d="M11 60c2-10 10-15 21-15s19 5 21 15z" fill="#B8222A" ${AV_S}/><path d="M19 48c4 3 8 4.5 13 4.5s9-1.5 13-4.5l-1 5c-3 2.5-7 3.5-12 3.5s-9-1-12-3.5z" fill="#FFFDF6" ${AV_S}/><circle cx="25" cy="52" r="1" fill="#2B1D14"/><circle cx="32" cy="54" r="1" fill="#2B1D14"/><circle cx="39" cy="52" r="1" fill="#2B1D14"/><circle cx="32" cy="34" r="12" fill="#FFD9A8" ${AV_S}/><path d="M20.5 35c1 8.5 5 13 11.5 13s10.5-4.5 11.5-13c-3 3-7 4.5-11.5 4.5s-8.5-1.5-11.5-4.5z" fill="#7A4A22" ${AV_S}/>${AV_EYES(32, 27, 37)}<path d="M28 40c2.5 1.6 5.5 1.6 8 0" fill="none" stroke="#FFD9A8" stroke-width="2.2" stroke-linecap="round"/><path d="M18 25l2-15 6 7 6-11 6 11 6-7 2 15z" fill="#F2C94C" ${AV_S}/><rect x="18" y="22" width="28" height="5" rx="1.5" fill="#E8B93C" ${AV_S}/><circle cx="32" cy="15" r="2.2" fill="#E24B3B"/><circle cx="24.5" cy="19.5" r="1.6" fill="#4F8FC4"/><circle cx="39.5" cy="19.5" r="1.6" fill="#3FAE7C"/>${AV_STAR(10, 20, 2.4, "#FFE9A3")}${AV_STAR(54, 20, 2.4, "#FFE9A3")}` },
   ];
+  /* רקעים לאווטאר (פרסי דרגה) — רק לדמויות המצוירות; הכול בתוך העיגול */
+  const AV_BGS = {
+    sunrise: `<circle cx="32" cy="32" r="32" fill="#FF8A5C"/><circle cx="32" cy="40" r="20" fill="#FFC46B"/><circle cx="32" cy="40" r="11" fill="#FFE9A3"/><path d="M32 24v-6M21 29l-4-4M43 29l4-4M17 38h-6M47 38h6" stroke="#FFE9A3" stroke-width="2.4" stroke-linecap="round"/><path d="M2.34 44A32 32 0 0 0 61.66 44Z" fill="#E0663A"/><path d="M7.02 52A32 32 0 0 0 56.98 52Z" fill="#B8462A"/>`,
+    stars: `<circle cx="32" cy="32" r="32" fill="#1B2350"/><circle cx="32" cy="32" r="24" fill="#222C63"/><circle cx="47" cy="17" r="6" fill="#FFF1B8"/><circle cx="50" cy="14.5" r="5" fill="#1B2350"/>${AV_STAR(14, 20, 2.6, "#FFF1B8")}${AV_STAR(20, 10, 1.6, "#FFFFFF")}${AV_STAR(54, 38, 2, "#FFFFFF")}${AV_STAR(9, 40, 1.6, "#FFF1B8")}<circle cx="44" cy="54" r="1" fill="#FFFFFF"/><circle cx="18" cy="52" r="1.2" fill="#FFFFFF"/><circle cx="30" cy="7" r="1" fill="#FFFFFF"/>`,
+  };
   const AV = Object.fromEntries(DRAWN.map(a => [a.id, a]));
   const isEmojiAv = v => typeof v === "string" && v.length > 0 && v.length <= 8 && !/[A-Za-z0-9<>&"'\s]/.test(v);
   /* מזהה תקין או אימוג'י, אחרת null — כך מזהה לא מוכר (גרסה חדשה יותר
      אצל החבר) או מחרוזת זדונית לא נכנסים לדף */
   const safeAv = v => (typeof v === "string" && (AV[v] || isEmojiAv(v))) ? v : null;
-  function avatarHtml(v, fallback = "🙂") {
+  function avatarHtml(v, fallback = "🙂", bg) {
     const a = AV[v];
-    if (a) return `<svg class="av-svg" viewBox="0 0 64 64" role="img" aria-label="${a.name}"><circle cx="32" cy="32" r="32" fill="${a.bg}"/>${a.art}</svg>`;
+    if (a) return `<svg class="av-svg" viewBox="0 0 64 64" role="img" aria-label="${a.name}">${AV_BGS[bg] || `<circle cx="32" cy="32" r="32" fill="${a.bg}"/>`}${a.art}</svg>`;
     return isEmojiAv(v) ? v : fallback;
   }
-  const setAv = (el, v, fb) => { if (el) { el.innerHTML = avatarHtml(v, fb); el.classList.toggle("drawn", !!AV[v]); } };
+  const setAv = (el, v, fb, bg) => { if (el) { el.innerHTML = avatarHtml(v, fb, bg); el.classList.toggle("drawn", !!AV[v]); } };
 
   /* ---------- סטטיסטיקה מצטברת (לכל שחקן בנפרד) ---------- */
   const Stats = {
@@ -2926,6 +2942,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* פריטים שכבר בנויים (השאר יתווספו בשלבים הבאים) */
   const FRAME_IDS = ["bronze", "silver", "gold", "platinum", "diamond", "master", "legend"];
   const NAME_IDS = ["gold", "shimmer"];
+  const AVBG_IDS = ["sunrise", "stars"];
   const CHECKER_IDS = ["redcream", "blueivory", "jade", "marble", "metal", "blackgold"];
   const CK_KEY = "shesh-besh-checkers";
   /* צבע חיילים אישי; ריק = הצבעים של ערכת הלוח */
@@ -2941,6 +2958,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (t === "frame") return FRAME_IDS.includes(id);
     if (t === "name") return NAME_IDS.includes(id);
     if (t === "checkers") return CHECKER_IDS.includes(id);
+    if (t === "avbg") return AVBG_IDS.includes(id);
     return false;
   }
   const hasItem = (t, id, prof) => Rank.has(rankSt(prof), t, id);
@@ -2950,7 +2968,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function myLook(prof) {
     const p = prof || Profiles.active();
     const L = p.look || {};
-    return { frame: L.frame && hasItem("frame", L.frame, p) ? L.frame : "", name: L.name && hasItem("name", L.name, p) ? L.name : "" };
+    return { frame: L.frame && hasItem("frame", L.frame, p) ? L.frame : "", name: L.name && hasItem("name", L.name, p) ? L.name : "",
+             bg: L.bg && hasItem("avbg", L.bg, p) ? L.bg : "" };
   }
   function setLook(k, v) {
     const p = Profiles.active();
@@ -2963,7 +2982,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function applyMyLook() {
     const L = myLook();
     const av = $("#who-av"), nm = $("#who-name");
-    if (av) { av.className = av.className.replace(/\s?fr-\w+/g, "") + frameCls(L.frame); }
+    if (av) { av.className = av.className.replace(/\s?fr-\w+/g, "") + frameCls(L.frame); setAv(av, Profiles.active().avatar, undefined, L.bg); }
     if (nm) { nm.className = nm.className.replace(/\s?nm-\w+/g, "") + nameCls(L.name); }
   }
   /* אחרי החלפת פרופיל או ירידה בשיא (לא אמור לקרות) — קוביות ולוח נעולים חוזרים לברירת המחדל */
@@ -2994,7 +3013,15 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* שורות "מסגרת" ו"שם" בהגדרות */
   function renderLookRows() {
     const L = myLook();
-    const fr = $("#frame-seg"), nm = $("#name-seg"), ck = $("#ck-seg");
+    const fr = $("#frame-seg"), nm = $("#name-seg"), ck = $("#ck-seg"), ab = $("#avbg-seg");
+    if (ab) {
+      const me = Profiles.active().avatar, face = AV[me] ? me : "player";
+      ab.innerHTML = [["", "רגיל"], ...AVBG_IDS.map(b => [b, REWARD_NAME["avbg:" + b].replace("רקע ", "")])].map(([b, lbl]) => {
+        const ok = !b || hasItem("avbg", b);
+        return `<button data-v="${b}" class="${L.bg === b ? "on" : ""}${ok ? "" : " locked"}" aria-disabled="${!ok}">
+          <span class="avbg-sw drawn" aria-hidden="true">${avatarHtml(face, undefined, b)}</span>${lbl}${ok ? "" : `<small class="lock-tag">🔒 ${lockText("avbg", b)}</small>`}</button>`;
+      }).join("");
+    }
     const curCk = document.body.dataset.checkers || "";
     if (ck) ck.innerHTML = [`<button data-v="" class="${curCk ? "" : "on"}"><span class="ck-sw" aria-hidden="true">🎲</span>לפי הלוח</button>`].concat(CHECKER_IDS.map(c => {
       const ok = hasItem("checkers", c);
@@ -3022,8 +3049,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const list = Rank.unlocksBetween(peak0, Rank.peakOf(st)).filter(x => rewardReady(x.t, x.id));
     if (!list.length) return null;
     const p = Profiles.active();
-    const fr = list.filter(x => x.t === "frame").pop(), nm = list.filter(x => x.t === "name").pop();
-    if (fr || nm) { p.look = Object.assign({}, p.look, fr ? { frame: fr.id } : {}, nm ? { name: nm.id } : {}); Profiles.save(); applyMyLook(); }
+    const fr = list.filter(x => x.t === "frame").pop(), nm = list.filter(x => x.t === "name").pop(), bg = list.filter(x => x.t === "avbg").pop();
+    if (fr || nm || bg) { p.look = Object.assign({}, p.look, fr ? { frame: fr.id } : {}, nm ? { name: nm.id } : {}, bg ? { bg: bg.id } : {}); Profiles.save(); applyMyLook(); }
     Analytics.track("rank_reward", { n: list.length, d: Rank.peakOf(st) });
     syncLockUi();
     return list.map(x => ({ t: x.t, id: x.id }));
@@ -3165,7 +3192,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   const netRk = v => Number.isInteger(v) && v >= -1 && v <= Rank.top() ? v : null;
   /* מסגרת ושם של היריב — רק מזהים מוכרים נכנסים לדף */
   const netLook = v => v && typeof v === "object"
-    ? { frame: FRAME_IDS.includes(v.frame) ? v.frame : "", name: NAME_IDS.includes(v.name) ? v.name : "" } : null;
+    ? { frame: FRAME_IDS.includes(v.frame) ? v.frame : "", name: NAME_IDS.includes(v.name) ? v.name : "", bg: AVBG_IDS.includes(v.bg) ? v.bg : "" } : null;
   function theirRk() {
     const n = Game.net;
     if (!n) return null;
@@ -6921,12 +6948,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       const rkTag = d => rk && d != null ? `<span class="rv-rk">${rankBadge(d, 16)}${Rank.divName(d)}</span>` : "";
       return `<div class="rv-face">
           <div class="rv-side me${lead === "me" ? " lead" : ""}"><span class="rv-crown" aria-hidden="true">👑</span>
-            <span class="rv-av${frameCls(myLook().frame)}">${avatarHtml(me.avatar)}</span><b class="rv-nm${rk ? nameCls(myLook().name) : ""}">${escapeHtml(me.name)}</b>${rkTag(rk && rk.me)}</div>
+            <span class="rv-av${frameCls(myLook().frame)}">${avatarHtml(me.avatar, undefined, myLook().bg)}</span><b class="rv-nm${rk ? nameCls(myLook().name) : ""}">${escapeHtml(me.name)}</b>${rkTag(rk && rk.me)}</div>
           <div class="rv-mid"><div class="rv-score" aria-label="מאזן נקודות: ${s.pf} שלך, ${s.pa} של ${escapeHtml(opp)}">
               <span class="rv-n" data-to="${s.pf}">${f.pf}</span><span class="rv-dash" aria-hidden="true">—</span><span class="rv-n" data-to="${s.pa}">${f.pa}</span></div>
             <small>מאזן נקודות</small></div>
           <div class="rv-side them${lead === "them" ? " lead" : ""}"><span class="rv-crown" aria-hidden="true">👑</span>
-            <span class="rv-av${rk && rk.lk ? frameCls(rk.lk.frame) : ""}">${avatarHtml(oppAv)}</span><b class="rv-nm${rk && rk.lk ? nameCls(rk.lk.name) : ""}">${escapeHtml(opp)}</b>${rkTag(rk && rk.them)}</div>
+            <span class="rv-av${rk && rk.lk ? frameCls(rk.lk.frame) : ""}">${avatarHtml(oppAv, undefined, rk && rk.lk ? rk.lk.bg : "")}</span><b class="rv-nm${rk && rk.lk ? nameCls(rk.lk.name) : ""}">${escapeHtml(opp)}</b>${rkTag(rk && rk.them)}</div>
         </div>
         <div class="rv-bar" aria-hidden="true"><i style="width:${Rival.share(f)}%" data-to="${Rival.share(s)}"></i></div>`;
     },
@@ -7059,7 +7086,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       const s = p.stats;
       const rate = Stats.winRate(s);
       return `<div class="prof-row ${p.id === Profiles.d.active ? "on" : ""}" data-id="${p.id}">
-        <button class="prof-av${AV[p.avatar] ? " drawn" : ""}${frameCls(myLook(p).frame)}" data-act="avatar" aria-label="החלף דמות">${avatarHtml(p.avatar)}<i class="av-edit" aria-hidden="true">✎</i></button>
+        <button class="prof-av${AV[p.avatar] ? " drawn" : ""}${frameCls(myLook(p).frame)}" data-act="avatar" aria-label="החלף דמות">${avatarHtml(p.avatar, undefined, myLook(p).bg)}<i class="av-edit" aria-hidden="true">✎</i></button>
         <button class="prof-main" data-act="pick">
           <span class="prof-name">${escapeHtml(p.name)}</span>
           <span class="prof-sub">${s.games} משחקים · ${rate}% ניצחון${s.rated ? ` · ציון ${Stats.avgScore(s)}` : ""}</span>
@@ -7383,12 +7410,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   const BOARD_KEY = "shesh-besh-board";
   /* ערכות שהוחלפו בגרסה 1.0.96 — מי שבחר בהן עובר לקרובה ביותר */
-  const BOARD_IDS = ["cafe", "ivory", "neon", "damascus", "tiles", "beach", "desert", "stadium", "mono"];
+  const BOARD_IDS = ["cafe", "ivory", "neon", "damascus", "tiles", "beach", "desert", "stadium", "mono", "crystal", "legend"];
   const BOARD_OLD = { night: "neon", wood: "damascus", felt: "stadium", coast: "beach", lagoon: "beach",
                       greenwhite: "stadium", hanukkah: "cafe" };
   /* צבע שורת הסטטוס של הטלפון במסך המשחק, לפי הערכה */
   const BOARD_BAR = { neon: "#07061A", damascus: "#1C1009", tiles: "#6F7A3A", beach: "#1E8FA0",
-                      desert: "#4B2A5C", stadium: "#0E3D1E", mono: "#111111" };
+                      desert: "#4B2A5C", stadium: "#0E3D1E", mono: "#111111", crystal: "#0B1630", legend: "#120A06" };
   function syncThemeColor() {
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = (document.body.dataset.screen === "game" && BOARD_BAR[document.body.dataset.board]) || "#DBD1C0";
@@ -7413,6 +7440,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     desert:   ["#A8583A", "#F0C892", "#C2502E", "#7A2E4A", "#FFF8EC", "#331A42"],
     stadium:  ["#F4F8F5", "#2A9150", "#FFFFFF", "#0E5A2C", "#FFFFFF", "#15191D"],
     mono:     ["#111111", "#1A1A1A", "#F2F2F0", "#4A4A4A", "#FFFFFF", "#C93A2C"],
+    crystal:  ["#D6E8F8", "#0F1F3D", "#E6F3FF", "#4C8FE6", "#FFFFFF", "#1C3670"],
+    legend:   ["#17100A", "#5A0F16", "#F7D36A", "#2A2422", "#FFFBEA", "#18141A"],
   };
 
   function boardSwatch(c) {
@@ -7448,6 +7477,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     setCheckers(b.dataset.v); renderLookRows();
   };
   { let c = ""; try { c = localStorage.getItem(CK_KEY) || ""; } catch (_) {} setCheckers(c); }
+  $("#avbg-seg").onclick = e => {
+    const b = e.target.closest("button[data-v]");
+    if (!b) return;
+    if (b.dataset.v && !hasItem("avbg", b.dataset.v)) return lockedSnack("avbg", b.dataset.v);
+    setLook("bg", b.dataset.v); renderLookRows();
+  };
   $("#name-seg").onclick = e => {
     const b = e.target.closest("button[data-v]");
     if (!b) return;
@@ -7716,7 +7751,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   window.__bg = {
     Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, updateGammonStrip, netClean, cleanName, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
-    updateButtons, gameOver, showStatsModal, showGameOverModal, rankSt, rankEndHtml, shareRank, rankGameTest: o => rankGame(o), showScreen, startGame, fitBoard,
+    updateButtons, gameOver, showStatsModal, showGameOverModal, rankSt, rankEndHtml, shareRank, rankGameTest: o => rankGame(o), avatarHtml, openAvatarPicker, setBoardTheme, showScreen, startGame, fitBoard,
     startTimer, stopTimer, resign, requestRematch,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,
     Tutorial, TUT_STEPS, CoachOnboard, COACH_STEPS, performSwap, showDoubleChooser,
