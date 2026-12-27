@@ -2999,6 +2999,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     for (const [seg, t] of [["#dice-seg", "dice"], ["#board-seg", "board"]]) {
       const host = $(seg);
       if (!host) continue;
+      /* קודם מה שאפשר לבחור, אחר כך הנעולים לפי הדרגה שפותחת אותם */
+      if (!host.dataset.ord) [...host.children].forEach((b, i) => b.dataset.ord = i), host.dataset.ord = "1";
+      const key = b => hasItem(t, b.dataset.v) ? -1000 + +b.dataset.ord : Rank.rewardDiv(t, b.dataset.v) * 100 + +b.dataset.ord;
+      [...host.children].sort((a, b) => key(a) - key(b)).forEach(b => host.appendChild(b));
       [...host.children].forEach(b => {
         const locked = !hasItem(t, b.dataset.v);
         b.classList.toggle("locked", locked);
@@ -3036,8 +3040,19 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (nm) nm.innerHTML = [`<button data-v="" class="${L.name ? "" : "on"}">רגיל</button>`].concat(NAME_IDS.map(n => {
       const ok = hasItem("name", n);
       return `<button data-v="${n}" class="${L.name === n ? "on" : ""}${ok ? "" : " locked"}" aria-disabled="${!ok}">
-        <span class="nm-${n}">${escapeHtml(Profiles.active().name)}</span>${ok ? "" : `<small class="lock-tag">🔒 ${lockText("name", n)}</small>`}</button>`;
+        <span class="nm-${n}">${escapeHtml(Profiles.active().name)}</span><small class="look-cap">${n === "gold" ? "זהב" : "זהב נוצץ"}</small>${ok ? "" : `<small class="lock-tag">🔒 ${lockText("name", n)}</small>`}</button>`;
     })).join("");
+  }
+  /* פעם אחת במכשיר, אחרי העדכון: למה פריטים מסוימים נעולים פתאום */
+  const RW_INTRO_KEY = "shesh-besh-rw-intro";
+  function rewardsIntro() {
+    try { if (localStorage.getItem(RW_INTRO_KEY)) return; } catch (_) { return; }
+    setTimeout(() => {
+      if (document.body.dataset.screen !== "home") return;
+      try { if (localStorage.getItem(RW_INTRO_KEY)) return; localStorage.setItem(RW_INTRO_KEY, "1"); } catch (_) { return; }
+      const old = (Stats.d.games || 0) > 0;
+      snack(`🎁 חדש: פרסי דרגה — עולים בדרגה ופותחים קוביות, לוחות, חיילים ואווטארים.${old ? " מה שבחרתם עד עכשיו נשאר אצלכם." : ""} הרשימה המלאה במסך הדרגות.`, 8000);
+    }, 900);
   }
   function lockedSnack(t, id) {
     snack(`🔒 ${rewardName(t, id)} — זמין מדרגת ${lockText(t, id)}`, 3500);
@@ -3233,7 +3248,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!list || !list.length) return "";
     return `<div class="rk-unlock" role="status"><b>🎁 ${list.length > 1 ? "פרסים חדשים" : "פרס חדש"}:</b>
         <ul>${list.map(x => `<li>${rewardName(x.t, x.id)}</li>`).join("")}</ul>
-        <button class="pill-btn gold" data-rkprefs>לבחירה בהגדרות</button></div>`;
+        <button class="pill-btn gold" data-rkprefs>${list.every(x => x.t === "avatar") ? "לבחירת הדמות" : "לבחירה בהגדרות"}</button></div>`;
   }
 
   function rankEndHtml(res) {
@@ -6791,6 +6806,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function renderHomeQuick() {
     enforceLooks();
+    rewardsIntro();
     renderRankChip();
     checkPendingRanks();
     const d = Stats.d;
@@ -7063,7 +7079,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       return `<button type="button" class="avp-opt${v === current ? " on" : ""}${locked ? " locked" : ""}" data-av="${v}"${v === current ? ' aria-current="true"' : ""}${locked ? ' aria-disabled="true"' : ""}>
         <span class="avp-face${AV[v] ? " drawn" : ""}">${avatarHtml(v)}</span>${label ? `<small>${label}</small>` : ""}${locked ? `<small class="lock-tag">🔒 ${lockText("avatar", v)}</small>` : ""}</button>`;
     };
-    $("#avp-drawn").innerHTML = DRAWN.map(a => opt(a.id, a.name)).join("");
+    const avKey = a => hasItem("avatar", a.id, avPickProf) ? -1 : Rank.rewardDiv("avatar", a.id);
+    $("#avp-drawn").innerHTML = DRAWN.map((a, i) => [a, i]).sort((x, y) => avKey(x[0]) - avKey(y[0]) || x[1] - y[1]).map(([a]) => opt(a.id, a.name)).join("");
     $("#avp-emoji").innerHTML = AVATARS.map(e => opt(e, "")).join("");
     $("#avpick-backdrop").hidden = false;
   }

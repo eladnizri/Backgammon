@@ -1369,7 +1369,8 @@ body[data-dice="greenwhite"], [data-dice="greenwhite"] {
 .avp-opt.on .avp-face { box-shadow: 0 0 0 3px #F2C94C; }
 .avp-opt:active { transform: scale(.94); }
 .avp-sub { margin: 14px 0 6px; font-size: .9rem; opacity: .8; }
-.avp-emo { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 14px; }
+.avp-emo { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin-bottom: 14px; }
+.avp-emo .avp-opt { min-width: 0; padding: 6px 0; }
 .avp-emo .avp-face { width: 44px; height: 44px; font-size: 1.35rem; }
 
 /* כותרת מסך הסטטיסטיקות */
@@ -2065,9 +2066,9 @@ body[data-dice="orange"], [data-dice="orange"] {
 @media (prefers-reduced-motion: reduce) { .nm-shimmer, .cafe-case .who-name.nm-shimmer { animation: none; } }
 
 /* כפתורים נעולים */
-.seg button.locked, .avp-opt.locked { opacity: .55; }
-.avp-opt.locked .avp-face { filter: grayscale(.8); }
-.lock-tag { display: block; font-size: .66rem; font-weight: 700; line-height: 1.2; opacity: .95; }
+.seg button.locked :is(.dice-sw, .board-sw, .ck-sw, .fr-sw, .avbg-sw, [class^="nm-"]), .avp-opt.locked .avp-face { opacity: .45; filter: grayscale(.6); }
+.lock-tag { display: block; font-size: 12px; font-weight: 700; line-height: 1.25; opacity: 1 !important; }
+.look-cap { display: block; font-size: 12px; font-weight: 600; opacity: .85; }
 #board-seg button .lock-tag, #dice-seg button .lock-tag { width: 100%; text-align: center; }
 #dice-seg button.locked { flex-direction: column; }
 .look-seg { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
@@ -2084,11 +2085,11 @@ body[data-dice="orange"], [data-dice="orange"] {
 
 /* פרסים — מסך הדרגות */
 .rk-rewards { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.rk-rewards li { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 10px; opacity: .8; }
+.rk-rewards li { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 10px; }
 .rk-rewards li.open { opacity: 1; background: rgba(201, 150, 46, .1); }
 .rw-div { font-weight: 800; font-size: .85rem; color: var(--ink); white-space: nowrap; }
 .rw-items { display: flex; flex-wrap: wrap; gap: 4px; }
-.rw-items i { font-style: normal; font-size: .74rem; padding: 2px 8px; border-radius: 99px; background: rgba(43, 29, 20, .07); color: var(--text-dim); }
+.rw-items i { font-style: normal; font-size: .8rem; padding: 2px 8px; border-radius: 99px; background: rgba(43, 29, 20, .07); color: var(--text-dim); }
 .rw-items i.ok { background: rgba(42, 145, 80, .14); color: #1C6B3A; font-weight: 700; }
 
 /* ==========================================================================
