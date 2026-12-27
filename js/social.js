@@ -419,8 +419,25 @@ const Social = (() => {
     track();
   }
 
+  /* ---------- דירוג: אימות הדדי של משחק מול חבר ----------
+     כל צד מדווח את התוצאה שלו. השרת מחזיר ok רק כששני הדיווחים תואמים. */
+  function reportGame(o) {
+    if (!ready() || !me) return Promise.reject(new Error("offline"));
+    return rpc("bg_report_game", Object.assign(auth(), {
+      p_game: o.id, p_opp: o.opp, p_won: !!o.won, p_kind: o.kind, p_pr: o.pr == null ? null : o.pr }));
+  }
+  function checkReports(ids) {
+    if (!ready() || !me) return Promise.reject(new Error("offline"));
+    return rpc("bg_reports_check", Object.assign(auth(), { p_games: ids }));
+  }
+  function setRank(d, season) {
+    if (!ready() || !me) return Promise.reject(new Error("offline"));
+    return rpc("bg_rank_set", Object.assign(auth(), { p_d: d, p_season: season || null }));
+  }
+
   return {
     on, start, syncProfile, setStatus,
+    reportGame, checkReports, setRank,
     me: () => me,
     friends: () => friends,
     /* חבר בגרסה ישנה עדיין מפרסם את המזהה עצמו */
