@@ -2090,3 +2090,115 @@ body[data-dice="orange"], [data-dice="orange"] {
 .rw-items { display: flex; flex-wrap: wrap; gap: 4px; }
 .rw-items i { font-style: normal; font-size: .74rem; padding: 2px 8px; border-radius: 99px; background: rgba(43, 29, 20, .07); color: var(--text-dim); }
 .rw-items i.ok { background: rgba(42, 145, 80, .14); color: #1C6B3A; font-weight: 700; }
+
+/* ==========================================================================
+   פרסי דרגה — שלב 2: קוביות מיוחדות וצבעי חיילים
+   הרקע של הקובייה הוא משתנה, כך שגם הדוגמיות בהגדרות מקבלות את הסגנון שלהן
+   ========================================================================== */
+body, [data-dice] {
+  --die-bg: linear-gradient(160deg, var(--die-a), var(--die-b));
+  --die-ai-bg: linear-gradient(160deg, var(--die-ai-a), var(--die-ai-b));
+}
+.die { background: var(--die-bg); }
+.die.ai { background: var(--die-ai-bg); }
+
+body[data-dice="marble"], [data-dice="marble"] {
+  --die-a: #FFFFFF; --die-b: #DCDDE2; --die-pip: #2B2E36;
+  --die-ai-a: #34343C; --die-ai-b: #121216; --die-ai-pip: #F4F4F6;
+  --die-bg: linear-gradient(118deg, transparent 38%, rgba(120, 122, 135, .38) 40%, transparent 43%),
+            linear-gradient(32deg, transparent 58%, rgba(140, 142, 155, .3) 60%, transparent 62%),
+            linear-gradient(75deg, transparent 18%, rgba(150, 152, 165, .22) 20%, transparent 22%),
+            linear-gradient(160deg, #FFFFFF, #DCDDE2);
+  --die-ai-bg: linear-gradient(118deg, transparent 38%, rgba(235, 235, 240, .3) 40%, transparent 43%),
+               linear-gradient(32deg, transparent 58%, rgba(220, 220, 230, .22) 60%, transparent 62%),
+               linear-gradient(160deg, #34343C, #121216);
+  --roll-face: #2B2E36; --roll-pip: #FFFFFF; --cube-bg: #F4F4F6; --cube-fg: #2B2E36; --cube-ring: #9A9CA8;
+}
+body[data-dice="glass"], [data-dice="glass"] {
+  --die-a: rgba(205, 235, 255, .7); --die-b: rgba(110, 170, 225, .5); --die-pip: #0B3B66;
+  --die-ai-a: rgba(70, 70, 95, .72); --die-ai-b: rgba(20, 20, 35, .62); --die-ai-pip: #E8F4FF;
+  --die-bg: linear-gradient(135deg, rgba(255, 255, 255, .85) 0 16%, transparent 17% 100%), linear-gradient(160deg, rgba(215, 242, 255, .92), rgba(95, 180, 240, .78));
+  --die-ai-bg: linear-gradient(135deg, rgba(255, 255, 255, .4) 0 16%, transparent 17% 100%), linear-gradient(160deg, rgba(60, 95, 140, .85), rgba(15, 30, 60, .8));
+  --die-sh: inset 0 0 0 1.5px rgba(255, 255, 255, .8), inset 0 -4px 8px rgba(30, 90, 150, .3), 0 5px 12px rgba(0, 0, 0, .35);
+  --die-ai-sh: inset 0 0 0 1.5px rgba(255, 255, 255, .35), inset 0 -4px 8px rgba(0, 0, 0, .4), 0 5px 12px rgba(0, 0, 0, .45);
+  --roll-face: #3D7DBF; --roll-pip: #FFFFFF; --cube-bg: #DDEFFF; --cube-fg: #0B3B66; --cube-ring: #7FB2E0;
+}
+body[data-dice="crystal"], [data-dice="crystal"] {
+  --die-a: #EAF5FF; --die-b: #9EC3F5; --die-pip: #23407A;
+  --die-ai-a: #C9A6FF; --die-ai-b: #5A2DA6; --die-ai-pip: #FFFFFF;
+  --die-bg: conic-gradient(from 45deg, #F4FAFF, #B9D8FF, #FFFFFF, #9EC3F5, #E3F0FF, #ADCDF8, #F4FAFF);
+  --die-ai-bg: conic-gradient(from 45deg, #D8BFFF, #7A4FD6, #EAD9FF, #5A2DA6, #C9A6FF, #6B3CC2, #D8BFFF);
+  --die-r: 14%;
+  --die-sh: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 0 10px rgba(169, 204, 255, .75), 0 5px 12px rgba(0, 0, 0, .45);
+  --die-ai-sh: inset 0 0 0 1px rgba(255, 255, 255, .5), 0 0 10px rgba(180, 140, 255, .65), 0 5px 12px rgba(0, 0, 0, .5);
+  --roll-face: #6E98D8; --roll-pip: #FFFFFF; --cube-bg: #EAF5FF; --cube-fg: #23407A; --cube-ring: #6E98D8;
+}
+body[data-dice="goldmetal"], [data-dice="goldmetal"] {
+  --die-a: #F7DE8A; --die-b: #9C7418; --die-pip: #2A1A04;
+  --die-ai-a: #4A4A52; --die-ai-b: #1A1A1E; --die-ai-pip: #F2C94C;
+  --die-bg: repeating-linear-gradient(90deg, rgba(255, 255, 255, .1) 0 1px, transparent 1px 3px),
+            linear-gradient(135deg, #8A6414, #F7DE8A 35%, #B8892A 55%, #FFF1B8 75%, #9C7418);
+  --die-ai-bg: repeating-linear-gradient(90deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 3px),
+               linear-gradient(135deg, #1A1A1E, #5A5A64 35%, #26262C 55%, #6A6A74 75%, #1A1A1E);
+  --die-r: 12%;
+  --die-sh: inset 0 1px 0 rgba(255, 250, 220, .9), inset 0 -2px 3px rgba(80, 50, 0, .5), 0 0 0 1px #6E4E0C, 0 5px 12px rgba(0, 0, 0, .55);
+  --die-ai-sh: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -2px 3px rgba(0, 0, 0, .6), 0 0 0 1px #B8892A, 0 5px 12px rgba(0, 0, 0, .6);
+  --pip-glow: inset 0 1px 1px rgba(0, 0, 0, .7), 0 1px 0 rgba(255, 245, 200, .5);
+  --pip-ai-glow: 0 0 3px rgba(242, 201, 76, .7);
+  --roll-face: #B8892A; --roll-pip: #2A1A04; --cube-bg: #E8C25A; --cube-fg: #2A1A04; --cube-ring: #6E4E0C;
+}
+body[data-dice="fire"], [data-dice="fire"] {
+  --die-a: #FF8A2A; --die-b: #B81A0C; --die-pip: #FFF6D0;
+  --die-ai-a: #3A140A; --die-ai-b: #120502; --die-ai-pip: #FF8A3C;
+  --die-bg: radial-gradient(120% 70% at 50% 115%, #FFE07A 0 18%, rgba(255, 160, 40, .85) 38%, transparent 62%),
+            linear-gradient(160deg, #FF7A1A, #B81A0C);
+  --die-ai-bg: radial-gradient(120% 60% at 50% 120%, rgba(255, 110, 30, .55) 0 25%, transparent 60%), linear-gradient(160deg, #3A140A, #120502);
+  --die-sh: inset 0 1px 1px rgba(255, 230, 170, .8), 0 0 12px rgba(255, 110, 30, .75), 0 5px 12px rgba(0, 0, 0, .5);
+  --die-ai-sh: inset 0 0 0 1px rgba(255, 120, 40, .55), 0 0 10px rgba(255, 90, 20, .45), 0 5px 12px rgba(0, 0, 0, .6);
+  --pip-glow: 0 0 4px rgba(255, 220, 120, .95); --pip-ai-glow: 0 0 5px rgba(255, 110, 30, .95);
+  --roll-face: #D2361A; --roll-pip: #FFE07A; --cube-bg: #FF7A1A; --cube-fg: #2A0A02; --cube-ring: #8E1E12;
+}
+
+/* צבעי חיילים — דורסים את צבעי ערכת הלוח */
+body, [data-checkers] { --chk-w-tex: none; --chk-b-tex: none; }
+.checker.w { background: var(--chk-w-tex), radial-gradient(circle at 34% 28%, var(--chk-w-1), var(--chk-w-2) 42%, var(--chk-w-3) 92%); }
+.checker.b { background: var(--chk-b-tex), radial-gradient(circle at 34% 28%, var(--chk-b-1), var(--chk-b-2) 45%, var(--chk-b-3) 92%); }
+body[data-checkers="redcream"], [data-checkers="redcream"] {
+  --chk-w-1: #FFF8EA; --chk-w-2: #F3E4C4; --chk-w-3: #D6BE8E; --chk-w-ring: #B39566;
+  --chk-b-1: #EE5A4C; --chk-b-2: #B02A1E; --chk-b-3: #5E0F0A; --chk-b-ring: #FFC1B6;
+}
+body[data-checkers="blueivory"], [data-checkers="blueivory"] {
+  --chk-w-1: #FFFEF7; --chk-w-2: #F4EFDC; --chk-w-3: #D8CDAA; --chk-w-ring: #B3A57C;
+  --chk-b-1: #4C80D6; --chk-b-2: #1F4690; --chk-b-3: #0D2452; --chk-b-ring: #B4CCF5;
+}
+body[data-checkers="jade"], [data-checkers="jade"] {
+  --chk-w-1: #F6FFF8; --chk-w-2: #DCEFE0; --chk-w-3: #A9CBB1; --chk-w-ring: #6FA37C;
+  --chk-b-1: #4CC08A; --chk-b-2: #1B7A50; --chk-b-3: #0B4228; --chk-b-ring: #B4F0D2;
+}
+body[data-checkers="marble"], [data-checkers="marble"] {
+  --chk-w-1: #FFFFFF; --chk-w-2: #ECEDF0; --chk-w-3: #BFC1C8; --chk-w-ring: #8E909C;
+  --chk-b-1: #4A4A54; --chk-b-2: #24242A; --chk-b-3: #0C0C10; --chk-b-ring: #C9CAD2;
+  --chk-w-tex: linear-gradient(118deg, transparent 18%, rgba(120, 122, 135, .26) 20%, transparent 23%), linear-gradient(58deg, transparent 70%, rgba(140, 142, 155, .22) 72%, transparent 75%), linear-gradient(150deg, transparent 76%, rgba(130, 132, 145, .18) 78%, transparent 80%);
+  --chk-b-tex: linear-gradient(118deg, transparent 18%, rgba(235, 235, 240, .2) 20%, transparent 23%), linear-gradient(58deg, transparent 70%, rgba(220, 220, 230, .16) 72%, transparent 75%), linear-gradient(150deg, transparent 76%, rgba(225, 225, 235, .14) 78%, transparent 80%);
+}
+body[data-checkers="metal"], [data-checkers="metal"] {
+  --chk-w-1: #FFFFFF; --chk-w-2: #D9DEE4; --chk-w-3: #8E98A3; --chk-w-ring: #5E6873;
+  --chk-b-1: #FFF1B8; --chk-b-2: #D9A93A; --chk-b-3: #7A5410; --chk-b-ring: #5A3C08;
+  --chk-w-tex: repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .14) 0 1px, transparent 1px 3px);
+  --chk-b-tex: repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .14) 0 1px, transparent 1px 3px);
+}
+body[data-checkers="blackgold"], [data-checkers="blackgold"] {
+  --chk-w-1: #FFF8E2; --chk-w-2: #F1E3BC; --chk-w-3: #CDB37A; --chk-w-ring: #B8892A;
+  --chk-b-1: #3A3A3E; --chk-b-2: #18181B; --chk-b-3: #000000; --chk-b-ring: #E8B93C;
+}
+body[data-checkers="blackgold"] .checker::after, [data-checkers="blackgold"] .checker::after { opacity: .85; border-width: 1.5px; }
+body[data-checkers="metal"] .checker.b .cnt, [data-checkers="metal"] .checker.b .cnt { color: #3A2508; }
+body[data-checkers="blackgold"] .checker.b .cnt { color: #F2C94C; }
+body[data-checkers="redcream"] .checker.b .cnt, body[data-checkers="blueivory"] .checker.b .cnt,
+body[data-checkers="jade"] .checker.b .cnt, body[data-checkers="marble"] .checker.b .cnt { color: #FFFFFF; }
+body[data-checkers] .checker.w .cnt { color: #4A3A22; }
+
+/* דוגמית בהגדרות: שני חיילים קטנים */
+.ck-sw { display: inline-flex; gap: 2px; height: 18px; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
+.ck-sw .checker { position: relative; display: block; width: 17px; height: 17px; transition: none; }
+#ck-seg { grid-template-columns: repeat(4, 1fr); }

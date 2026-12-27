@@ -2926,12 +2926,21 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* פריטים שכבר בנויים (השאר יתווספו בשלבים הבאים) */
   const FRAME_IDS = ["bronze", "silver", "gold", "platinum", "diamond", "master", "legend"];
   const NAME_IDS = ["gold", "shimmer"];
+  const CHECKER_IDS = ["redcream", "blueivory", "jade", "marble", "metal", "blackgold"];
+  const CK_KEY = "shesh-besh-checkers";
+  /* צבע חיילים אישי; ריק = הצבעים של ערכת הלוח */
+  function setCheckers(v) {
+    if (!CHECKER_IDS.includes(v) || !hasItem("checkers", v)) v = "";
+    if (v) document.body.dataset.checkers = v; else delete document.body.dataset.checkers;
+    try { localStorage.setItem(CK_KEY, v); } catch (_) {}
+  }
   function rewardReady(t, id) {
     if (t === "dice") return DICE_STYLES.includes(id);
     if (t === "board") return BOARD_IDS.includes(id);
     if (t === "avatar") return !!AV[id];
     if (t === "frame") return FRAME_IDS.includes(id);
     if (t === "name") return NAME_IDS.includes(id);
+    if (t === "checkers") return CHECKER_IDS.includes(id);
     return false;
   }
   const hasItem = (t, id, prof) => Rank.has(rankSt(prof), t, id);
@@ -2962,6 +2971,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const d = document.body.dataset.dice, b = document.body.dataset.board;
     if (d && !hasItem("dice", d)) setDiceStyle("classic");
     if (b && !hasItem("board", b)) setBoardTheme("cafe");
+    const c = document.body.dataset.checkers;
+    if (c && !hasItem("checkers", c)) setCheckers("");
     syncLockUi();
   }
   /* מנעולים בהגדרות: כפתור נעול מראה את הדרגה שפותחת אותו */
@@ -2983,7 +2994,13 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* שורות "מסגרת" ו"שם" בהגדרות */
   function renderLookRows() {
     const L = myLook();
-    const fr = $("#frame-seg"), nm = $("#name-seg");
+    const fr = $("#frame-seg"), nm = $("#name-seg"), ck = $("#ck-seg");
+    const curCk = document.body.dataset.checkers || "";
+    if (ck) ck.innerHTML = [`<button data-v="" class="${curCk ? "" : "on"}"><span class="ck-sw" aria-hidden="true">🎲</span>לפי הלוח</button>`].concat(CHECKER_IDS.map(c => {
+      const ok = hasItem("checkers", c);
+      return `<button data-v="${c}" class="${curCk === c ? "on" : ""}${ok ? "" : " locked"}" aria-disabled="${!ok}">
+        <span class="ck-sw" data-checkers="${c}" aria-hidden="true"><i class="checker w"></i><i class="checker b"></i></span>${REWARD_NAME["checkers:" + c].replace(/^חיילי[ם]? /, "")}${ok ? "" : `<small class="lock-tag">🔒 ${lockText("checkers", c)}</small>`}</button>`;
+    })).join("");
     if (fr) fr.innerHTML = [`<button data-v="" class="${L.frame ? "" : "on"}">בלי</button>`].concat(FRAME_IDS.map(f => {
       const ok = hasItem("frame", f);
       return `<button data-v="${f}" class="${L.frame === f ? "on" : ""}${ok ? "" : " locked"}" aria-disabled="${!ok}">
@@ -7424,6 +7441,13 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (b.dataset.v && !hasItem("frame", b.dataset.v)) return lockedSnack("frame", b.dataset.v);
     setLook("frame", b.dataset.v); renderLookRows();
   };
+  $("#ck-seg").onclick = e => {
+    const b = e.target.closest("button[data-v]");
+    if (!b) return;
+    if (b.dataset.v && !hasItem("checkers", b.dataset.v)) return lockedSnack("checkers", b.dataset.v);
+    setCheckers(b.dataset.v); renderLookRows();
+  };
+  { let c = ""; try { c = localStorage.getItem(CK_KEY) || ""; } catch (_) {} setCheckers(c); }
   $("#name-seg").onclick = e => {
     const b = e.target.closest("button[data-v]");
     if (!b) return;
@@ -7443,7 +7467,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* ---------- סגנון קוביות ---------- */
   const DICE_KEY = "shesh-besh-dice";
-  const DICE_STYLES = ["classic", "wood", "inverse", "red", "blue", "green", "purple", "orange", "greenwhite", "gold", "neon"];
+  const DICE_STYLES = ["classic", "wood", "inverse", "red", "blue", "green", "purple", "orange", "greenwhite", "gold", "neon", "marble", "glass", "crystal", "goldmetal", "fire"];
   function dieHtml(v, ai) {
     const on = PIPS[v] || [];
     let g = "";
