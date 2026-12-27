@@ -1361,6 +1361,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.coach = null; Game.lastCoach = null;
     Game.aiScores = [];
     Game.hintCount = 0; Game.hintMove = null; Game.bearOffHinted = false;
+    Game.gid = newGid();
     Game.cube = 1; Game.cubeOwner = 0; Game.cubeOffered = false;
     Game.turnNumber = 0;
     Game.dice = []; Game.diceWho = null; Game.diceUsed = [];
@@ -2493,6 +2494,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     render();
 
     Game.hintCount++;
+    if (Game.hintCount === 1 && Game.variant === "regular" && !Game.academy && !Game.daily && !Game.challenge)
+      setTimeout(() => snack("משחק עם רמז לא נספר לדירוג — אפשר להמשיך להיעזר כמה שצריך"), 900);
     Analytics.track("hint_used");
     hintNudge(Game.hintCount);
   }
@@ -2872,6 +2875,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       Game.lastResult.match = Object.assign({}, Game.match);
       Game.lastResult.matchWon = matchOver() ? Game.match.my >= Game.match.len : null;
     }
+    Game.lastResult.rank = rankGame({ won, kind, reason, sum, online });
     renderMatchChip();
     if (online && Game.net) {
       Game.net.result = { w: winColor, reason: reason || "", coach: coachBrief(sum) };
@@ -2891,7 +2895,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       if (r.forced || r.score == null) continue;
       if (!worst || r.score < worst.score) worst = { score: r.score, dice: r.dice, turn: r.turn };
     }
-    return { avg: sum.count ? sum.avg : null, count: sum.count || 0, worst: worst && worst.score < 100 ? worst : null };
+    return { avg: sum.count ? sum.avg : null, count: sum.count || 0, worst: worst && worst.score < 100 ? worst : null,
+             pr: sum.pr ? sum.pr.pr : null };      // ה-PR של השולח — לבדיקת "יריב רציני" בראנק
   }
 
   function coachCompareHtml() {
@@ -2938,6 +2943,148 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       </div>`;
   }
 
+  /* ---------- ראנקים ----------
+     המנוע ב-js/rank.js. כאן: חיבור למשחק, שמירה בפרופיל ותצוגה בסיום. */
+  function newGid() {
+    const a = new Uint8Array(8); crypto.getRandomValues(a);
+    return [...a].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  function rankSt() {
+    const p = Profiles.active();
+    if (!p.rank || p.rank.v !== 1) p.rank = Rank.blank();   // פרופיל ישן: מתחילים Placement, שום דבר לא נמחק
+    return p.rank;
+  }
+  const LEVEL_ORDER = ["easy", "medium", "hard", "champion"];
+  /* הרמה הנמוכה ביותר שהתקרה שלה מעל הדיוויז'ן הנוכחי */
+  function levelAbove(d) { return LEVEL_ORDER.find(l => Rank.cfg.levelCap[l] > d) || null; }
+
+  function rankGame({ won, kind, reason, sum, online }) {
+    const st = rankSt();
+    const g = {
+      id: Game.gid, kind: online ? "friend" : "cpu", level: Game.level, variant: Game.variant,
+      practice: !!(Game.academy || Game.daily || Game.challenge), reason: reason || "",
+      hinted: !online && Game.hintCount > 0,
+      pr: sum.pr ? sum.pr.pr : null, decisions: sum.pr ? sum.pr.decisions : 0,
+      won, winKind: kind, now: Date.now(),
+    };
+    let res;
+    if (online) {
+      g.oppKey = (Game.net && Game.net.theirPid) || "n:" + (Game.oppName || "");
+      g.oppName = Game.oppName || "";
+      const tc = Game.net && Game.net.theirCoach;      // לפעמים הסיכום של היריב מגיע לפני הסיום אצלי
+      if (tc && tc.pr != null) g.oppPr = tc.pr;
+      res = Rank.queue(st, g);
+    } else {
+      res = Rank.apply(st, g);
+      if (res.ranked) {
+        if (res.event === "placed") Analytics.track("rank_placed", { d: res.after.d });
+        else if (res.event === "up" || res.event === "rank-up") Analytics.track("rank_up", { d: res.after.d, kind: g.kind });
+        else if (res.event === "cap") Analytics.track("rank_cap", { level: g.level });
+      }
+    }
+    Profiles.save();
+    res.level = g.level;
+    return res;
+  }
+
+  let badgeSeq = 0;
+  function rankBadge(d, size = 44, unranked = false) {
+    const o = Rank.rankOf(Math.max(0, d));
+    const id = "rkg" + (++badgeSeq);
+    const c = unranked ? "#A99B86" : o.rank.color, hi = unranked ? "#D9CDB8" : o.rank.hi;
+    const mark = unranked ? `<text x="20" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#FFF8EC">?</text>`
+      : o.rank.id === "legend" ? `<path d="M11 27 L13 16 L17 21 L20 13 L23 21 L27 16 L29 27 Z" fill="#FFF8EC"/>`
+      : o.rank.id === "master" ? `<path d="M20 12 L22.6 18.6 L29.5 19 L24.2 23.4 L26 30 L20 26.3 L14 30 L15.8 23.4 L10.5 19 L17.4 18.6 Z" fill="#FFF8EC"/>`
+      : `<text x="20" y="27.5" text-anchor="middle" font-family="Georgia, serif" font-size="${o.div === 3 ? 11.5 : 13}" font-weight="700" fill="#FFF8EC" letter-spacing=".5">${Rank.roman(o.div)}</text>`;
+    return `<svg class="rk-badge" width="${size}" height="${Math.round(size * 1.1)}" viewBox="0 0 40 44" aria-hidden="true">
+      <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+      <path d="M20 2 L37 9 V25 C37 33.5 29.5 39.5 20 42 C10.5 39.5 3 33.5 3 25 V9 Z" fill="url(#${id})" stroke="rgba(43,29,20,.35)" stroke-width="1"/>
+      <path d="M20 6.5 L33 12 V25 C33 31.5 27.5 36 20 38 C12.5 36 7 31.5 7 25 V12 Z" fill="none" stroke="rgba(255,248,236,.55)" stroke-width="1.2"/>
+      ${mark}</svg>`;
+  }
+
+  const RANK_WHY = {
+    short: "משחק קצר מדי לדירוג — צריך לפחות 15 החלטות",
+    turkish: "משחקי טורקי עוד לא מדורגים",
+    abandon: "משחק שננטש לא נספר לדירוג",
+    hint: "השתמשת ברמז במשחק הזה, ולכן הוא לא נספר לדירוג",
+    "easy-placement": "משחקי הדירוג הראשונים נספרים מהרמה הבינונית ומעלה, או מול חבר",
+  };
+  const num = v => `<bdi dir="ltr">${v}</bdi>`;
+  const signed = v => num((v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v));
+
+  function rankEndHtml(res) {
+    if (!res) return "";
+    const st = rankSt();
+    if (!res.ranked) {
+      const t = RANK_WHY[res.why];
+      return t ? `<p class="rk-skip">${t}</p>` : "";
+    }
+    if (res.pending) return `<div class="rk-end rk-pending">${rankBadge(st.d, 34, !st.placed)}
+        <p>המשחק נשמר לדירוג. הנקודות ייכנסו אחרי שגם ${escapeHtml(Game.oppName || "החבר")} ידווח על התוצאה</p></div>`;
+
+    if (res.placement && !res.after.placed) {
+      const dots = Array.from({ length: res.of }, (_, i) => `<i class="${i < res.placement ? "on" : ""}"></i>`).join("");
+      return `<div class="rk-end">
+          <div class="rk-head">${rankBadge(0, 40, true)}<div class="rk-ttl"><b>משחק דירוג ${num(res.placement + "/" + res.of)}</b>
+            <span>${num("PR " + res.gamePr)} במשחק הזה</span><span>${num("PR " + res.rolling)} מתגלגל</span></div></div>
+          <div class="rk-dots" aria-hidden="true">${dots}</div>
+          <p class="rk-next">אחרי ${res.of} משחקים תקבל דרגה לפי ה-PR המתגלגל</p></div>`;
+    }
+
+    const d = res.after.d, name = Rank.divName(d);
+    const lvl = res.level, nextLvl = levelAbove(d);
+    let banner = "", action = "";
+    if (res.event === "placed") {
+      banner = `<p class="rk-banner up">דורגת: <b>${name}</b></p>`;
+      if (res.cappedAt != null && nextLvl) banner += `<p class="rk-note">ה-PR שלך מתאים לדרגה גבוהה יותר. משחק ב${LEVEL_NAME[nextLvl]} או מול חבר יקדם אותך הלאה</p>`;
+    } else if (res.event === "rank-up") banner = `<p class="rk-banner up big">עלית ל${name}! 🏆</p>`;
+    else if (res.event === "up") banner = `<p class="rk-banner up">עלית ל${name}! 🎉</p>`;
+    else if (res.event === "down") banner = `<p class="rk-banner">ירדת ל${name}. משחק טוב אחד מחזיר אותך</p>`;
+    else if (res.event === "shield") banner = `<p class="rk-banner">מגן הירידה שמר עליך ב${name}</p>`;
+    if ((res.event === "cap" || res.aboveCap) && nextLvl) {
+      banner += `<p class="rk-note">${res.aboveCap ? `הדרגה שלך מעל התקרה של ${LEVEL_NAME[lvl]}, אז המשחק לא הזיז נקודות.`
+        : `הגעת לתקרה של ${LEVEL_NAME[lvl]}.`} כדי לעלות ל${Rank.divName(d + 1)}, שחק ב${LEVEL_NAME[nextLvl]}</p>`;
+      action = `<button class="pill-btn wide gold rk-go" id="m-rk-next" data-level="${nextLvl}">שחק ב${LEVEL_NAME[nextLvl]}</button>`;
+    }
+    const LBL = { pr: p => `${num("PR " + p.pr)} מול יעד ${num(p.target)}${p.mult > 1 ? ` · משחק ארוך ${num("×" + p.mult)}` : ""}`,
+      win: p => p.diff > 0 ? "ניצחון על חבר מדורג מעליך" : p.diff < 0 ? "ניצחון על חבר מדורג מתחתיך" : "ניצחון",
+      "win-void": () => "בלי בונוס ניצחון — היריב שיחק חלש מדי", gammon: () => "מארס", backgammon: () => "מארס טורקי",
+      "new-friend": () => "חבר חדש השבוע" };
+    const MLT = { cpu: "מול המחשב", "near-cap": "קרוב לתקרת הרמה" };
+    const chips = (res.parts || []).map(p => `<li><span>${LBL[p.k](p)}</span><b>${p.k === "win-void" ? "—" : signed(p.v)}</b></li>`)
+      .concat((res.mults || []).map(m => `<li class="mult"><span>${MLT[m.k]}</span><b>${num("×" + (m.x === 0.5 ? "½" : m.x))}</b></li>`)).join("");
+    const before = res.before.placed && res.before.d === d ? res.before.pts : 0;
+    const top = d >= Rank.top();
+    const full = res.cap != null && d >= res.cap && res.after.pts >= 100 && !top;
+    const goodLoss = !Game.lastResult.won && res.total > 0;
+    const shieldTxt = res.shield > 0 && res.event !== "shield" ? `<p class="rk-note">מגן ירידה: עוד ${num(res.shield)} ${res.shield === 1 ? "משחק" : "משחקים"}</p>` : "";
+    return `<div class="rk-end${res.event === "up" || res.event === "rank-up" || res.event === "placed" ? " lvl-up" : ""}">
+        <div class="rk-head">${rankBadge(d, 44)}<div class="rk-ttl"><b>${name}</b>
+          <span>${num("PR " + res.gamePr)} במשחק הזה</span><span>${num("PR " + res.rolling)} מתגלגל</span></div>
+          ${res.event === "placed" ? "" : `<span class="rk-delta ${res.total > 0 ? "pos" : res.total < 0 ? "neg" : ""}">${signed(res.total)}<small>דירוג</small></span>`}</div>
+        ${banner}
+        ${goodLoss ? `<p class="rk-note good">שיחקת טוב — הדירוג עלה גם בלי ניצחון</p>` : ""}
+        <div class="rk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${res.after.pts}" aria-label="התקדמות בדרגה">
+          <i style="width:${before}%" data-to="${res.after.pts}"></i></div>
+        <p class="rk-next">${top ? "הדרגה הגבוהה ביותר" : full ? "הפס מלא — הנקודות שמורות לרמה הבאה"
+          : `${Rank.progressText(rankSt())} · יעד ${num("PR " + Rank.target(d))}`}</p>
+        ${shieldTxt}
+        ${chips ? `<ul class="rk-parts">${chips}</ul>` : ""}
+        ${action}
+      </div>`;
+  }
+  function bindRankEnd() {
+    const bar = document.querySelector("#modal .rk-bar i");
+    if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + "%"; }));
+    const go = $("#m-rk-next");
+    if (go) go.onclick = () => {
+      Analytics.track("level_up_after_cap", { to: go.dataset.level });
+      hideModal();
+      startGame(go.dataset.level);
+    };
+  }
+
   function showGameOverModal() {
     const r = Game.lastResult;
     if (!r) return;
@@ -2962,6 +3109,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         </div>
         <p class="h2h-games" dir="ltr">${r.rec.w}–${r.rec.l} משחקים</p>`; })() : ""}
       ${matchBoardHtml(r)}
+      ${rankEndHtml(r.rank)}
       ${r.online ? `<div id="m-rq" class="rq-banner" role="alert" hidden></div>` : ""}
       ${comp ? battleHtml(r) : momentHtml(r)}
       ${r.online ? pushAskHtml() : ""}
@@ -2987,6 +3135,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const tp = $("#m-turn");
     if (tp) tp.onclick = () => { const i = +tp.dataset.i; enterReplay(); replayGoto(i); };
     if (comp) Rival.animate($("#modal"), 450);
+    bindRankEnd();
     bindPushAsk();
   }
 
@@ -3794,6 +3943,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     (sn.cubeOwner === 0 || isSide(sn.cubeOwner)) && validMatch(sn.match);
   const validCoach = c => c && typeof c === "object" && (c.avg == null || (typeof c.avg === "number" && c.avg >= 0 && c.avg <= 100)) &&
     isInt(c.count || 0, 0, 999) &&
+    (c.pr == null || (typeof c.pr === "number" && c.pr >= 0 && c.pr <= 1000)) &&
     (c.worst == null || (typeof c.worst === "object" && typeof c.worst.score === "number" && validDice(c.worst.dice) && isInt(c.worst.turn, 0, 999)));
   const OVER_REASONS = ["resign", "cube-drop", "abandon", "timeout"];
   function cleanOver(o) {
@@ -3851,6 +4001,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         Game.net.theirName = m.name || "יריב";
         Game.net.theirAv = safeAv(m.av);     // גרסה ישנה לא שולחת; מזהה לא מוכר → ברירת מחדל
         Game.net.peerVs = m.vs === 1;        // גרסה ישנה לא מכירה את שקף הפתיחה — לא מחכים לה
+        Game.net.theirPid = typeof m.pid === "string" ? m.pid.slice(0, 40) : null;
         socialMet(m.pid);
         if (Game.net.role !== "host" || Game.net.started) {
           if (Game.net.role === "host") netSend(welcomeMsg());
@@ -3873,6 +4024,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         Game.net.theirName = m.name || "יריב";
         Game.net.theirAv = safeAv(m.av);
         Game.net.peerVs = m.vs === 1;
+        Game.net.theirPid = typeof m.pid === "string" ? m.pid.slice(0, 40) : null;
         socialMet(m.pid);
         Game.net.started = true;
         Game.variant = m.variant === "turkish" ? "turkish" : "regular";
@@ -4111,6 +4263,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function applyRemoteOver(o) {
     if (o.coach && !Game.net.theirCoach) {
       Game.net.theirCoach = o.coach;
+      /* ה-PR של היריב נשמר עם המשחק הממתין — לבדיקת "יריב רציני" כשהשרת יאשר */
+      const pe = o.coach && o.coach.pr != null && rankSt().pending.find(x => x.id === Game.gid);
+      if (pe) { pe.oppPr = o.coach.pr; Profiles.save(); }
       refreshCoachCompare();
     }
     if (Game.phase === "over") return;
@@ -4166,6 +4321,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       cube: Game.cube, cubeOwner: Game.cubeOwner, turnNumber: Game.turnNumber,
       playMs: Math.max(0, Date.now() - Game.startedAt), match: Game.match || null,
       ratings: Game.ratings, cubeDecisions: Game.cubeDecisions, log: Game.log, aiScores: Game.aiScores,
+      gid: Game.gid, hints: Game.hintCount || 0,
     };
     try { localStorage.setItem(CPU_KEY, JSON.stringify(d)); }
     catch (_) {
@@ -4213,7 +4369,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.ratings = d.ratings || []; Game.cubeDecisions = d.cubeDecisions || [];
     Game.log = d.log || []; Game.replay = null; Game.aiScores = d.aiScores || [];
     Game.coach = null; Game.lastCoach = null;
-    Game.hintCount = 0; Game.hintMove = null; Game.bearOffHinted = false;
+    Game.hintCount = d.hints || 0; Game.hintMove = null; Game.bearOffHinted = false;
+    Game.gid = d.gid || newGid();        // אותו משחק אחרי סגירה — לא נספר פעמיים
     Game.cube = d.cube || 1; Game.cubeOwner = d.cubeOwner || 0; Game.cubeOffered = false;
     Game.turnNumber = d.turnNumber || 0;
     Game.dice = []; Game.diceWho = null; Game.diceUsed = [];
@@ -4552,6 +4709,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.view = Game.state;
     Game.ratings = []; Game.cubeDecisions = []; Game.log = []; Game.replay = null;
     Game.aiScores = [];
+    Game.gid = newGid();                 // מזהה משותף לשני הצדדים — בפרוסה 3, עם האימות בשרת
     Game.turnNumber = 0;
     Game.dice = []; Game.diceWho = null; Game.diceUsed = [];
     Game.prefix = []; Game.chunks = [];
@@ -6639,7 +6797,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <div class="pr-box ${prLabel(pr).cls}">
           <span class="pr-num">${pr.toFixed(1)}</span>
           <span class="pr-lbl">${prLabel(pr).label}</span>
-          <span class="pr-note">PR הוא הסולם התחרותי המקובל: סך הנקודות שאבדו בטעויות, לחלק למספר ההחלטות. ככל שנמוך יותר — טוב יותר. מתחת ל-5 רמה עולמית, 5-10 מומחה, 10-15 מתקדם, 15-25 בינוני. נמדד על ${d.decisions} החלטות, מהלכים וקוביה.</span>
+          <span class="pr-note">PR הוא הסולם התחרותי המקובל: סך הנקודות שאבדו בטעויות, לחלק למספר ההחלטות. ככל שנמוך יותר — טוב יותר. מתחת ל-2.5 רמה עולמית, 2.5–5 מצוין, 5–7.5 מומחה, 7.5–12.5 מתקדם, 12.5–17.5 בינוני, 17.5–22.5 חובב, מעל 22.5 מתחיל. נמדד על ${d.decisions} החלטות, מהלכים וקוביה.</span>
         </div>
       </div>`}
 
@@ -7115,7 +7273,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   window.__bg = {
     Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, updateGammonStrip, netClean, cleanName, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
-    updateButtons, gameOver, showStatsModal, showScreen, startGame, fitBoard,
+    updateButtons, gameOver, showStatsModal, showGameOverModal, rankSt, rankEndHtml, showScreen, startGame, fitBoard,
     startTimer, stopTimer, resign, requestRematch,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,
     Tutorial, TUT_STEPS, CoachOnboard, COACH_STEPS, performSwap, showDoubleChooser,

@@ -1715,13 +1715,13 @@ function rateCubeTake(state, color, cube, took) {
    לחלק למספר ההחלטות, כפול 500. הפסד מהלך נמדד בהסתברות, ושווי הוא
    כשתי נקודות להסתברות, ולכן ההמרה היא פי 2.
    מתחת ל-5 רמה עולמית, 5-10 מומחה, 10-20 מתקדם, 20-40 בינוני. */
-const PR_BANDS = [
-  { max: 2.5, label: "אלוף עולם", cls: "g-excellent" },
-  { max: 5, label: "רמה עולמית", cls: "g-excellent" },
-  { max: 10, label: "מומחה", cls: "g-verygood" },
-  { max: 15, label: "מתקדם", cls: "g-good" },
-  { max: 25, label: "בינוני", cls: "g-ok" },
-  { max: 40, label: "מתחיל מתקדם", cls: "g-inaccurate" },
+const PR_BANDS = [   // הסולם המקובל בשש-בש; אותם גבולות כמו בטבלת הראנקים
+  { max: 2.5, label: "רמה עולמית", cls: "g-excellent" },
+  { max: 5, label: "מצוין", cls: "g-excellent" },
+  { max: 7.5, label: "מומחה", cls: "g-verygood" },
+  { max: 12.5, label: "מתקדם", cls: "g-good" },
+  { max: 17.5, label: "בינוני", cls: "g-ok" },
+  { max: 22.5, label: "חובב", cls: "g-inaccurate" },
   { max: Infinity, label: "מתחיל", cls: "g-mistake" },
 ];
 

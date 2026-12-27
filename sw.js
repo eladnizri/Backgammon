@@ -21,6 +21,7 @@ const SHELL = [
   "./js/daily-levels.js",
   "./js/net.js",
   "./js/social.js",
+  "./js/rank.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./favicon.png",
