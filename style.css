@@ -2195,7 +2195,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 /* אימוג'י מול חבר */
 #emoji-btn { flex: none; font-size: 22px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); margin-inline-start: 8px; }
 #emoji-btn[hidden] { display: none; }
-#emoji-bar { position: absolute; left: 8px; top: calc(100% + 6px); z-index: 31; display: grid; grid-template-columns: repeat(4, 44px); gap: 6px; padding: 8px; border-radius: 16px; background: rgba(20,22,28,.96); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+#emoji-bar { position: absolute; left: 8px; top: calc(100% + 6px); z-index: 58; transform: translateZ(0); display: grid; grid-template-columns: repeat(4, 44px); gap: 6px; padding: 8px; border-radius: 16px; background: rgba(20,22,28,.96); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 #emoji-bar[hidden] { display: none; }
 #emoji-bar button { font-size: 26px; width: 44px; height: 44px; border-radius: 10px; background: transparent; border: 0; }
 #emoji-bar button:active { background: rgba(255,255,255,.12); }
