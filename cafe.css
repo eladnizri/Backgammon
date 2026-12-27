@@ -1893,3 +1893,13 @@ body[data-board="mono"] #board{border-radius:14px} body[data-board="mono"] .poin
 .fb-status { min-height: 1.2em; margin: 6px 0 0; font-size: .85rem; color: #A8452A; }
 .about-section .report-btn { margin-top: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* אקדמיה בטלפונים צרים: חמש עמודות שמתכווצות במקום לגלוש מהמסך */
+.acad-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.acad-cell { min-width: 0; }
+.acad-cell .acad-num { width: min(52px, 100%); height: auto; aspect-ratio: 1; }
+@media (max-width: 380px) { .acad-grid { padding-inline: 10px; gap: 12px 4px; } }
+
+/* "עד 11" לא נשבר לשתי שורות במסכים צרים */
+.seg button { white-space: nowrap; }
+@media (max-width: 360px) { .seg button { padding-inline: 8px; } }

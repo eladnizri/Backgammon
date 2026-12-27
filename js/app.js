@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.102";
+const APP_VERSION = "1.0.103";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -1452,6 +1452,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.turnsResult = generateTurns(Game.state, Game.me, dice);
     Game.phase = "playerMove";
     refreshOptions();
+    const st = Profiles.active().stats;
+    if (st.tutShort && !st.tipBar && Game.mode !== "online" && Game.state.bar[Game.me] > 0) {
+      st.tipBar = true; Profiles.save();
+      snack("החייל שלך הוכה ועלה לבר — קודם מחזירים אותו ללוח, ורק אז שאר המהלכים", 6000);
+    }
     if (allInHome(Game.state, Game.me) && !Game.bearOffHinted) {
       Game.bearOffHinted = true;
       snack("כל החיילים בבית! לחץ על חייל ואז על מגש ההורדה");
@@ -2526,7 +2531,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   let snackTimer = null;
-  function snack(text) {
+  function snack(text, ms) {
     const el = $("#snack");
     if (!el) return;
     el.textContent = text;
@@ -2536,7 +2541,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     snackTimer = setTimeout(() => {
       el.classList.remove("show");
       setTimeout(() => { el.hidden = true; }, 320);
-    }, 3400);
+    }, ms || 3400);
   }
 
   /* הסיכום המלא: ציוני מהלכים, החלטות קוביה וציון PR יחד */
@@ -3095,8 +3100,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* אזורים על הלוח, באחוזים, לצורך הזרקור */
   const HOME_RECT = { x1: GEO.rightQuadX, x2: GEO.rightEdge, y1: 100 - GEO.padY - GEO.rowH, y2: 100 - GEO.padY };
-  const OUTER_RECT = { x1: GEO.leftQuadX, x2: GEO.barX, y1: GEO.padY, y2: GEO.padY + GEO.rowH };
-  const BAR_RECT = { x1: GEO.barX, x2: GEO.barX + GEO.barW, y1: 20, y2: 80 };
   const DICE_RECT = { x1: GEO.rightQuadX, x2: GEO.rightEdge, y1: 38, y2: 62 };
 
   function demoState(spec) {
@@ -3113,19 +3116,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       body: "המטרה פשוטה: להביא את כל 15 החיילים שלך אל הבית, ואז להוריד אותם מהלוח. מי שמוריד את כולם ראשון — מנצח.",
     },
     {
-      title: "אלה החיילים שלך",
-      body: "החיילים הבהירים הם שלך, הכהים של היריב. בהתחלה כולם מפוזרים על הלוח.",
-      rect: () => ({ x1: GEO.leftQuadX, x2: GEO.rightEdge, y1: GEO.padY, y2: 100 - GEO.padY }),
-    },
-    {
       title: "הבית שלך",
-      body: "שש הנקודות למטה מימין (1 עד 6) הן הבית שלך. לשם צריך להביא את כל החיילים.",
+      body: "החיילים הבהירים שלך. הם נעים מ-24 לכיוון 1, אל הבית — שש הנקודות המסומנות. היריב הכהה נע בכיוון ההפוך.",
       rect: () => HOME_RECT,
-    },
-    {
-      title: "לאן זזים",
-      body: "החיילים שלך נעים תמיד מהמספרים הגבוהים לנמוכים — מ-24 לכיוון 1, כלומר אל הבית. היריב נע בכיוון ההפוך.",
-      rect: () => OUTER_RECT,
     },
     {
       title: "הקוביות",
@@ -3135,51 +3128,17 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     },
     {
       title: "איך מזיזים",
-      body: "חייל שאפשר להזיז מסומן בטבעת זהב. לוחצים עליו ורואים לאן הוא יכול ללכת, ואז לוחצים על היעד. אפשר גם לגרור.",
-    },
-    {
-      title: "נקודה חסומה",
-      body: "נקודה שיש עליה שני חיילי יריב או יותר חסומה — אסור לנחות עליה. כאן היריב חוסם את נקודה 5.",
-      state: () => demoState({ points: { 3: 1, 5: 4, 7: 3, 12: 5, 23: 2, 0: -1, 4: -2, 11: -5, 16: -3, 18: -4 } }),
-      rect: () => HOME_RECT,
+      body: "חייל שאפשר להזיז מסומן בטבעת זהב. לוחצים עליו ואז על היעד, או גוררים. אסור לנחות על נקודה שיש עליה שני חיילי יריב או יותר.",
     },
     {
       title: "הכאה",
-      body: "חייל יריב בודד נקרא חשוף. אם תנחת עליו — הוא נשלח לבר ומתחיל את כל הדרך מהתחלה. זה המהלך החזק במשחק.",
+      body: "חייל יריב בודד חשוף. נחת עליו — והוא עולה לבר ומתחיל את כל הדרך מהתחלה. זה קורה גם לך, אז עדיף לשמור חיילים בזוגות.",
       state: () => demoState({ points: { 3: 1, 5: 4, 7: 3, 12: 5, 23: 2, 0: -1, 4: -1, 11: -5, 16: -3, 18: -5 } }),
       rect: () => HOME_RECT,
     },
     {
-      title: "הבר",
-      body: "אם החייל שלך הוכה הוא עולה לבר, באמצע הלוח. חובה להחזיר אותו למשחק לפני שמזיזים כל חייל אחר.",
-      state: () => demoState({ points: { 5: 4, 7: 3, 12: 5, 23: 2, 0: -2, 11: -5, 16: -3, 18: -5 }, bar: { 1: 1 } }),
-      rect: () => BAR_RECT,
-    },
-    {
-      title: "הורדה מהלוח",
-      body: "כשכל 15 החיילים שלך בבית, מתחילים להוריד אותם. לוחצים על חייל וגוררים אל הפס שברצועה שלך למטה.",
-      state: () => demoState({ points: { 0: 3, 1: 3, 2: 3, 3: 2, 4: 2, 5: 2, 18: -5, 20: -5, 22: -5 } }),
-      rect: () => HOME_RECT,
-    },
-    {
-      title: "המאמן שלך",
-      body: "באפליקציה הזאת יש לך מאמן אישי שעוזר לך להשתפר. בואו נכיר אותו.",
-    },
-    {
-      title: "ציון לכל מהלך",
-      body: "אחרי כל תור תקבל ציון מ-0 עד 100: ירוק = מצוין, כתום = סביר, אדום = טעות. ככה תדע מה לשפר.",
-    },
-    {
-      title: "שידור חוזר",
-      body: "הקש על הציון כדי לראות את המהלך המומלץ בהנפשה על הלוח. ככה תבין למה הוא עדיף על מה שבחרת.",
-    },
-    {
-      title: "רמז בזמן אמת",
-      body: "לחץ על 💡 בתורך כדי לראות את המהלך הטוב ביותר. אין הגבלה — השתמש כמה שצריך כדי ללמוד.",
-    },
-    {
       title: "זהו, אפשר להתחיל",
-      body: "ברמה הקלה המחשב סלחן ועושה טעויות, אז זה המקום המושלם ללמוד. בהצלחה!",
+      body: "ברמה הקלה המחשב סלחן, אז זה מקום טוב ללמוד. אחרי כל תור המאמן ייתן לך ציון, ואם נתקעת — לחץ על ״רמז״. בהצלחה!",
     },
   ];
 
@@ -3256,8 +3215,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       $("#tutorial").hidden = true;
       window.removeEventListener("resize", this.reposition);
       Profiles.active().stats.tutorialDone = true;
+      Profiles.active().stats.tutShort = true;   // מדריך קצר: את הבר מסבירים כשזה קורה
       Profiles.save();
-      Analytics.track("tutorial_completed");
+      Analytics.track("tutorial_completed", { step: this.i + 1, of: TUT_STEPS.length });
       const done = this.onDone;
       this.onDone = null;
       if (done) done();
@@ -6661,7 +6621,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           ${card(d.games, "משחקים")}
           ${card(Stats.winRate() + "%", "אחוז ניצחון", true)}
           ${card(avg == null ? "—" : avg, "ציון ממוצע", true)}
-          ${card(pr == null ? "—" : pr.toFixed(1), "PR", true)}
+          ${card(pr == null ? "—" : pr.toFixed(1), "PR · נמוך = טוב", true)}
           ${card(d.wins, "ניצחונות")}
           ${card(d.losses, "הפסדים")}
           ${card(d.pointsWon || 0, "נקודות", true)}
@@ -6853,13 +6813,13 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = (document.body.dataset.screen === "game" && BOARD_BAR[document.body.dataset.board]) || "#DBD1C0";
   }
-  function setBoardTheme(v) {
+  function setBoardTheme(v, byUser) {
     v = BOARD_OLD[v] || v;
     if (!BOARD_IDS.includes(v)) v = "cafe";
     document.body.dataset.board = v;
     syncThemeColor();
     try { localStorage.setItem(BOARD_KEY, v); } catch (_) {}
-    Analytics.track("theme_changed", { theme: v });
+    if (byUser) Analytics.track("theme_changed", { theme: v });
     [...$("#board-seg").children].forEach(c => c.classList.toggle("on", c.dataset.v === v));
   }
   /* תצוגה מקדימה קטנה בכל כפתור: מסגרת, משטח, משולשים בשני הצבעים ושני חיילים */
@@ -6891,7 +6851,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   });
   $("#board-seg").onclick = e => {
     const b = e.target.closest("button[data-v]");
-    if (b) setBoardTheme(b.dataset.v);
+    if (b) setBoardTheme(b.dataset.v, true);
   };
   /* עם המעבר לעיצוב "שולחן בקפה" כולם עוברים פעם אחת ללוח "קפה" שמתאים לו;
      מכאן והלאה הבחירה בהגדרות נשמרת כרגיל. */

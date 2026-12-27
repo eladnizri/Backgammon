@@ -1601,15 +1601,6 @@ body[data-board="coast"] .board-art.flapping { opacity: .4; }
 .board-art.flapping .emblem .wing.right { animation: flap-r .5s ease-in-out 4; }
 @keyframes flap-l { 0%, 100% { transform: rotate(3deg); }  50% { transform: rotate(-26deg); } }
 @keyframes flap-r { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(26deg); } }
-body[data-board="lagoon"] .board-art {
-  background-image: url("img/lagoon-couple.jpg");
-  background-size: cover;
-  background-position: center 32%;
-  opacity: .14;
-  mix-blend-mode: luminosity;       /* מתמזג עם צבעי הלוח */
-  -webkit-mask-image: radial-gradient(ellipse 75% 80% at 50% 42%, #000 55%, transparent 100%);
-          mask-image: radial-gradient(ellipse 75% 80% at 50% 42%, #000 55%, transparent 100%);
-}
 
 /* שחף — קו-חוף מינימליסטי: נייר-חול חמים מול דיו כחול-ים עמוק */
 body[data-board="coast"] {
@@ -1625,19 +1616,6 @@ body[data-board="coast"] {
   --tdie-ai-a: #253c4a; --tdie-ai-b: #0f1e28; --tdie-ai-pip: #e6f0f5;
 }
 
-/* לגונה — מים מוזהבים בשמש עם טורקיז: חול-זהב חמים מול מים ירוק-כחול */
-body[data-board="lagoon"] {
-  --felt: #a9762f;
-  --pnum: rgba(255, 238, 205, .6);
-  --pt-light-a: #f2d69d; --pt-light-b: #dcb46a;
-  --pt-dark-a: #1c6f78;  --pt-dark-b: #114c53;
-  --frame-a: #6f4720; --frame-b: #472a10; --frame-c: #2f1b0a;
-  --bar-a: #3f2911;   --bar-b: #63431f;
-  --chk-w-1: #fffdf5; --chk-w-2: #f4e7c9; --chk-w-3: #d3bd8b; --chk-w-ring: #927b43;
-  --chk-b-1: #1a6b74; --chk-b-2: #0d434b; --chk-b-3: #041d21; --chk-b-ring: #74c2ca;
-  --tdie-a: #fffdf5;   --tdie-b: #ecdcb8;   --tdie-pip: #6d4a20;
-  --tdie-ai-a: #12545c; --tdie-ai-b: #062529; --tdie-ai-pip: #d7f2f5;
-}
 
 .stat-row b.lead { color: #4ecb82; }
 .stat-row b.trail { color: #e2504c; }
