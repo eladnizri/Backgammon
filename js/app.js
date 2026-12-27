@@ -3256,7 +3256,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (roll != null) x.fillText(`PR ${roll}`, W / 2, 990);
     x.direction = "rtl";
     x.fillStyle = "#CDB48C"; x.font = "500 40px system-ui, sans-serif";
-    x.fillText("נראה אותך מגיע לזה 🎲", W / 2, 1120);
+    x.fillText("מי מגיע לזה? 🎲", W / 2, 1120);
     x.direction = "ltr"; x.fillStyle = "#F3D27A"; x.font = "700 44px system-ui, sans-serif";
     x.fillText("6besh.site", W / 2, 1230);
     return cv;
@@ -7505,7 +7505,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   window.__bg = {
     Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, updateGammonStrip, netClean, cleanName, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
-    updateButtons, gameOver, showStatsModal, showGameOverModal, rankSt, rankEndHtml, showScreen, startGame, fitBoard,
+    updateButtons, gameOver, showStatsModal, showGameOverModal, rankSt, rankEndHtml, shareRank, showScreen, startGame, fitBoard,
     startTimer, stopTimer, resign, requestRematch,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,
     Tutorial, TUT_STEPS, CoachOnboard, COACH_STEPS, performSwap, showDoubleChooser,
