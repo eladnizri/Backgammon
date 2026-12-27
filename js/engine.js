@@ -837,6 +837,19 @@ function* rolloutRate(prevState, color, dice, finalState, r, capMs = 2000) {
 const DEEP_RATE_CAND = CHAMPION_CAND;
 const DEEP_RATE_WINDOW = CHAMPION_WIDTH;
 
+/* בסוגי העמדות שבהם הרשת חלשה המהלך הנכון מדורג לפעמים נמוך בפלאי
+   האחד, ואז הוא לא נבדק בעומק והמאמן לא רואה את הטעות. שם המאמן בודק
+   בעומק יותר מועמדים ובטווח רחב יותר. נמדד מול GNU Backgammon 2-ply על
+   500 ההחלטות של tests/coach-bench.js: טעות בינונית (0.04-0.16) שהמאמן
+   לא ראה בכלל ירדה מ-24% ל-16%, המלצה גרועה (0.04+) מ-12.4% ל-9.4%,
+   בלי אף "טעות" על מהלך תקין. עומק 3 מקוצר שיפר עוד (11%), אבל עלה
+   כשנייה לתור — יותר מדי לטלפון. המועמדים הנוספים נבדקים רק כל עוד
+   הדירוג לא עבר DEEP_WIDE_BUDGET_MS, כך שבעמדות כבדות (או בטלפון איטי)
+   הזמן לא קופץ; המועמדים הרגילים נבדקים תמיד. האלוף לא משתנה: זה רק
+   בדירוג. */
+const DEEP_WIDE_KINDS = new Set(["prime", "blitz", "bearoff-vs-straggler", "bearoff-vs-anchors", "lopsided", "backgame"]);
+const DEEP_WIDE_CAND = 24, DEEP_WIDE_WINDOW = 0.08, DEEP_WIDE_BUDGET_MS = 150;
+
 /* התוחלת אחרי המהלך, על פני 21 זריקות היריב */
 function deepValue(state, color, race) {
   if (state.off[color] === 15) return 1;
@@ -860,13 +873,16 @@ function deepValue(state, color, race) {
 
 /* מחשב מחדש בעומק את המועמדים הטובים ואת המהלך שנבחר, וממיין שוב.
    מועמדים רחוקים נשארים בהערכת הפלאי האחד — הם גרועים ממילא. */
-function deepRescore(scored, color, race, chosenKey) {
+function deepRescore(scored, color, race, chosenKey, wide) {
   const top = scored[0].v;
+  const t0 = Date.now();
   const deep = [];
   for (let i = 0; i < scored.length; i++) {
     const x = scored[i];
     const isChosen = chosenKey && stateKey(x.f.state) === chosenKey;
-    const near = i < DEEP_RATE_CAND && top - x.v <= DEEP_RATE_WINDOW;
+    const core = i < DEEP_RATE_CAND && top - x.v <= DEEP_RATE_WINDOW;
+    const extra = wide && !core && i < DEEP_WIDE_CAND && top - x.v <= DEEP_WIDE_WINDOW && Date.now() - t0 < DEEP_WIDE_BUDGET_MS;
+    const near = core || extra;
     deep.push(near || isChosen ? { f: x.f, v: deepValue(x.f.state, color, race), deep: true }
                                : { f: x.f, v: x.v, deep: false });
   }
@@ -1213,7 +1229,10 @@ function rateTurn(prevState, color, dice, finalState) {
 
   /* דירוג בעומק — אותו חיפוש שרמת האלוף משחקת בו. בגרסה הטורקית
      ההערכה היא היוריסטיקה בסקאלה אחרת, ושם נשאר הדירוג הרדוד. */
-  if (!forced && !turkish) scored = deepRescore(scored, color, race, chosenKey);
+  if (!forced && !turkish) {
+    const wide = !race && DEEP_WIDE_KINDS.has(positionKind(prevState, color));
+    scored = deepRescore(scored, color, race, chosenKey, wide);
+  }
 
   /* ספר פתיחות: בתור הראשון המהלך המקובל הוא אמת המידה */
   const book = forced ? null : openingEntry(prevState, color, dice);
