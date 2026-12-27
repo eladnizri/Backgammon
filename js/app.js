@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.101";
+const APP_VERSION = "1.0.102";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -255,7 +255,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       } catch (_) { /* אחסון חסום — ממשיכים בזיכרון בלבד */ }
 
       if (!this.d || !Array.isArray(this.d.list) || !this.d.list.length) {
-        this.isNew = true;               // הפעלה ראשונה — נבקש שם לפני הכול
         const first = this.make("שחקן", DRAWN[0].id);
         /* העברת הסטטיסטיקה מהגרסה שהייתה בלי פרופילים */
         try {
@@ -264,7 +263,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         } catch (_) {}
         /* הסימון נשמר עד שהשחקן בוחר שם — כך גם טעינה מחדש של הדף
            (למשל כשה-SW נכנס לפעולה בביקור הראשון) מחזירה למסך הפתיחה */
-        this.d = { active: first.id, list: [first], pendingWelcome: true };
+        /* מי שהגיע מקישור של חבר (משחק, הזמנה או הוספה) עובר במסך
+           השם — החבר יראה את השם הזה. כל השאר נכנסים ישר לבית ומשחקים
+           מול המחשב; את השם נבקש רק לפני משחק מול חבר */
+        if (/[?&](join|invite|f)=/.test(location.search)) this.d = { active: first.id, list: [first], pendingWelcome: true };
+        else { first.needsName = true; this.d = { active: first.id, list: [first] }; }
         this.save();
       }
       if (this.d.pendingWelcome) this.isNew = true;
@@ -284,7 +287,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       if (!this.d.list.some(p => p.id === this.d.active)) this.d.active = this.d.list[0].id;
       this.save();
     },
-    rename(id, name) { const p = this.d.list.find(x => x.id === id); if (p && name) { p.name = name.slice(0, 14); this.save(); } },
+    rename(id, name) { const p = this.d.list.find(x => x.id === id); if (p && name) { p.name = name.slice(0, 14); delete p.needsName; this.save(); } },
     setAvatar(id, av) {
       const p = this.d.list.find(x => x.id === id);
       if (!p || !safeAv(av)) return;
@@ -4795,7 +4798,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     showScreen("online");
   }
   /* "עם חבר" הוא הכניסה היחידה: מסך החברים, וממנו הזמנה או קוד */
-  $("#btn-online").onclick = () => showScreen("friends");
+  $("#btn-online").onclick = () => { if (!askNameThen(() => showScreen("friends"))) showScreen("friends"); };
   $("#hub-invite").onclick = openLobby;
   $("#hub-join").onclick = () => {
     openLobby();
@@ -6421,6 +6424,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* המאזן הוא קיצור למשחק חוזר מול אותו חבר: חבר רשום מקבל הזמנה עם
      התראה, אחר — קישור. בלי יריבים — הזמנה כללית בקישור. */
   $("#home-rivals").onclick = () => {
+    if (askNameThen(() => $("#home-rivals").click())) return;
     const name = $("#home-rivals").dataset.rival;
     const f = name && Social.ready() && Social.me() ? Social.friends().find(x => x.name === name) : null;
     if (f) inviteFriend(f);
@@ -6457,15 +6461,37 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const p = Profiles.active();
     p.name = name.slice(0, 14);
     p.avatar = welcomeAvatar;
+    delete p.needsName;
     Profiles.isNew = false;
     delete Profiles.d.pendingWelcome;
     Profiles.save();
-    Analytics.track("welcome_done", { link: Remote.viaLink });
+    Analytics.track("welcome_done", { link: Remote.viaLink, later: afterName ? 1 : 0 });
     Sfx.boot();                 // המחווה הראשונה — מרשה לדפדפן להשמיע צליל
+    renderHomeQuick();
+    const next = afterName; afterName = null;
+    if (next) { socialBoot(); next(); return; }
     showScreen("home");
     joinFromLink();
     socialBoot();
   }
+
+  /* שם רק כשצריך: לפני משחק מול חבר. מחזיר true אם צריך לחכות לשם */
+  let afterName = null;
+  const needsName = () => !!Profiles.active().needsName;
+  function askNameThen(next) {
+    if (!needsName()) return false;
+    afterName = next;
+    $("#welcome-title").textContent = "איך לקרוא לך?";
+    $("#welcome-sub").textContent = "השם יופיע אצל החבר שתשחק מולו.";
+    $("#welcome-later").hidden = false;
+    $("#welcome-name").value = "";
+    $("#welcome-go").disabled = true;
+    $("#welcome-go").textContent = "המשך";
+    showScreen("welcome");
+    setTimeout(() => $("#welcome-name").focus(), 60);
+    return true;
+  }
+  $("#welcome-later").onclick = () => { afterName = null; showScreen("home"); };
 
   /* ---------- בורר דמות ----------
      גריד של הדמויות המצוירות, ומתחתיו האימוג'י של הגרסאות הקודמות */
@@ -7105,7 +7131,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   Game.view = Game.state;
   render();
   showScreen(Profiles.isNew ? "welcome" : "home");
-  if (!Profiles.isNew) { joinFromLink(); socialBoot(); }
+  if (!Profiles.isNew) { joinFromLink(); if (!needsName()) socialBoot(); }
 
   /* מילוי מסד ההוצאה ברקע. ההסתברות בשלב ההוצאות מחושבת מטבלה של
      54 אלף עמדות; היא נבנית בפרוסות של כ-12ms בזמן שהדפדפן פנוי, ועד
