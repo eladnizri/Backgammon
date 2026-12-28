@@ -3320,10 +3320,18 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       </div>`;
   }
   /* ---------- דרגה: שלט הבית, בחירת רמה ומסך הדרגות ---------- */
+  /* צבעי הדרגה למסגרות (כרטיס השחקן, השורה במשחק, מסך הדרגות). לא מדורג — אפור */
+  function setRankVars(el, st) {
+    if (!el) return;
+    const r = st.placed ? Rank.rankOf(st.d).rank : null;
+    el.style.setProperty("--rk", r ? r.color : "#8E97A8");
+    el.style.setProperty("--rk-hi", r ? r.hi : "#C9CED8");
+  }
   function renderRankChip() {
     const st = rankSt();
     const placed = st.placed;
-    $("#rc-badge").innerHTML = rankBadge(st.d, 34, !placed);
+    setRankVars($("#rank-chip"), st);
+    $("#rc-badge").innerHTML = rankBadge(st.d, 24, !placed);
     $("#rc-name").textContent = placed ? Rank.divName(st.d) : "טרם דורגת";
     $("#rc-fill").style.width = (placed ? st.pts : st.pl.length / Rank.cfg.placementGames * 100) + "%";
     const top = placed && st.d >= Rank.top();
@@ -3386,9 +3394,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const roll = Rank.rolling(st.recent);
     const pend = st.pending.length;
     const top = st.placed && st.d >= Rank.top();
+    const meAv = `<span class="rk-av" aria-hidden="true"><span>${avatarHtml(Profiles.active().avatar, "🙂", myLook().bg)}</span></span>`;
     const me = st.placed ? `
         <div class="rk-me">
-          ${rankBadge(st.d, 64)}
+          ${meAv}${rankBadge(st.d, 64)}
           <div class="rk-me-txt"><b>${Rank.divName(st.d)}</b>
             <span>${top ? "הדרגה הגבוהה ביותר" : Rank.progressText(st)}</span></div>
         </div>
@@ -3402,7 +3411,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         ${st.peak > st.d ? `<p class="rk-note">השיא שלך: ${Rank.divName(st.peak)}</p>` : ""}
         ${st.shield > 0 ? `<p class="rk-note">מגן ירידה: עוד ${num(st.shield)} ${st.shield === 1 ? "משחק" : "משחקים"}</p>` : ""}` : `
         <div class="rk-me">
-          ${rankBadge(0, 64, true)}
+          ${meAv}${rankBadge(0, 64, true)}
           <div class="rk-me-txt"><b>טרם דורגת</b><span>${R.placementGames} משחקי היכרות קובעים את הדרגה הראשונה</span></div>
         </div>
         <div class="rk-dots" aria-hidden="true">${Array.from({ length: R.placementGames }, (_, i) => `<i class="${i < st.pl.length ? "on" : ""}"></i>`).join("")}</div>
@@ -3451,6 +3460,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <ul class="rk-caps">${caps}</ul>
       </section>
       <p class="rk-foot">הדרגה נשמרת במכשיר הזה, ובשרת כדי שחברים יראו אותה.</p>`;
+    setRankVars($("#ranks-body .rk-mine"), st);
   }
 
   /* כרטיס שיתוף לעלייה בדרגה: הסמל, שם הדרגה וה-PR המתגלגל */
@@ -5310,6 +5320,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const p = Profiles.active();
     $("#strip-me .nm").textContent = p.name;
     setAv($("#strip-me .avatar"), p.avatar);
+    /* מסגרת ותג בצבע הדרגה — רק לשחקן מדורג */
+    const st = rankSt(), strip = $("#strip-me");
+    strip.classList.toggle("ranked", st.placed);
+    setRankVars(strip, st);
+    let tag = $("#strip-me .rk-tag");
+    if (!st.placed) { if (tag) tag.remove(); return; }
+    if (!tag) { tag = document.createElement("span"); tag.className = "rk-tag"; $("#strip-me .nm").after(tag); }
+    tag.innerHTML = rankBadge(st.d, 16) + escapeHtml(Rank.divName(st.d));
   }
 
   /* ---------- מסך הלובי ---------- */
@@ -5633,6 +5651,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     badge.textContent = on.length;
     $("#btn-online").setAttribute("aria-label", on.length
       ? `עם חבר — מחוברים עכשיו: ${on.map(f => f.name).join(", ")}` : "עם חבר");
+    $("#online-sub").textContent = on.length ? `${on.length === 1 ? "חבר אחד מחובר" : on.length + " חברים מחוברים"} עכשיו`
+      : list.length ? "החברים שלך, המאזנים והזמנה" : "שלח קישור למשחק";
   }
   Social.on("inbox", onInbox);
   Social.on("pending", list => {
@@ -6858,38 +6878,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     setAv($("#who-av"), p.avatar);
     $("#who-name").textContent = p.name;
     applyMyLook();
-    const prEl = $("#who-pr");
-    if (prEl) prEl.textContent = pr == null ? "" : `· PR ${pr.toFixed(1)}`;
-    /* תחתית הכוס: אחוז הניצחונות ומספר המשחקים */
+    /* שלושה מספרים בכרטיס: PR, ניצחונות–הפסדים, רצף ניצחונות */
     const quick = $("#home-quick");
     quick.classList.toggle("empty", !d.games);
     quick.innerHTML = d.games
-      ? `<b>${Stats.winRate()}%</b><span>ניצחונות · ${d.games} משחקים</span>`
-      : `<b>0</b><span>עוד אין משחקים</span>`;
-
-    /* מאזן מול החבר שהכי הרבה שיחקת מולו — ערימות חיילים.
-       בלי יריבים: הזמנה לחבר, כדי שהשולחן לא יישאר עם חור. */
-    const rivals = rivalList();
-    const host = $("#home-rivals");
-    host.hidden = false;
-    const stack = (n, cls) => Array.from({ length: Math.min(n, 5) }, (_, i) =>
-      `<i class="${cls}" style="--k:${i}"></i>`).join("");
-    if (rivals.length) {
-      const [name, r] = rivals[0];
-      const pt = recPts(r);
-      host.setAttribute("aria-label", `מאזן מול ${name}: ${pt.pf} מול ${pt.pa}. משחק חוזר`);
-      host.dataset.rival = name;
-      host.innerHTML =
-        `<span class="stacks" aria-hidden="true"><span class="stk">${stack(pt.pf, "w")}</span><span class="stk">${stack(pt.pa, "b")}</span></span>` +
-        `<span class="obj-txt">מול ${escapeHtml(name)} <b dir="ltr" class="${pt.pf > pt.pa ? "lead" : pt.pf < pt.pa ? "trail" : ""}">${pt.pf}–${pt.pa}</b>` +
-        `<small>🔁 משחק חוזר</small></span>`;
-    } else {
-      host.setAttribute("aria-label", "שלח הזמנה למשחק");
-      delete host.dataset.rival;
-      host.innerHTML =
-        `<span class="stacks" aria-hidden="true"><span class="stk">${stack(2, "w")}</span><span class="stk">${stack(2, "b")}</span></span>` +
-        `<span class="obj-txt">הזמן חבר<small>שלח קישור למשחק</small></span>`;
-    }
+      ? `<span><b>${pr == null ? "—" : pr.toFixed(1)}</b><small>PR</small></span>` +
+        `<span><b><bdi dir="ltr">${d.wins}–${d.losses}</bdi></b><small>ניצחונות–הפסדים</small></span>` +
+        `<span><b>${d.streak}</b><small>ניצחונות ברצף</small></span>`
+      : "עוד אין משחקים. המספרים שלך יופיעו כאן אחרי המשחק הראשון";
   }
 
   /* יריבים לפי מספר המשחקים, הרב ביותר קודם */
@@ -7034,16 +7030,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         root.querySelectorAll(".rv-bar i[data-to]").forEach(el => { el.style.width = el.dataset.to + "%"; });
       }, calm ? 0 : delay || 0);
     },
-  };
-
-  /* המאזן הוא קיצור למשחק חוזר מול אותו חבר: חבר רשום מקבל הזמנה עם
-     התראה, אחר — קישור. בלי יריבים — הזמנה כללית בקישור. */
-  $("#home-rivals").onclick = () => {
-    if (askNameThen(() => $("#home-rivals").click())) return;
-    const name = $("#home-rivals").dataset.rival;
-    const f = name && Social.ready() && Social.me() ? Social.friends().find(x => x.name === name) : null;
-    if (f) inviteFriend(f);
-    else shareInviteTo(name || "");
   };
 
   /* ---------- מסך הפתיחה (הפעלה ראשונה) ---------- */

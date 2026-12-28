@@ -60,57 +60,40 @@
 <!-- ============================ מסך הבית ============================ -->
 <div id="screen-home" class="screen on">
   <div class="home-scroll cafe-home">
-    <!-- מכסה קופסת העץ: השם, השחקן והחברים -->
-    <header class="cafe-case">
-      <div class="case-txt">
-        <h1 class="home-title">שש-בש</h1>
-        <button class="who-chip" id="who-chip" aria-label="החלף שחקן">
-          <span class="who-av" id="who-av" aria-hidden="true">🙂</span>
-          <span class="who-name" id="who-name">שחקן</span>
-          <span class="who-pr" id="who-pr"></span>
-          <svg class="who-swap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
-        </button>
-      </div>
-      <!-- הדרגה: לחיצה פותחת את מסך הדרגות -->
-      <button class="rank-chip" id="rank-chip" aria-label="הדרגה שלי">
-        <span class="rc-badge" id="rc-badge" aria-hidden="true"></span>
-        <b class="rc-name" id="rc-name">טרם דורגת</b>
-        <span class="rc-bar" aria-hidden="true"><i id="rc-fill"></i></span>
-        <small class="rc-sub" id="rc-sub"></small>
+    <div class="hm-top">
+      <h1 class="home-title">שש-בש</h1>
+      <button class="hm-swap" id="who-chip" aria-label="החלף שחקן">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>החלף שחקן
       </button>
-    </header>
+    </div>
+
+    <!-- כרטיס השחקן: המסגרת בצבע הדרגה. לחיצה פותחת את מסך הדרגות -->
+    <button class="hm-card" id="rank-chip" aria-label="הדרגה שלי">
+      <span class="hm-in">
+        <span class="hm-av" aria-hidden="true"><span class="who-av" id="who-av">🙂</span></span>
+        <b class="hm-name who-name" id="who-name">שחקן</b>
+        <span class="hm-rk"><span class="rc-badge" id="rc-badge" aria-hidden="true"></span><span id="rc-name">טרם דורגת</span></span>
+        <span class="hm-bar" aria-hidden="true"><i id="rc-fill"></i></span>
+        <small class="hm-sub" id="rc-sub"></small>
+        <span class="hm-stats" id="home-quick"></span>
+      </span>
+    </button>
 
     <button class="home-btn resume" id="btn-resume" hidden>
       <span class="resume-dot" aria-hidden="true"></span>
       <span class="row-txt">חזור למשחק<small id="resume-sub"></small></span>
     </button>
 
-    <!-- השולחן: כל יעד הוא חפץ -->
-    <div class="cafe-table">
-      <button class="ck ck-cream t-play" id="btn-play">
-        <span class="ck-lbl">שחק</span><span class="ck-sub">נגד המחשב</span>
-      </button>
-      <button class="ck ck-dark t-friend" id="btn-online" aria-label="עם חבר"><span class="ck-lbl">עם<br>חבר</span><span class="fab-badge" id="friends-badge" hidden></span></button>
-
-      <button class="obj t-daily" id="btn-daily">
-        <span class="cup" aria-hidden="true"><i></i></span>
-        <span class="obj-txt">אתגר יומי<small id="daily-sub">מצא את המהלך הטוב ביותר</small></span>
-      </button>
-      <button class="obj t-rivals" id="home-rivals"></button>
-
-      <button class="obj t-stats" id="btn-stats" aria-label="סטטיסטיקות">
-        <span class="coaster"><span id="home-quick"></span><span class="coaster-cap">סטטיסטיקות</span></span>
-      </button>
-      <button class="obj t-acad" id="btn-academy">
-        <span class="dice2" aria-hidden="true">
-          <span class="die6 d5"><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="die6 d3"><i></i><i></i><i></i></span>
-        </span>
-        <span class="obj-txt">אקדמיה<small id="academy-sub">100 שלבים עם קושי עולה</small></span>
-      </button>
+    <div class="hm-acts">
+      <button class="hm-act main" id="btn-play"><span class="ic" aria-hidden="true">🎲</span>שחק<small>נגד המחשב</small></button>
+      <button class="hm-act" id="btn-online" aria-label="עם חבר"><span class="ic" aria-hidden="true">🤝<span class="fab-badge" id="friends-badge" hidden></span></span>עם חבר<small id="online-sub">החברים שלך והזמנה למשחק</small></button>
+      <button class="hm-act" id="btn-daily"><span class="ic" aria-hidden="true">☕</span>אתגר יומי<small id="daily-sub">מצא את המהלך הטוב ביותר</small></button>
+      <button class="hm-act" id="btn-academy"><span class="ic" aria-hidden="true">🎓</span>אקדמיה<small id="academy-sub">100 שלבים עם קושי עולה</small></button>
     </div>
 
     <div class="home-foot-row">
+      <button class="foot-link" id="btn-stats">סטטיסטיקות</button>
+      <span class="foot-sep" aria-hidden="true">·</span>
       <button class="foot-link" id="btn-settings">הגדרות</button>
       <span class="foot-sep" aria-hidden="true">·</span>
       <button class="foot-link" id="btn-look">עיצוב</button>
