@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.117";
+const APP_VERSION = "1.0.118";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -3090,6 +3090,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       /* בלי מזהה שרת של היריב עוד אין עם מי להצליב את התוצאה. הוא יכול
          להגיע בהודעת "pid" מאוחרת; אם לא יגיע — המשחק יפוג אחרי יומיים */
       res = Rank.queue(st, g);
+      /* קצר מדי בשבילי, אבל אולי לא בשביל החבר: מדווחים בכל זאת כדי שאצלו
+         המשחק יאושר. אצלי הוא לא נספר */
+      if (res.why === "short" && UUID_RE.test(g.oppKey)) reportOnly(g);
       if (res.pending) {
         setTimeout(() => verifyRank(g.id), 400);
         if (socialPid()) netSend({ t: "pid", pid: socialPid(), rk: myRk() });
@@ -3121,6 +3124,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Social.reportGame({ id, opp: pe.oppKey, won: pe.won, kind: pe.winKind, pr: pe.pr })
       .then(r => { if (!settleRank(r) && r && r.status === "waiting") again(); })
       .catch(again);
+  }
+
+  function reportOnly(g, attempt = 0) {
+    Social.reportGame({ id: g.id, opp: g.oppKey, won: g.won, kind: g.winKind, pr: g.pr })
+      .catch(() => { if (attempt < 3) setTimeout(() => reportOnly(g, attempt + 1), [3, 10, 30][attempt] * 1000); });
   }
 
   /* תשובת השרת על משחק ממתין: ok → הנקודות נכנסות; mismatch → נמחק */
