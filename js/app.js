@@ -3330,7 +3330,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function renderRankChip() {
     const st = rankSt();
     const placed = st.placed;
-    setRankVars($("#rank-chip"), st);
+    setRankVars($("#hm-card"), st);
     $("#rc-badge").innerHTML = rankBadge(st.d, 40, !placed);
     $("#rc-name").textContent = placed ? Rank.divName(st.d) : "טרם דורגת";
     $("#rc-fill").style.width = (placed ? st.pts : st.pl.length / Rank.cfg.placementGames * 100) + "%";
@@ -7196,6 +7196,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#level-backdrop").hidden = false;
   };
   $("#btn-stats").onclick = () => showScreen("stats");
+  /* לחיצה על התמונה בכרטיס: בחירת תמונה חדשה לשחקן הפעיל */
+  $("#hm-av").onclick = () => {
+    const cur = Profiles.active();
+    openAvatarPicker(cur.avatar, v => {
+      Profiles.setAvatar(cur.id, v);
+      renderHomeQuick();
+      Social.syncProfile();
+      Analytics.track("avatar", { v: AV[v] ? v : "emoji" });
+    }, cur);
+  };
   $("#rank-chip").onclick = () => { Analytics.track("ranks_open", { from: "home" }); showScreen("ranks"); };
   $("#btn-settings").onclick = () => showSheet("prefs");
   $("#btn-look").onclick = () => showSheet("look");

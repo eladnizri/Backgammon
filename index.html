@@ -67,17 +67,22 @@
       </button>
     </div>
 
-    <!-- כרטיס השחקן: המסגרת בצבע הדרגה. לחיצה פותחת את מסך הדרגות -->
-    <button class="hm-card" id="rank-chip" aria-label="הדרגה שלי">
-      <span class="hm-in">
-        <span class="hm-av" aria-hidden="true"><span class="who-av" id="who-av">🙂</span></span>
+    <!-- כרטיס השחקן: המסגרת בצבע הדרגה. התמונה מחליפה תמונה, הדרגה פותחת את מסך הדרגות -->
+    <div class="hm-card" id="hm-card">
+      <div class="hm-in">
+        <button class="hm-av" id="hm-av" aria-label="החלף תמונה">
+          <span class="who-av" id="who-av">🙂</span>
+          <span class="hm-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span>
+        </button>
         <b class="hm-name who-name" id="who-name">שחקן</b>
-        <span class="hm-rk"><span class="rc-badge" id="rc-badge" aria-hidden="true"></span><span id="rc-name">טרם דורגת</span></span>
-        <span class="hm-bar" aria-hidden="true"><i id="rc-fill"></i></span>
-        <small class="hm-sub" id="rc-sub"></small>
+        <button class="hm-rkbtn" id="rank-chip" aria-label="הדרגה שלי">
+          <span class="hm-rk"><span class="rc-badge" id="rc-badge" aria-hidden="true"></span><span id="rc-name">טרם דורגת</span></span>
+          <span class="hm-bar" aria-hidden="true"><i id="rc-fill"></i></span>
+          <small class="hm-sub" id="rc-sub"></small>
+        </button>
         <span class="hm-stats" id="home-quick"></span>
-      </span>
-    </button>
+      </div>
+    </div>
 
     <button class="home-btn resume" id="btn-resume" hidden>
       <span class="resume-dot" aria-hidden="true"></span>
