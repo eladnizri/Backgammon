@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.113";
+const APP_VERSION = "1.0.114";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -2733,7 +2733,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     return "כדאי להתאמן";
   }
 
-  function showModal(html) { $("#modal-backdrop").classList.remove("end"); $("#modal").innerHTML = html; $("#modal-backdrop").hidden = false; }
+  function showModal(html) { $("#modal-backdrop").classList.remove("end", "solo", "duel", "draw"); $("#modal").innerHTML = html; $("#modal-backdrop").hidden = false; }
   function hideModal() { $("#modal-backdrop").hidden = true; }
 
   /* סיכום המשחק הנוכחי (להבדיל ממסך הסטטיסטיקות המצטברות) */
@@ -3162,7 +3162,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       if (Game.mode === "online") saveOnlineSession();
       const box = document.querySelector("#modal .rk-end, #modal .rk-skip");
       if (box && !$("#modal-backdrop").hidden) {
-        box.outerHTML = rankEndHtml(res);
+        const chip = $("#m-gain");
+        box.outerHTML = rankEndHtml(res, !!chip);
+        if (chip) { chip.innerHTML = rankGainHtml(res); chip.hidden = !chip.innerHTML; }
         bindRankEnd();
         return res;
       }
@@ -3254,7 +3256,17 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <button class="pill-btn gold" data-rkprefs>${list.every(x => x.t === "avatar") ? "לבחירת הדמות" : "לבחירה בעיצוב"}</button></div>`;
   }
 
-  function rankEndHtml(res) {
+  /* כמה נקודות דירוג עלו או ירדו — המספר נספר למעלה ב-bindRankEnd */
+  function rankGainHtml(res) {
+    if (!res || !res.ranked || res.pending || (res.placement && !res.after.placed) || res.event === "placed") return "";
+    const v = res.total || 0, abs = Math.abs(v);
+    return `<div class="rk-gain ${v > 0 ? "pos" : v < 0 ? "neg" : ""}" data-v="${v}" role="img"
+        aria-label="${v > 0 ? `עלו ${abs}` : v < 0 ? `ירדו ${abs}` : "בלי שינוי"} נקודות דירוג">
+        <span class="rk-burst" aria-hidden="true">${Array.from({ length: 12 }, (_, k) => `<i style="--a:${k * 30}deg"></i>`).join("")}</span>
+        <b class="rk-num" aria-hidden="true">${signed(Fx.ok() ? 0 : v)}</b><small aria-hidden="true">נקודות דירוג</small></div>`;
+  }
+  /* split: בלי מספר הנקודות — במסך הסיום הוא יושב בשורת הנתונים (rankGainHtml) */
+  function rankEndHtml(res, split) {
     if (!res) return "";
     const st = rankSt();
     if (!res.ranked) {
@@ -3295,11 +3307,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const top = d >= Rank.top();
     const full = res.cap != null && d >= res.cap && res.after.pts >= 100 && !top;
     const shieldTxt = res.shield > 0 && res.event !== "shield" ? `<p class="rk-note">מגן ירידה: עוד ${num(res.shield)} ${res.shield === 1 ? "משחק" : "משחקים"}</p>` : "";
-    const v = res.total || 0, abs = Math.abs(v);
-    const gain = res.event === "placed" ? "" : `<div class="rk-gain ${v > 0 ? "pos" : v < 0 ? "neg" : ""}" data-v="${v}" role="img"
-        aria-label="${v > 0 ? `עלו ${abs}` : v < 0 ? `ירדו ${abs}` : "בלי שינוי"} נקודות דירוג">
-        <span class="rk-burst" aria-hidden="true">${Array.from({ length: 12 }, (_, k) => `<i style="--a:${k * 30}deg"></i>`).join("")}</span>
-        <b class="rk-num" aria-hidden="true">${signed(Fx.ok() ? 0 : v)}</b><small aria-hidden="true">נקודות דירוג</small></div>`;
+    const gain = split ? "" : rankGainHtml(res);
     return `<div class="rk-end${res.event === "up" || res.event === "rank-up" || res.event === "placed" ? " lvl-up" : ""}">
         ${gain}
         <div class="rk-head" data-ranks role="button" tabindex="0" aria-label="${name} — פתח את מסך הדרגות">${rankBadge(d, 44)}<div class="rk-ttl"><b>${name}</b>
@@ -3677,32 +3685,70 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const matchEnd = r.match && (r.match.my >= r.match.len || r.match.their >= r.match.len);
     const againTxt = r.match && !matchEnd ? "למשחק הבא"
       : r.match ? "משחקון חדש" : comp && !r.won && !r.draw ? "נקמה עכשיו" : "משחק חוזר";
-    /* מסך מלא בקו של מסך הבית: כרטיס כהה במסגרת בצבע הדרגה, ומתחתיו חיילים.
-       רק העיקר גלוי (תוצאה, נקודות, דרגה, ציון); כל השאר ב"פירוט המשחק" */
+    /* "זרקור": המנצח במרכז הבמה, מואר בצבע הדרגה שלו. ניצחון מול המחשב — הדמות
+       שלך לבד על הבמה; מול חבר או בהפסד — המסך מחולק באלכסון, המנצח למעלה מואר
+       והמפסיד למטה בצל. רק העיקר גלוי; כל השאר ב"פירוט המשחק" */
     const sum = r.sum || {};
     const ptsN = !r.draw && r.points ? r.points : 0;
     const homeTxt = r.online ? "ללובי" : "לבית";
+    const me = Profiles.active(), look = myLook(), st = rankSt();
+    const GREY = { color: "#8E97A8", hi: "#C9CED8" }, CPU_C = { color: "#5B6CC4", hi: "#A9B4F0" };
+    const oppD = r.online ? theirRk() : null;
+    const oppLook = r.online && Game.net ? Game.net.theirLook : null;
+    const side = (av, fb, lk, d, c, name) => ({ av: `<span class="sp-av${lk ? frameCls(lk.frame) : ""}">${avatarHtml(av, fb, lk ? lk.bg : "")}</span>`,
+      d, c, name, tag: d != null ? `<span class="sp-tag">${rankBadge(d, 18)}${Rank.divName(d)}</span>` : "" });
+    const mine = side(me.avatar, "🙂", look, st.placed ? st.d : null, st.placed ? Rank.rankOf(st.d).rank : GREY, "אתה");
+    const theirs = side(r.online ? (Game.net && Game.net.theirAv) || Game.oppAv : Game.mode === "cpu" ? "robot" : Game.oppAv, "🙋", oppLook,
+      oppD, oppD != null ? Rank.rankOf(oppD).rank : Game.mode === "cpu" ? CPU_C : GREY, opp);
+    const duel = comp || (!r.won && !r.draw);
+    const title = r.draw ? "תיקו" : r.won ? "ניצחת!" : `${opp} ניצח`;
+    const sub = comp ? `<p class="sp-sub">${endTitle(r)}</p>` : "";
+    const lit = c => `--sp:${c.color};--sp-hi:${c.hi}`;
+    /* החייל על קו החלוקה: המאזן מול החבר, תוצאת המשחקון, או הנקודות של המשחק */
+    const top = r.won || r.draw ? mine : theirs, bot = top === mine ? theirs : mine;
+    let ck = "", ptsInCk = false;
+    if (duel) {
+      const pair = (a, b, cap) => `<b aria-hidden="true">${a}</b><i></i><b aria-hidden="true">${b}</b><small aria-label="${cap}: ${top.name} ${a}, ${bot.name} ${b}">${cap}</small>`;
+      if (comp) { const a = r.rv.after, mp = a.pf, tp = a.pa; ck = top === mine ? pair(mp, tp, "מאזן") : pair(tp, mp, "מאזן"); }
+      else if (r.match) ck = top === mine ? pair(r.match.my, r.match.their, "משחקון") : pair(r.match.their, r.match.my, "משחקון");
+      else if (ptsN) { ptsInCk = true; ck = `<b class="one">${signed(r.won ? ptsN : -ptsN)}</b><small>${ptsN === 1 ? "נקודה" : "נקודות"}</small>`; }
+    }
+    const gain = rankGainHtml(r.rank);
+    const chips = [
+      ptsN && !ptsInCk ? `<div class="sp-chip ${r.won ? "pos" : "neg"}"><b>${signed(r.won ? ptsN : -ptsN)}</b><small>${ptsN === 1 ? "נקודה" : "נקודות"}</small></div>` : "",
+      r.rank && r.rank.ranked && (gain || r.rank.pending) ? `<div class="sp-chip sp-gain" id="m-gain"${gain ? "" : " hidden"}>${gain}</div>` : "",
+      sum.count ? `<div class="sp-chip"><b>${sum.avg}</b><small>${overallText(sum.avg)}</small></div>` : "",
+    ].join("");
+    const showMatch = r.match && !(duel && !comp);
+    const hero = duel ? `<div class="sp-stage">
+          <div class="sp-top" style="${lit(top.c)}">
+            <div class="sp-ring">${top.av}</div>
+            <h2 class="sp-title">${title}</h2>
+            <div class="sp-kind">${top.tag}${top.tag ? " · " : ""}${r.kindTxt}</div>${sub}<i class="sp-edge" aria-hidden="true"></i></div>
+          <div class="sp-bot" style="${lit(bot.c)}"><div class="sp-ring sm">${bot.av}</div>
+            <div class="sp-who"><b>${bot.name}</b>${bot.tag}</div></div>
+          ${ck ? `<div class="sp-ck">${ck}</div>` : ""}
+        </div>`
+      : `<div class="sp-hero${r.draw ? " draw" : ""}" style="${lit(mine.c)}">
+          <div class="sp-ring big">${mine.av}${mine.d != null ? `<span class="sp-badge">${rankBadge(mine.d, 50)}</span>` : ""}</div>
+          <h2 class="sp-title">${title}</h2>
+          <div class="sp-kind">${r.kindTxt}</div></div>`;
     const paper = comp ? endRivalHtml(r) : r.rec ? (() => { const pts = recPts(r.rec); return `<div class="h2h">
-          <span class="h2h-side"><b>${pts.pf}</b>${escapeHtml(Profiles.active().name)}</span>
+          <span class="h2h-side"><b>${pts.pf}</b>${escapeHtml(me.name)}</span>
           <span class="h2h-vs">מאזן נקודות${r.rec.d ? ` · ${r.rec.d} תיקו` : ""}</span>
           <span class="h2h-side"><b>${pts.pa}</b>${opp}</span>
         </div>
         <p class="h2h-games" dir="ltr">${r.rec.w}–${r.rec.l} משחקים</p>`; })() : "";
     const moment = momentHtml(r, r.bt);
-    showModal(`<div class="end-card"><div class="end-in">
-        ${comp ? endHeadHtml(r) : `<h2 class="end-title">${r.draw ? "תיקו" : r.won ? "ניצחת!" : `${opp} ניצח`}</h2>
-        <div class="win-kind">${r.kindTxt}</div>`}
-        ${ptsN ? `<div class="end-pts ${r.won ? "won" : "lost"}" role="img" aria-label="${r.won ? "קיבלת" : "הפסדת"} ${ptsN} ${ptsN === 1 ? "נקודה" : "נקודות"}">
-            <b aria-hidden="true">${signed(r.won ? ptsN : -ptsN)}</b><small aria-hidden="true">${ptsN === 1 ? "נקודה" : "נקודות"}</small></div>` : ""}
-        ${matchBoardHtml(r)}
-        ${rankEndHtml(r.rank)}
-        ${sum.count ? `<div class="end-stats"><span><b>${sum.avg}</b><small>ציון המשחק</small></span><span><b>${overallText(sum.avg)}</b></span></div>` : ""}
-      </div></div>
-      ${paper ? `<div class="end-paper">${paper}</div>` : ""}
+    showModal(`${hero}
+      ${showMatch ? matchBoardHtml(r) : ""}
+      ${chips ? `<div class="sp-chips">${chips}</div>` : ""}
+      <div class="sp-rk">${rankEndHtml(r.rank, true)}</div>
       ${r.online ? `<div id="m-rq" class="rq-banner" role="alert" hidden></div>` : ""}
       ${r.online ? pushAskHtml() : ""}
       <div class="end-links">${moment}<button class="end-pill" id="m-more" aria-expanded="false" aria-controls="m-more-box">פירוט המשחק</button></div>
       <div class="end-more" id="m-more-box" hidden>
+        ${paper}
         ${comp ? battleHtml(r, true) : ""}
         ${coachCompareHtml()}
         ${summaryHtml(sum)}
@@ -3713,8 +3759,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <button class="end-ck dk" id="m-share">שתף</button>
       </div>
       <p class="note" id="m-note" hidden></p>`);
-    $("#modal-backdrop").classList.add("end");
-    setRankVars($("#modal .end-card"), rankSt());
+    $("#modal-backdrop").classList.add("end", duel ? "duel" : "solo");
+    $("#modal-backdrop").classList.toggle("draw", !!r.draw);
+    if (!duel) $("#modal-backdrop").style.setProperty("--sp-hi", mine.c.hi);
+    setRankVars($("#modal .sp-rk"), st);
     $("#modal").scrollTop = 0;
     $("#m-more").onclick = () => {
       const box = $("#m-more-box"), open = box.hidden;
@@ -3760,13 +3808,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (a.st <= -2) return "הרצף שלו נמשך";
     if (db >= 0 && da < 0) return "הכתר עבר אליו";
     return "הוא לקח את הסיבוב";
-  }
-
-  function endHeadHtml(r) {
-    const me = Profiles.active();
-    return `${r.won ? `<div class="end-av" aria-hidden="true"><span class="end-cup">🏆</span>${avatarHtml(me.avatar)}</div>` : ""}
-      <h2 class="end-title${r.won ? " won" : ""}">${endTitle(r)}</h2>
-      <div class="win-kind">${r.kindTxt}</div>`;
   }
 
   /* המאזן לפני → אחרי, הפס זז והנקודה החדשה נוספת */

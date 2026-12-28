@@ -2306,94 +2306,130 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .sheet { max-height: calc(100dvh - env(safe-area-inset-top) - 48px); overscroll-behavior: contain; }
 .sheet .grabber { margin-top: 2px; cursor: grab; }
 
-/* ================= מסך סיום (1.0.114) =================
-   בקו של מסך הבית: מסך מלא על שולחן הטרצו, כרטיס כהה במסגרת בצבע הדרגה,
-   ומתחתיו חיילים. רק העיקר גלוי — השאר ב"פירוט המשחק". */
+/* ================= מסך סיום (1.0.114): זרקור =================
+   המנצח במרכז הבמה, מואר בצבע הדרגה שלו. solo — ניצחון מול המחשב, הדמות שלך
+   לבד על במה כהה עם קרניים. duel — מול חבר או בהפסד: המסך מחולק באלכסון,
+   המנצח למעלה מואר, המפסיד למטה בצל, והמאזן כחייל על קו החלוקה. */
 #modal-backdrop.end { padding: 0; background: inherit; background-color: #DBD1C0; backdrop-filter: none; -webkit-backdrop-filter: none; align-items: stretch; }
+#modal-backdrop.end.solo { background: radial-gradient(70% 42% at 50% 24%, color-mix(in srgb, var(--sp-hi, #C9CED8) 42%, #3A2716), #22160C 72%); }
 #modal-backdrop.end #modal {
   max-width: 480px; width: 100%; height: 100%; max-height: none; margin: 0 auto;
   display: flex; flex-direction: column; gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 14px) 16px 0;
+  padding: 0 16px; overflow-x: hidden;
   background: none; box-shadow: none; border-radius: 0; animation: end-in .35s var(--ease);
 }
 @keyframes end-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+#modal .sp-title { margin: 0; font-family: var(--display); font-weight: 700; font-size: 4rem; line-height: .95; color: #FFF6E3; text-shadow: 0 4px 0 rgba(0, 0, 0, .4); }
+.sp-kind { display: flex; justify-content: center; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 4px; font-weight: 700; font-size: .92rem; color: var(--sp-hi); }
+.sp-sub { margin: 6px 0 0; font-size: .92rem; font-weight: 700; color: #EBDDC4; }
+.sp-tag { display: inline-flex; align-items: center; gap: 4px; }
+.sp-tag .rk-badge { width: 18px; height: 20px; }
+.sp-av { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; font-size: 3.2rem; line-height: 1; display: grid; place-items: center; }
+.sp-av .av-svg { width: 100%; height: 100%; display: block; }
+.sp-ring { position: relative; width: 150px; aspect-ratio: 1; padding: 6px; border-radius: 50%; margin: 0 auto;
+  background: linear-gradient(150deg, var(--sp-hi), var(--sp)); box-shadow: 0 0 46px color-mix(in srgb, var(--sp-hi) 80%, transparent); }
+.sp-ring.big { width: 168px; }
+.sp-ring.sm { width: 82px; padding: 4px; margin: 0; box-shadow: none; opacity: .9; }
+.sp-ring.sm .sp-av { filter: grayscale(.55) brightness(.85); }
+.sp-badge { position: absolute; inset-inline-end: -10px; bottom: -6px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); }
 
-.end-card { --rk: #8E97A8; --rk-hi: #C9CED8; flex: none; padding: 3px; border-radius: 24px;
-  background: linear-gradient(150deg, var(--rk-hi), var(--rk) 48%, color-mix(in srgb, var(--rk) 60%, #000) 72%, var(--rk-hi));
-  box-shadow: 0 14px 30px rgba(70, 40, 10, .3); }
-.end-in { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; border-radius: 21px;
-  padding: 18px 16px 14px; color: #FFF6E3; background: linear-gradient(170deg, #3A2716, #22160C); }
-.end-in::after { content: ""; position: absolute; inset: -40% -60%; background: linear-gradient(115deg, transparent 45%, rgba(255, 255, 255, .08) 50%, transparent 55%); pointer-events: none; }
-.end-in > * { position: relative; z-index: 1; }
-#modal .end-in h2, #modal .end-in h2.end-title { margin: 0; font-family: var(--display); font-weight: 700; font-size: 3.4rem; line-height: .95; color: #FFF6E3; text-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
-#modal .end-in h2.end-title.won { color: #F3D27A; }
-#modal .end-in .win-kind { margin: 4px 0 0; color: #D7C3A2; font-weight: 700; font-size: .9rem; }
+/* solo: במה אחת */
+.sp-hero { position: relative; flex: none; text-align: center; padding: calc(env(safe-area-inset-top) + 34px) 0 2px; }
+#modal-backdrop.end.solo { overflow: hidden; }
+#modal-backdrop.end.solo #modal { position: relative; z-index: 1; }
+#modal-backdrop.end.solo::before { content: ""; position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 118px); width: 1300px; height: 1300px; translate: -50% -50%; pointer-events: none;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--sp-hi, #F3D27A) 24%, transparent) 0 6deg, transparent 6deg 16deg);
+  -webkit-mask: radial-gradient(circle, #000 0 6%, transparent 32%); mask: radial-gradient(circle, #000 0 6%, transparent 32%);
+  animation: sp-spin 40s linear infinite; }
+#modal-backdrop.end.solo.draw::before { display: none; }
+@keyframes sp-spin { to { rotate: 360deg; } }
+.sp-hero .sp-title { margin-top: 18px; }
+.sp-hero.draw .sp-ring { box-shadow: none; }
 
-/* הנקודות: חייל */
-.end-pts { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 96px; aspect-ratio: 1; margin-top: 12px; border-radius: 50%; }
-.end-pts.won { background: var(--ck-cream); color: var(--ink); box-shadow: 0 6px 0 #B39D76, 0 12px 20px rgba(0, 0, 0, .35); }
-.end-pts.lost { background: var(--ck-dark); color: #F4E6CB; box-shadow: 0 0 0 2px rgba(241, 221, 186, .25), 0 6px 0 #120B06, 0 12px 20px rgba(0, 0, 0, .35); }
-.end-pts b { font-family: var(--display); font-weight: 700; font-size: 2.9rem; line-height: .8; }
-.end-pts small { font-size: .74rem; font-weight: 800; opacity: .75; margin-top: 2px; }
-.end-pts.won { animation: end-pop .55s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
-@keyframes end-pop { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+/* duel: מסך מחולק באלכסון */
+.sp-stage { position: relative; flex: none; margin: 0 -16px; background: linear-gradient(180deg, #2A1D13, #1A110A); box-shadow: 0 10px 24px rgba(40, 25, 10, .25); }
+.sp-top { position: relative; z-index: 1; text-align: center; padding: calc(env(safe-area-inset-top) + 30px) 16px 54px; overflow: hidden;
+  background: radial-gradient(70% 72% at 50% 40%, color-mix(in srgb, var(--sp-hi) 48%, #22160C), #1C120A);
+  clip-path: polygon(0 0, 100% 0, 100% 84%, 0 100%); }
+.sp-top > * { position: relative; }
+.sp-top > .sp-edge { position: absolute; left: 0; right: 0; bottom: 0; height: 16%;
+  background: linear-gradient(to top left, transparent calc(50% - 3px), color-mix(in srgb, var(--sp-hi) 85%, #fff) calc(50% - 1px), transparent calc(50% + 1px)); }
+.sp-top .sp-title { margin-top: 10px; font-size: 3.5rem; }
+.sp-bot { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: -40px; padding: 52px 16px 20px;
+  color: #FFF6E3; }
+.sp-who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sp-who b { font-family: var(--display); font-weight: 700; font-size: 2.1rem; line-height: 1; }
+.sp-who .sp-tag { font-size: .82rem; color: #D7C3A2; }
+.sp-ck { position: absolute; z-index: 2; left: 22px; top: calc(100% - 128px); width: 84px; aspect-ratio: 1; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--ck-cream); color: var(--ink); box-shadow: 0 6px 0 #B39D76, 0 12px 20px rgba(0, 0, 0, .35); }
+.sp-ck b { font-family: var(--display); font-weight: 700; font-size: 1.7rem; line-height: .82; }
+.sp-ck b.one { font-size: 2.2rem; }
+.sp-ck i { width: 30px; height: 2px; margin: 2px 0; background: rgba(62, 39, 21, .3); }
+.sp-ck small { font-size: .6rem; font-weight: 800; opacity: .7; }
 
-/* הדרגה בתוך הכרטיס: נקודות, לוחית כמו בבית, פס */
-#modal .end-in .rk-end { width: 100%; margin: 14px 0 0; padding: 0; background: none; box-shadow: none; text-align: center; }
-#modal .end-in .rk-gain { margin: 0 0 8px; flex-direction: row; justify-content: center; align-items: baseline; gap: 8px; }
-#modal .end-in .rk-num { font-size: 2.6rem; color: #D7C3A2; }
-#modal .end-in .rk-gain.pos .rk-num { color: #8FE0A8; }
-#modal .end-in .rk-gain.neg .rk-num { color: #FF9B7E; }
-#modal .end-in .rk-gain small { color: #D7C3A2; font-size: .82rem; }
-#modal .end-in .rk-burst { top: 50%; }
-#modal .end-in .rk-head { display: inline-flex; gap: 8px; padding: 4px 20px 4px 8px; border-radius: 99px; cursor: pointer;
+/* הנתונים: נקודות · דירוג · ציון */
+.sp-chips { flex: none; display: flex; justify-content: center; gap: 8px; position: relative; z-index: 1; }
+.sp-chip { flex: 1; max-width: 132px; min-height: 66px; padding: 8px 4px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: #FFFDF6; color: var(--ink); box-shadow: 0 3px 0 #CDBB9C; }
+.sp-chip[hidden] { display: none; }
+.sp-chip > b, #modal .sp-chip .rk-num { font-family: var(--display); font-weight: 700; font-size: 2.1rem; line-height: .9; }
+.sp-chip > small, #modal .sp-chip .rk-gain small { margin-top: 3px; font-size: .7rem; font-weight: 700; color: #6A5238; line-height: 1.2; }
+.sp-chip.pos > b, #modal .sp-chip .rk-gain.pos .rk-num { color: #2F6B4A; }
+.sp-chip.neg > b, #modal .sp-chip .rk-gain.neg .rk-num { color: #A8452A; }
+#modal .sp-chip .rk-gain { margin: 0; }
+#modal .sp-chip .rk-burst { top: 40%; }
+.solo .sp-chip { background: rgba(255, 246, 227, .08); color: #FFF6E3; box-shadow: inset 0 0 0 1px rgba(255, 246, 227, .16); }
+.solo .sp-chip > small, #modal-backdrop.solo .sp-chip .rk-gain small { color: #D7C3A2; }
+.solo .sp-chip.pos > b, #modal-backdrop.solo .sp-chip .rk-gain.pos .rk-num { color: #8FE0A8; }
+.solo .sp-chip.neg > b, #modal-backdrop.solo .sp-chip .rk-gain.neg .rk-num { color: #FF9B7E; }
+#modal-backdrop.solo .sp-chip .rk-num { color: #FFF6E3; }
+
+/* הדרגה: לוחית כמו בבית ופס */
+.sp-rk { --rk: #8E97A8; --rk-hi: #C9CED8; flex: none; }
+.sp-rk:empty { display: none; }
+#modal .sp-rk .rk-end { margin: 0; padding: 0; background: none; box-shadow: none; text-align: center; }
+#modal .sp-rk .rk-head { display: inline-flex; gap: 6px; padding: 3px 16px 3px 6px; border-radius: 99px; cursor: pointer;
   background: linear-gradient(180deg, var(--rk-hi), var(--rk)); color: #23160B;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 3px 0 color-mix(in srgb, var(--rk) 55%, #000), 0 0 22px color-mix(in srgb, var(--rk-hi) 45%, transparent); }
-#modal .end-in .rk-head:active { transform: translateY(2px); }
-#modal .end-in .rk-head .rk-badge { width: 34px; height: 37px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
-#modal .end-in .rk-ttl { flex: none; }
-#modal .end-in .rk-ttl b { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1; padding-top: 3px; color: #23160B; }
-#modal .end-in .rk-ttl span, #modal .end-in .rk-info { display: none; }
-#modal .end-in .rk-bar { height: 9px; margin: 12px 8px 0; background: rgba(255, 255, 255, .12); }
-#modal .end-in .rk-bar i { background: linear-gradient(90deg, var(--rk), var(--rk-hi)); box-shadow: 0 0 10px var(--rk-hi); }
-#modal .end-in .rk-banner, #modal .end-in .rk-banner.up { color: #F3D27A; font-size: .95rem; }
-#modal .end-in .rk-note, #modal .end-in .rk-next, #modal .end-in .rk-skip, #modal .end-in .rk-pending p { color: #D7C3A2; }
-#modal .end-in .rk-dots i { background: rgba(255, 255, 255, .14); }
-#modal .end-in .rk-dots i.on { background: var(--rk-hi); }
-#modal .end-in .rk-unlock { background: rgba(241, 221, 186, .08); color: #F4E6CB; box-shadow: inset 0 0 0 1px rgba(241, 221, 186, .16); }
-#modal .end-in .rk-unlock li { background: rgba(241, 221, 186, .14); color: #FFF6E3; }
-#modal .end-in .pill-btn.gold { color: var(--ink); background: var(--btn-cream); box-shadow: 0 3px 0 #1E1208; }
-#modal .end-in .pill-btn:not(.gold) { color: #F4E6CB; background: rgba(241, 221, 186, .1); box-shadow: none; }
-
-/* הציון: שורה אחת כמו בכרטיס של הבית */
-.end-stats { display: flex; justify-content: center; align-items: baseline; align-self: stretch; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(243, 210, 122, .22); }
-.end-stats > span { display: inline-flex; align-items: baseline; gap: 6px; padding: 0 14px; }
-.end-stats > span + span { border-inline-start: 1px solid rgba(243, 210, 122, .22); }
-.end-stats b { font-family: var(--display); font-weight: 700; font-size: 1.7rem; line-height: 1; }
-.end-stats small { font-size: .78rem; color: #D7C3A2; }
-
-/* יריבות / מאזן: פתק נייר */
-.end-paper { flex: none; padding: 12px 14px; border-radius: 18px; background: var(--paper); box-shadow: 0 3px 0 #CDBB9C, 0 8px 16px rgba(70, 40, 10, .15); }
-.end-paper > :first-child { margin-top: 0; }
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 3px 0 color-mix(in srgb, var(--rk) 55%, #000); }
+#modal .sp-rk .rk-head:active { transform: translateY(2px); }
+#modal .sp-rk .rk-head .rk-badge { width: 26px; height: 29px; }
+#modal .sp-rk .rk-ttl { flex: none; }
+#modal .sp-rk .rk-ttl b { font-family: var(--display); font-weight: 700; font-size: 1.55rem; line-height: 1; padding-top: 3px; color: #23160B; }
+#modal .sp-rk .rk-ttl span, #modal .sp-rk .rk-info { display: none; }
+#modal .sp-rk .rk-bar { height: 8px; max-width: 300px; margin: 10px auto 0; background: rgba(62, 39, 21, .14); }
+#modal .sp-rk .rk-bar i { background: linear-gradient(90deg, var(--rk), var(--rk-hi)); }
+#modal-backdrop.solo .sp-rk .rk-bar { background: rgba(255, 255, 255, .12); }
+#modal-backdrop.solo .sp-rk .rk-bar i { box-shadow: 0 0 10px var(--rk-hi); }
+#modal-backdrop.solo .sp-rk .rk-banner, #modal-backdrop.solo .sp-rk .rk-banner.up { color: #F3D27A; }
+#modal-backdrop.solo .sp-rk .rk-note, #modal-backdrop.solo .sp-rk .rk-next, #modal-backdrop.solo .sp-rk .rk-skip, #modal-backdrop.solo .sp-rk .rk-pending p { color: #D7C3A2; }
+#modal-backdrop.solo .sp-rk .rk-unlock { background: rgba(241, 221, 186, .08); color: #F4E6CB; box-shadow: inset 0 0 0 1px rgba(241, 221, 186, .16); }
+#modal-backdrop.solo .sp-rk .rk-unlock li { background: rgba(241, 221, 186, .14); color: #FFF6E3; }
+#modal-backdrop.solo .sp-rk .rk-dots i { background: rgba(255, 255, 255, .14); }
+#modal-backdrop.solo .sp-rk .rk-dots i.on { background: var(--rk-hi); }
+#modal-backdrop.end .match-board { flex: none; margin: 0; }
+#modal-backdrop.solo .match-board { background: rgba(255, 246, 227, .08); color: #FFF6E3; box-shadow: none; }
 
 /* הקישורים: גלולות לבנות כמו "החלף שחקן" */
 .end-links { flex: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
 .end-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px;
   background: #FFFDF6; box-shadow: 0 3px 0 #CDBB9C; font: inherit; font-size: .9rem; font-weight: 800; color: #4A2C12; cursor: pointer; }
 .end-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 #CDBB9C; }
-#m-more::after { content: ""; width: 7px; height: 7px; border: solid #6E4614; border-width: 0 2.4px 2.4px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+#m-more::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2.4px 2.4px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
 #m-more.on::after { transform: translateY(2px) rotate(-135deg); }
+.solo .end-pill { background: rgba(255, 246, 227, .1); color: #F4E6CB; box-shadow: none; }
 .end-more { flex: none; padding: 6px 16px 14px; border-radius: 18px; text-align: center; background: var(--paper);
   background-image: radial-gradient(rgba(62, 39, 21, .035) 1px, transparent 1.3px); background-size: 5px 5px;
   box-shadow: 0 3px 0 #CDBB9C, 0 8px 16px rgba(70, 40, 10, .15); }
 .end-more[hidden] { display: none; }
 #modal .end-more .overall, #modal .end-more .overall-grade { display: none; }
-.end-more .battle { margin-top: 10px; }
+.end-more .battle, .end-more .rv-end + * { margin-top: 10px; }
 
 /* הפעולות: חיילים, תמיד בתחתית */
 .end-acts { position: sticky; bottom: 0; z-index: 2; flex: none; margin: auto -16px 0; display: flex; justify-content: center; align-items: center; gap: 20px;
   padding: 16px 16px calc(env(safe-area-inset-bottom) + 14px);
   background: linear-gradient(180deg, rgba(219, 209, 192, 0), #DBD1C0 26%); }
+#modal-backdrop.solo .end-acts { background: linear-gradient(180deg, rgba(34, 22, 12, 0), #22160C 30%); }
 .end-ck { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; padding: 6px; border: 0; border-radius: 50%; font: inherit; cursor: pointer;
   text-align: center; -webkit-tap-highlight-color: transparent; transition: transform .12s, box-shadow .12s; }
 .end-ck.main { width: 116px; background: var(--ck-cream); color: var(--ink); font-family: var(--display); font-weight: 700; font-size: 1.85rem; line-height: .9;
@@ -2402,11 +2438,21 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .end-ck.main.waiting { font-family: inherit; font-size: .8rem; font-weight: 800; line-height: 1.2; }
 .end-ck.dk { width: 80px; background: var(--ck-dark); color: #F4E6CB; font-size: .9rem; font-weight: 800; box-shadow: 0 6px 0 #120B06, 0 12px 18px rgba(0, 0, 0, .3); }
 .end-ck.dk:active { transform: translateY(4px); box-shadow: 0 2px 0 #120B06, 0 6px 10px rgba(0, 0, 0, .3); }
+#modal-backdrop.solo .end-ck.dk { box-shadow: 0 0 0 2px rgba(241, 221, 186, .3), 0 6px 0 #0A0603, 0 12px 18px rgba(0, 0, 0, .4); }
 #modal-backdrop.end #m-note { margin: -6px 0 10px; }
+#modal-backdrop.solo #m-note { color: #D7C3A2; }
 #modal-backdrop.end .rq-banner, #modal-backdrop.end .push-ask { flex: none; margin: 0; }
-@media (max-height: 640px) {
-  #modal .end-in h2, #modal .end-in h2.end-title { font-size: 2.8rem; }
-  .end-pts { width: 80px; } .end-pts b { font-size: 2.4rem; }
-  .end-ck.main { width: 100px; font-size: 1.6rem; }
+@media (max-height: 700px) {
+  #modal .sp-title { font-size: 3.2rem; }
+  .sp-ring { width: 112px; } .sp-ring.big { width: 124px; } .sp-ring.sm { width: 64px; }
+  .sp-hero { padding-top: calc(env(safe-area-inset-top) + 18px); }
+  #modal-backdrop.end.solo::before { top: calc(env(safe-area-inset-top) + 80px); }
+  .sp-top { padding-top: calc(env(safe-area-inset-top) + 16px); }
+  .sp-top .sp-title { font-size: 2.9rem; }
+  .sp-bot { padding: 46px 16px 14px; }
+  .sp-ck { width: 74px; top: calc(100% - 112px); }
+  .sp-chip { min-height: 58px; }
+  .end-ck.main { width: 100px; font-size: 1.6rem; } .end-ck.dk { width: 70px; }
+  .end-acts { padding-top: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { #modal-backdrop.end #modal, .end-pts.won { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #modal-backdrop.end #modal, #modal-backdrop.end.solo::before { animation: none; } }
