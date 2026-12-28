@@ -90,6 +90,22 @@ assert(Rank.lengthMult(15) === 1 && Rank.lengthMult(40) === 1.15 && Rank.lengthM
 assert(Rank.prPoints(5, 10) >= 20 && Rank.prPoints(9.5, 10) < 10 && Rank.prPoints(15, 10) < 0, "טבלת נקודות לפי פער");
 assert(Rank.prPoints(1, 10) <= 30 && Rank.prPoints(40, 10) >= -15, "גבולות +30 / ‎-15");
 
+console.log("רצפה בניצחון");
+for (const kind of ["friend", "cpu"]) {
+  const r1 = Rank.apply(placedAt(7, 50), game({ kind, level: "champion", pr: 40, won: true, winKind: 1, oppKey: "w1" + kind }));
+  assert(r1.total >= 0, `${kind}: ניצחון עם PR גרוע לא מוריד (${r1.total})`);
+  const r2 = Rank.apply(placedAt(7, 50), game({ kind, level: "champion", pr: 40, won: true, winKind: 2, oppKey: "w2" + kind }));
+  assert(r2.total >= RANK_CFG.winFloor[kind].gammon, `${kind}: מארס עם PR גרוע — לפחות ${RANK_CFG.winFloor[kind].gammon} (${r2.total})`);
+  const r3 = Rank.apply(placedAt(7, 50), game({ kind, level: "champion", pr: 40, won: true, winKind: 3, oppKey: "w3" + kind }));
+  assert(r3.total >= RANK_CFG.winFloor[kind].gammon, `${kind}: בקגמון — לפחות מינימום המארס (${r3.total})`);
+  const r4 = Rank.apply(placedAt(7, 50), game({ kind, level: "champion", pr: 40, won: false, winKind: 2, oppKey: "w4" + kind }));
+  assert(r4.total < 0, `${kind}: הפסד עם PR גרוע עדיין מוריד (${r4.total})`);
+}
+const rv = Rank.apply(placedAt(7, 50), game({ kind: "friend", pr: 40, won: true, winKind: 2, oppPr: 40, oppKey: "wv" }));
+assert(rv.total === 0, `יריב לא רציני: מארס לא מבטיח מינימום, רק לא יורדים (${rv.total})`);
+const good = Rank.apply(placedAt(7, 50), game({ kind: "friend", pr: 5, won: true, winKind: 2, oppKey: "wg" }));
+assert(!good.parts.some(p => p.k === "win-floor"), "משחק טוב: הרצפה לא נוגעת בנקודות");
+
 console.log("בונוסים מול חבר");
 st = placedAt(7, 50);
 res = Rank.apply(st, game({ kind: "friend", won: true, oppPr: 40, oppKey: "d" }));

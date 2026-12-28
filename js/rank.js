@@ -62,6 +62,9 @@ const RANK_CFG = {
     },
   },
 
+  /* ניצחון לא מוריד נקודות, וניצחון במארס/בקגמון מבטיח מינימום */
+  winFloor: { friend: { win: 0, gammon: 5 }, cpu: { win: 0, gammon: 3 } },
+
   shieldGames: 3,            // מגן ירידה אחרי עליית דיוויז'ן
   demoteTo: 70,              // נקודות אחרי ירידת דיוויז'ן
   pendingDays: 2,            // משחק מול חבר שלא אומת תוך יומיים — נמחק
@@ -261,6 +264,13 @@ const Rank = {
       if (total > 0 && dist < RANK_CFG.nearCap.length) { mults.push({ k: "near-cap", x: RANK_CFG.nearCap[dist] }); total *= RANK_CFG.nearCap[dist]; }
     }
     total = Math.round(total);
+    if (g.won) {
+      /* מול יריב שלא שיחק ברצינות (win-void) — רק "לא יורדים", בלי מינימום מארס */
+      const F = RANK_CFG.winFloor[g.kind === "cpu" ? "cpu" : "friend"];
+      const voided = parts.some(p => p.k === "win-void");
+      const floor = g.winKind >= 2 && !voided ? F.gammon : F.win;
+      if (total < floor) { parts.push({ k: "win-floor", v: floor - total }); total = floor; }
+    }
 
     /* --- תנועה בסולם --- */
     const shielded = st.shield > 0;
