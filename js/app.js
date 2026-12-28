@@ -6708,6 +6708,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
      במסך הבית בלי שום שכבה פתוחה לא מחזיקים רשומה, כך ש"חזור" יוצא כרגיל. */
   const shown = el => !!el && !el.hidden && el.offsetParent !== null;
   function backAction() {
+    if (!$("#avpick-backdrop").hidden) return () => closeAvatarPicker();
     if (!$("#modal-backdrop").hidden) return hideModal;
     if (!$("#level-backdrop").hidden) return () => { $("#level-backdrop").hidden = true; };
     if (!$("#sheet-backdrop").hidden) return hideSheet;
@@ -7110,6 +7111,56 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#avpick-backdrop").hidden = false;
   }
   const closeAvatarPicker = () => { $("#avpick-backdrop").hidden = true; avPickDone = null; };
+
+  /* ---------- גרירה למטה סוגרת מגש או חלון ----------
+     מהידית ומכל מקום במגש, כשהוא גלול לראש. גרירה קצרה — המגש חוזר למקום. */
+  const SWIPE_CLOSE = {
+    "avpick-backdrop": () => closeAvatarPicker(),
+    "level-backdrop": () => { $("#level-backdrop").hidden = true; },
+    "sheet-backdrop": () => hideSheet(),
+    "profiles-backdrop": () => hideProfiles(),
+    "modal-backdrop": () => hideModal(),
+  };
+  Object.keys(SWIPE_CLOSE).forEach(id => {
+    const bd = document.getElementById(id), sh = bd && bd.firstElementChild;
+    if (!sh) return;
+    let y0 = null, dy = 0, t0 = 0, drag = false;
+    const reset = () => { sh.style.transition = ""; sh.style.transform = ""; bd.style.opacity = ""; };
+    sh.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1 || e.target.closest("input, textarea, .seg-scroll")) { y0 = null; return; }
+      y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); drag = false;
+    }, { passive: true });
+    sh.addEventListener("touchmove", e => {
+      if (y0 == null) return;
+      const d = e.touches[0].clientY - y0;
+      if (!drag) {
+        if (d > 8 && sh.scrollTop <= 0) { drag = true; sh.style.transition = "none"; }
+        else if (Math.abs(d) > 8) { y0 = null; return; }
+      }
+      if (drag) {
+        dy = Math.max(0, d);
+        sh.style.transform = `translateY(${dy}px)`;
+        bd.style.opacity = String(Math.max(.4, 1 - dy / 600));
+        if (e.cancelable) e.preventDefault();
+      }
+    }, { passive: false });
+    const end = () => {
+      if (!drag) { y0 = null; return; }
+      const fast = dy / Math.max(1, Date.now() - t0) > .6;
+      y0 = null; drag = false;
+      sh.style.transition = "transform .18s ease-out";
+      if (dy > 110 || (fast && dy > 40)) {
+        sh.style.transform = "translateY(110%)";
+        setTimeout(() => { SWIPE_CLOSE[id](); reset(); }, 170);
+      } else {
+        sh.style.transform = "";
+        bd.style.opacity = "";
+        setTimeout(reset, 200);
+      }
+    };
+    sh.addEventListener("touchend", end);
+    sh.addEventListener("touchcancel", end);
+  });
   $("#avpick-backdrop").onclick = e => {
     if (e.target.id === "avpick-backdrop" || e.target.closest("#avp-close")) return closeAvatarPicker();
     const b = e.target.closest("[data-av]");

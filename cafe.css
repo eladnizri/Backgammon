@@ -2219,3 +2219,7 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .wait-steps { margin: 8px 0 16px; padding: 12px 34px 12px 14px; border-radius: 14px; background: rgba(246, 238, 223, .6);
   font-size: .92rem; line-height: 1.55; color: var(--ink); }
 .wait-steps li { margin: 2px 0; }
+
+/* מגשים: תמיד נשאר פס של רקע למעלה (אפשר להקיש עליו כדי לסגור), והידית מסמנת שאפשר לגרור למטה */
+.sheet { max-height: calc(100dvh - env(safe-area-inset-top) - 48px); overscroll-behavior: contain; }
+.sheet .grabber { margin-top: 2px; cursor: grab; }
