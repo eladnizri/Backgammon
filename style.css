@@ -75,6 +75,14 @@ body {
   overflow: hidden;
 }
 .screen.on { display: flex; animation: screen-in .28s var(--ease); }
+/* אפליקציה מותקנת באייפון (iOS 26): iOS נותן לה חלון נמוך מהמסך בגובה פס הסטטוס,
+   ונשאר פס ריק בתחתית (באג WebKit 301108). כשהדף לפחות בגובה המסך iOS מגדיל
+   את החלון — לכן מגדילים את html, ומסכים נמתחים עד הקצה התחתון של החלון.
+   min() שומר שלא תיווצר גלילה כשהחלון כבר מלא. רק במצב מותקן — לא בדפדפן. */
+@media (display-mode: standalone) {
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+  .screen { bottom: 0; height: auto; }
+}
 @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---------- מסך הבית ---------- */
