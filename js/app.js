@@ -2733,7 +2733,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     return "כדאי להתאמן";
   }
 
-  function showModal(html) { $("#modal").innerHTML = html; $("#modal-backdrop").hidden = false; }
+  function showModal(html) { $("#modal-backdrop").classList.remove("end"); $("#modal").innerHTML = html; $("#modal-backdrop").hidden = false; }
   function hideModal() { $("#modal-backdrop").hidden = true; }
 
   /* סיכום המשחק הנוכחי (להבדיל ממסך הסטטיסטיקות המצטברות) */
@@ -3302,7 +3302,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <b class="rk-num" aria-hidden="true">${signed(Fx.ok() ? 0 : v)}</b><small aria-hidden="true">נקודות דירוג</small></div>`;
     return `<div class="rk-end${res.event === "up" || res.event === "rank-up" || res.event === "placed" ? " lvl-up" : ""}">
         ${gain}
-        <div class="rk-head">${rankBadge(d, 44)}<div class="rk-ttl"><b>${name}</b>
+        <div class="rk-head" data-ranks role="button" tabindex="0" aria-label="${name} — פתח את מסך הדרגות">${rankBadge(d, 44)}<div class="rk-ttl"><b>${name}</b>
           <span>${top ? "הדרגה הגבוהה ביותר" : full ? "הפס מלא — הנקודות שמורות לרמה הבאה" : `${num(res.after.pts + "/100")} · עוד ${num(Math.max(0, 100 - res.after.pts))} ל${Rank.divName(d + 1)}`}</span></div></div>
         <div class="rk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${res.after.pts}" aria-label="התקדמות בדרגה">
           <i style="width:${from}%" data-to="${res.after.pts}" data-wrap="${up ? 1 : 0}"></i></div>
@@ -3647,6 +3647,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       }));
       else requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = to; }));
     }
+    document.querySelectorAll("#modal .rk-head[data-ranks]").forEach(b => b.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.click(); } });
     document.querySelectorAll("#modal [data-ranks]").forEach(b => b.onclick = () => {
       Analytics.track("ranks_open", { from: "end" });
       hideModal(); showScreen("ranks");
@@ -3676,36 +3677,52 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const matchEnd = r.match && (r.match.my >= r.match.len || r.match.their >= r.match.len);
     const againTxt = r.match && !matchEnd ? "למשחק הבא"
       : r.match ? "משחקון חדש" : comp && !r.won && !r.draw ? "נקמה עכשיו" : "משחק חוזר";
-    showModal(`
-      ${comp ? endHeadHtml(r) : `
-      <h2>${r.draw ? "תיקו 🤝" : r.won ? "ניצחת! 🎉" : `${opp} ניצח`}</h2>
-      <div class="win-kind">${r.kindTxt}</div>`}
-      ${!r.draw && r.points ? `<div class="points-badge ${r.won ? "won" : "lost"}">
-          <span class="pts-n">${r.points}</span>
-          <span class="pts-lbl">${r.points === 1 ? "נקודה" : "נקודות"}</span>
-        </div>` : ""}
-      ${comp ? endRivalHtml(r) : r.rec ? (() => { const pts = recPts(r.rec); return `<div class="h2h">
+    /* מסך מלא בקו של מסך הבית: כרטיס כהה במסגרת בצבע הדרגה, ומתחתיו חיילים.
+       רק העיקר גלוי (תוצאה, נקודות, דרגה, ציון); כל השאר ב"פירוט המשחק" */
+    const sum = r.sum || {};
+    const ptsN = !r.draw && r.points ? r.points : 0;
+    const homeTxt = r.online ? "ללובי" : "לבית";
+    const paper = comp ? endRivalHtml(r) : r.rec ? (() => { const pts = recPts(r.rec); return `<div class="h2h">
           <span class="h2h-side"><b>${pts.pf}</b>${escapeHtml(Profiles.active().name)}</span>
           <span class="h2h-vs">מאזן נקודות${r.rec.d ? ` · ${r.rec.d} תיקו` : ""}</span>
           <span class="h2h-side"><b>${pts.pa}</b>${opp}</span>
         </div>
-        <p class="h2h-games" dir="ltr">${r.rec.w}–${r.rec.l} משחקים</p>`; })() : ""}
-      ${matchBoardHtml(r)}
-      ${rankEndHtml(r.rank)}
+        <p class="h2h-games" dir="ltr">${r.rec.w}–${r.rec.l} משחקים</p>`; })() : "";
+    const moment = momentHtml(r, r.bt);
+    showModal(`<div class="end-card"><div class="end-in">
+        ${comp ? endHeadHtml(r) : `<h2 class="end-title">${r.draw ? "תיקו" : r.won ? "ניצחת!" : `${opp} ניצח`}</h2>
+        <div class="win-kind">${r.kindTxt}</div>`}
+        ${ptsN ? `<div class="end-pts ${r.won ? "won" : "lost"}" role="img" aria-label="${r.won ? "קיבלת" : "הפסדת"} ${ptsN} ${ptsN === 1 ? "נקודה" : "נקודות"}">
+            <b aria-hidden="true">${signed(r.won ? ptsN : -ptsN)}</b><small aria-hidden="true">${ptsN === 1 ? "נקודה" : "נקודות"}</small></div>` : ""}
+        ${matchBoardHtml(r)}
+        ${rankEndHtml(r.rank)}
+        ${sum.count ? `<div class="end-stats"><span><b>${sum.avg}</b><small>ציון המשחק</small></span><span><b>${overallText(sum.avg)}</b></span></div>` : ""}
+      </div></div>
+      ${paper ? `<div class="end-paper">${paper}</div>` : ""}
       ${r.online ? `<div id="m-rq" class="rq-banner" role="alert" hidden></div>` : ""}
-      ${comp ? battleHtml(r) : momentHtml(r)}
       ${r.online ? pushAskHtml() : ""}
-      ${coachCompareHtml()}
-      ${r.online ? (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : "")
-        : r.won || r.draw ? summaryHtml(r.sum) : (r.sum.count ? `<details class="loss-stats"><summary>פירוט ביצועים</summary>${summaryHtml(r.sum)}</details>` : '')}
-      <div class="actions">
-        <button class="pill-btn wide gold" id="m-again" data-txt="${againTxt}">${againTxt}</button>
-        <button class="pill-btn wide" id="${comp ? "m-share" : "m-home"}">${comp ? "שתף תוצאה" : r.online ? "יציאה ללובי" : "מסך הבית"}</button>
+      <div class="end-links">${moment}<button class="end-pill" id="m-more" aria-expanded="false" aria-controls="m-more-box">פירוט המשחק</button></div>
+      <div class="end-more" id="m-more-box" hidden>
+        ${comp ? battleHtml(r, true) : ""}
+        ${coachCompareHtml()}
+        ${summaryHtml(sum)}
       </div>
-      <div class="actions">
-        <button class="pill-btn wide" id="${comp ? "m-home" : "m-share"}">${comp ? "חזרה לבית" : "שתף"}</button>
+      <div class="end-acts">
+        <button class="end-ck dk" id="m-home">${homeTxt}</button>
+        <button class="end-ck main" id="m-again" data-txt="${againTxt}">${againTxt}</button>
+        <button class="end-ck dk" id="m-share">שתף</button>
       </div>
       <p class="note" id="m-note" hidden></p>`);
+    $("#modal-backdrop").classList.add("end");
+    setRankVars($("#modal .end-card"), rankSt());
+    $("#modal").scrollTop = 0;
+    $("#m-more").onclick = () => {
+      const box = $("#m-more-box"), open = box.hidden;
+      box.hidden = !open;
+      $("#m-more").setAttribute("aria-expanded", String(open));
+      $("#m-more").classList.toggle("on", open);
+      if (open) setTimeout(() => box.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+    };
     $("#m-again").onclick = () => {
       if (r.online) return Game.net && Game.net.myRematch ? cancelRematch() : requestRematch();
       if (Game.match && matchOver()) startMatch(Game.match.len);   // משחקון חדש מאפס
@@ -3779,7 +3796,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     return { hits, off: st && st.off ? { me: st.off[Game.me], them: st.off[-Game.me] } : null,
       worst: worst ? { turn: worst.turn, dice: worst.dice, score: worst.score, i: Game.log.findIndex(e => e.rating === worst) } : null };
   }
-  function battleHtml(r) {
+  function battleHtml(r, noMoment) {
     const bt = r.bt || battleData();
     const hits = bt.hits, off = bt.off, worst = bt.worst;
     const rows = [["הכאות", hits.me, hits.them]];
@@ -3787,7 +3804,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     return `<div class="battle">
         <div class="bt-head"><span>אתה</span><span>קרב</span><span>${escapeHtml(Game.oppName)}</span></div>
         ${rows.map(([k, x, y]) => `<div class="bt-row"><b class="${x > y ? "lead" : ""}">${x}</b><span>${k}</span><b class="${y > x ? "lead" : ""}">${y}</b></div>`).join("")}
-        ${momentHtml(r, bt) || `<p class="bt-clean">${r.sum && r.sum.count ? "בלי טעויות גדולות במשחק הזה" : ""}</p>`}
+        ${noMoment ? "" : momentHtml(r, bt) || `<p class="bt-clean">${r.sum && r.sum.count ? "בלי טעויות גדולות במשחק הזה" : ""}</p>`}
       </div>`;
   }
   /* "צפה ברגע": קפיצה ישר לטעות הגדולה במשחק, עם המאמן. זו הדרך היחידה
@@ -3795,9 +3812,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function momentHtml(r, bt) {
     const worst = (bt || r.bt || battleData()).worst;
     if (!worst || !Game.log[worst.i]) return "";      // אחרי רענון אין יומן — בלי כפתור
-    return `<button class="bt-turn" id="m-turn" data-i="${worst.i}">
-            <span>${r.won ? "הטעות שלך שלא עלתה ביוקר" : "איפה זה התהפך"}: תור ${worst.turn}, <span dir="ltr">${worst.dice[0]}-${worst.dice[1]}</span> · ציון ${worst.score}</span>
-            <b>צפה ברגע ›</b></button>`;
+    const what = r.won ? "צפה בטעות שלך" : "איפה זה התהפך";
+    return `<button class="end-pill" id="m-turn" data-i="${worst.i}" aria-label="${what}: תור ${worst.turn}, ${worst.dice[0]}-${worst.dice[1]}, ציון ${worst.score}">${what} ›</button>`;
   }
 
   /* אחרי משחק מול חבר — הרגע שבו התראות שוות משהו. כפתור שמפעיל ישר
@@ -7260,7 +7276,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     let y0 = null, dy = 0, t0 = 0, drag = false;
     const reset = () => { sh.style.transition = ""; sh.style.transform = ""; bd.style.opacity = ""; };
     sh.addEventListener("touchstart", e => {
-      if (e.touches.length !== 1 || e.target.closest("input, textarea, .seg-scroll")) { y0 = null; return; }
+      if (e.touches.length !== 1 || bd.classList.contains("end") || e.target.closest("input, textarea, .seg-scroll")) { y0 = null; return; }
       y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); drag = false;
     }, { passive: true });
     sh.addEventListener("touchmove", e => {
