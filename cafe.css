@@ -1031,13 +1031,6 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 .push-ask .pill-btn { flex: none; min-height: 44px; }
 #screen-friends .s-notif { margin-top: 14px; }
 
-/* תג "מאמן" ליד שם היריב, כשהמאמן מציג לו ציון אחרי כל מהלך */
-.live-coach-tag {
-  display: inline-block; margin-inline-start: 6px; padding: 1px 7px;
-  border-radius: 999px; background: rgba(246, 234, 201, .92); color: #4a3418;
-  font-size: .68rem; font-weight: 800; line-height: 1.5; vertical-align: middle;
-}
-.live-coach-tag[hidden] { display: none; }
 
 #replay-score.tappable { cursor: pointer; }
 #replay-coach { min-height: 40px; padding-inline: 12px; }

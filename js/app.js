@@ -4445,6 +4445,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           if (pe) { pe.oppKey = m.pid; Profiles.save(); verifyRank(pe.id); }
         }
         if (netRk(m.rk) != null) Game.net.theirRk = netRk(m.rk);
+        renderOppRank();
         return;
       case "vsReady":
         if (m.g === Game.net.g) Vs.theirs();
@@ -4470,7 +4471,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         Game.net.theirAv = safeAv(m.av);     // גרסה ישנה לא שולחת; מזהה לא מוכר → ברירת מחדל
         Game.net.peerVs = m.vs === 1;        // גרסה ישנה לא מכירה את שקף הפתיחה — לא מחכים לה
         Game.net.theirPid = typeof m.pid === "string" ? m.pid.slice(0, 40) : null;
-        Game.net.theirRk = netRk(m.rk);
+        Game.net.theirRk = netRk(m.rk); renderOppRank();
         Game.net.theirLook = netLook(m.lk);
         socialMet(m.pid);
         if (Game.net.role !== "host" || Game.net.started) {
@@ -4495,7 +4496,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         Game.net.theirAv = safeAv(m.av);
         Game.net.peerVs = m.vs === 1;
         Game.net.theirPid = typeof m.pid === "string" ? m.pid.slice(0, 40) : null;
-        Game.net.theirRk = netRk(m.rk);
+        Game.net.theirRk = netRk(m.rk); renderOppRank();
         Game.net.theirLook = netLook(m.lk);
         socialMet(m.pid);
         Game.net.started = true;
@@ -4696,7 +4697,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function netPing() {
     if (!Game.net || !Game.net.started) return;
     netSend({ t: "ping", g: Game.net.g, seq: Game.net.seq, ph: Game.phase,
-              over: Game.phase === "over" ? Game.net.result : null, lc: Game.silentCoach ? 0 : 1 });
+              over: Game.phase === "over" ? Game.net.result : null });
     /* הודעות שמחכות לתשובה נשלחות שוב עד שהתשובה מגיעה */
     if (Game.phase === "cubeWait") netSend({ t: "double", cube: Game.cube * 2 });
     if (Game.phase === "over" && Game.net.myRematch) netSend({ t: "rematch" });
@@ -4704,7 +4705,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function onPing(m) {
     if (!Game.net.started || m.g == null) return;
-    showTheirLiveCoach(!!m.lc);
+    renderOppRank();
     if (Game.net.phaseSync && m.g === Game.net.g && m.seq <= Game.net.seq) finishResumeSync();
     if (m.g < Game.net.g) {
       /* האורח פספס את תחילת המשחק החדש — המארח שולח שוב */
@@ -4818,7 +4819,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     netTeardown();
     Game.mode = "cpu";
     Game.me = d.me || WHITE;
-    Game.silentCoach = false; showTheirLiveCoach(false);
+    Game.silentCoach = false; renderOppRank();
     Game.level = d.level || "medium";
     Game.variant = d.variant === "turkish" ? "turkish" : "regular"; setEngineVariant(Game.variant);
     Game.oppName = "המחשב";
@@ -4968,12 +4969,19 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* ---------- מאמן גלוי מול חבר ----------
      כל שחקן בוחר לעצמו אם לראות ציון אחרי כל מהלך (בלי המהלך המומלץ).
-     הבחירה עוברת בדופק, והיריב רואה תג "מאמן" ליד השם. */
+     הבחירה עוברת בדופק (לשימוש עתידי) — היריב לא רואה אם המאמן פעיל. */
   const liveCoachOn = () => !!Profiles.active().liveCoach;
 
-  function showTheirLiveCoach(on) {
-    const tag = $("#their-live-coach");
-    if (tag) tag.hidden = !(on && Game.mode === "online");
+  /* תג הדרגה של היריב במשחק מול חבר. מתעדכן בכל דופק, כי הדרגה מגיעה בהודעת
+     הפתיחה או מרשימת החברים. מול המחשב — אין תג. */
+  function renderOppRank() {
+    const rk = Game.mode === "online" ? theirRk() : null;
+    let tag = $("#strip-ai .rk-tag");
+    if (rk == null) { if (tag) tag.remove(); return; }
+    if (tag && tag.dataset.d === String(rk)) return;
+    if (!tag) { tag = document.createElement("span"); tag.className = "rk-tag"; $("#strip-ai .nm").after(tag); }
+    tag.dataset.d = String(rk);
+    tag.innerHTML = rankBadge(rk, 16) + escapeHtml(Rank.divName(rk));
   }
 
   function syncLiveCoachToggle() {
@@ -5171,7 +5179,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.mode = "online";
     Game.me = myColor;
     Game.silentCoach = !liveCoachOn();   // ברירת מחדל: המאמן שותק עד הסוף
-    showTheirLiveCoach(false);           // הדופק הבא של היריב יעדכן
+    renderOppRank();
     Game.level = "medium";              // המנוע עדיין מדרג, רק בלי להציג
     Game.turkishAction = null; Game.naturalDouble = false;
     Game.cube = 1; Game.cubeOwner = 0; Game.cubeOffered = false;
@@ -5314,6 +5322,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#strip-ai .nm").textContent = name;
     Game.oppAv = safeAv(av) || "🙋";
     setAv($("#strip-ai .avatar"), Game.oppAv);
+    renderOppRank();
   }
 
   function setMeLabel() {
@@ -6320,7 +6329,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     netTeardown();
     Game.mode = "cpu";
     Game.me = WHITE;
-    Game.silentCoach = false; showTheirLiveCoach(false);
+    Game.silentCoach = false; renderOppRank();
     Game.variant = "regular"; setEngineVariant("regular");
     Game.oppName = "המחשב";
     layoutPoints();
@@ -6470,7 +6479,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     netTeardown();
     Game.mode = "cpu";
     Game.me = WHITE;
-    Game.silentCoach = false; showTheirLiveCoach(false);
+    Game.silentCoach = false; renderOppRank();
     Game.variant = "regular"; setEngineVariant("regular");
     Game.oppName = "המחשב";
     layoutPoints();
@@ -6744,7 +6753,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     netTeardown();
     Game.mode = "cpu";
     Game.me = WHITE;
-    Game.silentCoach = false; showTheirLiveCoach(false);
+    Game.silentCoach = false; renderOppRank();
     Game.level = level;
     Game.variant = pendingVariant; setEngineVariant(pendingVariant);
     startMatch(pendingMatch);
@@ -7879,7 +7888,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   window.__bg = {
     Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, updateGammonStrip, netClean, cleanName, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
     updateButtons, gameOver, showStatsModal, showGameOverModal, rankSt, rankEndHtml, shareRank, rankGameTest: o => rankGame(o), avatarHtml, openAvatarPicker, setBoardTheme, showScreen, startGame, fitBoard,
-    startTimer, stopTimer, resign, requestRematch,
+    startTimer, stopTimer, resign, requestRematch, renderOppRank,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,
     Tutorial, TUT_STEPS, CoachOnboard, COACH_STEPS, performSwap, showDoubleChooser,
     offerDraw, drawEnd, showDrawOfferModal,
