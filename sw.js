@@ -2,6 +2,8 @@
    בכל עדכון: מעלים את VERSION ב-1 — זה מה שגורם לדפדפן לזהות גרסה חדשה. */
 const VERSION = "1.0.108";
 const CACHE = "shesh-besh-" + VERSION;
+/* מה חדש בגרסה — מוצג בכרטיס העדכון. משפט אחד או שניים, בשפה של שחקן */
+const NOTES = "מסך המתנה ברור יותר כשמזמינים חבר, סימון \"שחק\" בבחירת רמה, תאריך בעברית באתגר היומי ותיקונים קטנים.";
 
 const SHELL = [
   "./",
@@ -37,6 +39,8 @@ self.addEventListener("install", e => {
 /* האפליקציה שולחת SKIP_WAITING כשהמשתמש לוחץ על כפתור העדכון */
 self.addEventListener("message", e => {
   if (e.data === "SKIP_WAITING") self.skipWaiting();
+  /* הדף שואל את ה-SW הממתין מה הגרסה ומה חדש בה */
+  if (e.data && e.data.type === "INFO" && e.ports && e.ports[0]) e.ports[0].postMessage({ version: VERSION, notes: NOTES });
 });
 
 self.addEventListener("activate", e => {

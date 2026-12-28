@@ -956,7 +956,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const clamped = Math.max(5, Math.min(95, shown));
     $("#win-fill").style.width = clamped + "%";
     const pctEl = $("#win-pct");
-    pctEl.textContent = shown + "%";
+    pctEl.textContent = shown + "% לנצח";
     pctEl.style.left = `calc(${clamped}% + 10px)`;
     bar.setAttribute("aria-label", `הסיכוי שלך לנצח כ-${shown} אחוז`);
   }
@@ -1169,6 +1169,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       cubeBtn.hidden = Game.variant !== "regular" || !!Game.academy || !!Game.daily || crawfordNow();
       const canDouble = canDoubleNow();
       cubeBtn.disabled = !canDouble;
+      /* כשאי אפשר להכפיל הכפתור נעלם אבל שומר על המקום, כדי שהסרגל לא יזוז */
+      cubeBtn.style.visibility = canDouble ? "" : "hidden";
       cubeBtn.classList.toggle("can-double", canDouble);
       if (!canDouble) cubeBtn.classList.remove("armed");
       $("#cube-val").textContent = cubeBtn.classList.contains("armed")
@@ -2485,10 +2487,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   let snackTimer = null;
-  function snack(text, ms) {
+  function snack(text, ms, where) {
     const el = $("#snack");
     if (!el) return;
     el.textContent = text;
+    el.classList.toggle("top", where === "top");
     el.hidden = false;
     requestAnimationFrame(() => el.classList.add("show"));
     clearTimeout(snackTimer);
@@ -3048,9 +3051,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     try { if (localStorage.getItem(RW_INTRO_KEY)) return; } catch (_) { return; }
     setTimeout(() => {
       if (document.body.dataset.screen !== "home") return;
+      /* בביקור הראשון — בלי הודעות. מי שעוד לא שיחק יראה אותה אחרי המשחק הראשון */
+      if (!(Stats.d.games > 0)) return;
       try { if (localStorage.getItem(RW_INTRO_KEY)) return; localStorage.setItem(RW_INTRO_KEY, "1"); } catch (_) { return; }
-      const old = (Stats.d.games || 0) > 0;
-      snack(`🎁 חדש: פרסי דרגה — עולים בדרגה ופותחים קוביות, לוחות, חיילים ואווטארים.${old ? " מה שבחרתם עד עכשיו נשאר אצלכם." : ""} הרשימה המלאה במסך הדרגות.`, 8000);
+      snack("🎁 חדש: פרסי דרגה — עולים בדרגה ופותחים קוביות, לוחות, חיילים ואווטארים. מה שבחרתם עד עכשיו נשאר אצלכם.", 7000, "top");
     }, 900);
   }
   function lockedSnack(t, id) {
@@ -3334,6 +3338,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       let el = c.querySelector(".lvl-rank");
       if (!el) { el = document.createElement("span"); el.className = "lvl-rank"; c.appendChild(el); }
       const lv = c.dataset.v, cap = Rank.cfg.levelCap[lv];
+      /* לשחקן בלי דרגה עדיין זה רק ז'רגון — מוצג רק אחרי משחקי ההיכרות */
+      el.hidden = !st.placed;
+      if (!st.placed) return;
       let t, cls = "";
       if (pendingVariant === "turkish") t = "טורקי עוד לא מדורג";
       else if (!st.placed && !Rank.cfg.placementLevels.includes(lv)) t = `לא נספר למשחקי ההיכרות · תקרה: ${Rank.divName(cap)}`;
@@ -3443,7 +3450,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <h4>תקרה לפי רמה</h4>
         <ul class="rk-caps">${caps}</ul>
       </section>
-      <p class="rk-foot">הדרגה נשמרת במכשיר הזה.</p>`;
+      <p class="rk-foot">הדרגה נשמרת במכשיר הזה, ובשרת כדי שחברים יראו אותה.</p>`;
   }
 
   /* כרטיס שיתוף לעלייה בדרגה: הסמל, שם הדרגה וה-PR המתגלגל */
@@ -5333,6 +5340,15 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       ? "ממתין שהחבר יצטרף…"
       : "ממתין… (מצב מקומי: פתחו לשונית שנייה באותו דפדפן)";
     lobbyState("host");
+    /* שעון המתנה — כדי שהמסך לא ייראה תקוע */
+    const t0 = Date.now(), tEl = $("#host-wait-time");
+    clearInterval(hostRoom.tick);
+    tEl.textContent = "";
+    hostRoom.tick = setInterval(() => {
+      if ($("#lobby-host").hidden || document.body.dataset.screen !== "online") { clearInterval(hostRoom.tick); return; }
+      const sec = Math.floor((Date.now() - t0) / 1000);
+      tEl.textContent = sec < 5 ? "" : `ממתין כבר ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+    }, 1000);
     try {
       await netOpen("host", room);
     } catch (e) {
@@ -6390,8 +6406,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   const DAILY_KEY = "shesh-besh-daily-v1";
 
-  function todayStr() {
-    return new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+  /* היום לפי השעון של המכשיר (לא UTC — אחרת בין חצות לשתיים בלילה
+     בישראל האתגר היה עדיין של אתמול). המפתח נשמר כ-YYYY-MM-DD */
+  function todayStr() { return todayKey(); }
+  /* לתצוגה: "28 בדצמבר" */
+  function todayNice() {
+    return new Date().toLocaleDateString("he-IL", { day: "numeric", month: "long" });
   }
 
   function dailySave(data) {
@@ -6409,7 +6429,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function dailyLevelIndex() {
     const msPerDay = 86400000;
-    return Math.floor(Date.now() / msPerDay) % DAILY_LEVELS.length;
+    const local = Date.now() - new Date().getTimezoneOffset() * 60000;
+    return Math.floor(local / msPerDay) % DAILY_LEVELS.length;
   }
 
   function renderDailyBtn() {
@@ -6456,7 +6477,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.turnNumber = 0;
     Game.diceUsed = [];
     Analytics.track("daily_start", { idx });
-    $("#title-level").textContent = `אתגר יומי · ${todayStr()}`;
+    $("#title-level").textContent = `אתגר יומי · ${todayNice()}`;
     renderDice(true);
     beginMoveTurn(lv.dice, Game.gen);
     freshHud();
@@ -6506,12 +6527,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const head = stars === 3 ? "🏆 מושלם!" : stars === 2 ? "👏 יפה מאוד" : stars >= 1 ? "🙂 עברת!" : "😅 נסה שוב";
     const canCoach = !r.forced && r.bestMoves && r.bestMoves.length > 0;
     const coachLabel = stars === 3 ? "🎬 ראה את המהלך (ניחשת נכון!)" : "🎬 הצג את המהלך הטוב ביותר";
-    const shareText = `🎯 אתגר יומי שש-בש ${todayStr()}\n${starStr} · ${r.score}/100\n6besh.site`;
+    const shareText = `🎯 אתגר יומי שש-בש · ${todayNice()}\n${starStr} · ${r.score}/100\n6besh.site`;
     showModal(`
       <h3>${head}</h3>
       <p class="daily-score">${r.score}<span>/100</span></p>
       <p class="acad-result-stars">${starStr}</p>
-      <p class="acad-result-info">אתגר יומי · ${todayStr()}</p>
+      <p class="acad-result-info">אתגר יומי · ${todayNice()}</p>
       ${canCoach ? `<div class="actions"><button class="pill-btn wide gold" id="m-daily-coach">${coachLabel}</button></div>` : ""}
       <div class="actions">
         <button class="pill-btn wide" id="m-daily-share">📤 שתף תוצאה</button>
@@ -6532,7 +6553,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const res = todayDailyResult();
     if (res) {
       const stars = "⭐".repeat(res.stars) + "☆".repeat(3 - res.stars);
-      const shareText = `🎯 אתגר יומי שש-בש ${todayStr()}\n${stars} · ${res.score}/100\n6besh.site`;
+      const shareText = `🎯 אתגר יומי שש-בש · ${todayNice()}\n${stars} · ${res.score}/100\n6besh.site`;
       showModal(`
         <h3>🎯 אתגר יומי</h3>
         <p class="daily-score">${res.score}<span>/100</span></p>
@@ -6613,6 +6634,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* ---------- ניווט בין מסכים ---------- */
 
+  /* כרטיס העדכון ממתין עד שהשחקן במסך הבית (ראו showUpdateBtn) */
+  let pendingUpdate = null;
+  function maybeShowUpdate() {
+    if (pendingUpdate && document.body.dataset.screen === "home") setTimeout(() => {
+      if (pendingUpdate && document.body.dataset.screen === "home") pendingUpdate();
+    }, 1200);
+  }
+
   const SCREENS = ["welcome", "home", "game", "stats", "ranks", "online", "friends", "about", "academy"];
   function showScreen(name) {
     /* שכבות צפות שייכות למסך שממנו יצאנו — אחרת הן נשארות תלויות מעליו */
@@ -6623,7 +6652,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     syncThemeColor();
     Social.setStatus(name === "game" ? "playing" : "idle");
     if (name === "friends") { renderSocial(); renderFriends(); }
-    if (name === "home") { renderFriendsBtn(); renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
+    if (name === "home") { maybeShowUpdate(); renderFriendsBtn(); renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
     if (name === "stats") renderStatsScreen();
     if (name === "ranks") renderRanksScreen();
     if (name === "game") fitBoard();
@@ -7714,13 +7743,25 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         const updateBtn   = $("#update-btn");
         const updateLater = $("#update-later");
 
-        function showUpdateBtn(worker) {
+        /* כרטיס קטן מלמטה עם מספר הגרסה ומה חדש — רק במסך הבית, כדי שלא
+           יקפוץ באמצע משחק או לפני שהגולש ראה משהו. אם הוא באמצע משהו,
+           הכרטיס מחכה לחזרה למסך הבית */
+        async function showUpdateBtn(worker) {
           if (!updateModal) return;
-          updateModal.hidden = false;
-          updateBtn.onclick = () => {
-            worker.postMessage("SKIP_WAITING");
-          };
-          if (updateLater) updateLater.onclick = () => { updateModal.hidden = true; };
+          const info = await new Promise(res => {
+            try {
+              const ch = new MessageChannel();
+              ch.port1.onmessage = e => res(e.data || {});
+              worker.postMessage({ type: "INFO" }, [ch.port2]);
+              setTimeout(() => res({}), 1500);
+            } catch (_) { res({}); }
+          });
+          if (info.version) $("#upd-ver").textContent = " · " + info.version;
+          if (info.notes) $("#upd-notes").textContent = info.notes;
+          updateBtn.onclick = () => { updateBtn.disabled = true; updateBtn.textContent = "מעדכן…"; worker.postMessage("SKIP_WAITING"); };
+          if (updateLater) updateLater.onclick = () => { updateModal.hidden = true; pendingUpdate = null; };
+          pendingUpdate = () => { updateModal.hidden = false; pendingUpdate = null; };
+          maybeShowUpdate();
         }
 
         /* SW חדש כבר ממתין (רענון ידני של הדף שלאחר עדכון) */

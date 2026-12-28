@@ -1004,13 +1004,13 @@ body[data-board="cafe"] .checker.b .cnt { color: #F4E6CB; }
 .seg-lbl { font-size: .8rem; }
 .seg-note { font-size: .82rem; }
 #home-quick span { font-size: .8rem; }
-.pipbox span { font-size: .72rem; letter-spacing: .04em; }
-#avg-chip .stat-cap { font-size: .72rem; }
+.pipbox span { font-size: .75rem; letter-spacing: .04em; }
+#avg-chip .stat-cap { font-size: .75rem; }
 .app-version { font-size: 12px; }
 .sheet .app-version { color: #D7C3A2; }
 
 body[data-board="cafe"] { --pnum: rgba(246, 238, 223, .92); }
-.pnum { font-size: clamp(11px, 1.9vmin, 13px); font-weight: 800; }
+.pnum { font-size: clamp(12px, 1.9vmin, 13px); font-weight: 800; }
 body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 /* בתצוגה לרוחב הפס מוגבל בגובה — הפתק לא מתכווץ (הטקסט גלש ממנו), הפס נגלל */
 #coach-bar > * { flex-shrink: 0; }
@@ -1321,8 +1321,11 @@ body[data-dice="greenwhite"], [data-dice="greenwhite"] {
    ========================================================================== */
 .checker.movable::before { border-color: var(--hl, var(--gold)); }
 .checker.selected::before { box-shadow: 0 0 14px var(--hl-glow, rgba(192, 120, 64, .85)); }
-.dest { border-color: var(--hl, rgba(192, 120, 64, .9)); background: var(--hl-bg, rgba(192, 120, 64, .14)); }
-.dest.hit { border-color: rgba(255, 116, 106, .95); background: rgba(255, 116, 106, .18); }
+/* סמן יעד: טבעת מלאה עם נקודה במרכז וזוהר — ברור גם בנקודה צרה */
+.dest { border: 3px solid var(--hl, rgba(201, 150, 46, .95));
+  background: radial-gradient(circle, var(--hl, rgba(201, 150, 46, .95)) 0 20%, var(--hl-bg, rgba(201, 150, 46, .3)) 22%);
+  box-shadow: 0 0 12px var(--hl-glow, rgba(201, 150, 46, .6)); }
+.dest.hit { border-color: rgba(230, 80, 60, .95); background: radial-gradient(circle, rgba(230, 80, 60, .95) 0 20%, rgba(255, 116, 106, .3) 22%); box-shadow: 0 0 12px rgba(230, 80, 60, .6); }
 .borne.target { box-shadow: 0 0 0 2px var(--hl, var(--gold)), 0 0 16px var(--hl-glow, rgba(192, 120, 64, .55)); }
 
 /* תצוגה מקדימה של ערכה בכפתור הבחירה */
@@ -1947,7 +1950,7 @@ body[data-board="mono"] #board{border-radius:14px} body[data-board="mono"] .poin
 .rank-chip .rc-name { font-size: .85rem; font-weight: 800; white-space: nowrap; }
 .rank-chip .rc-bar { width: 100%; height: 5px; border-radius: 99px; background: rgba(241, 221, 186, .22); overflow: hidden; }
 .rank-chip .rc-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #C9962E, #F3D27A); }
-.rank-chip .rc-sub { font-size: .68rem; color: #E6CFA6; text-align: center; line-height: 1.2; }
+.rank-chip .rc-sub { font-size: .75rem; color: #E6CFA6; text-align: center; line-height: 1.2; }
 @media (max-width: 360px) { .cafe-case { padding-inline: 14px; } .cafe-case .rank-chip { min-width: 76px; } }
 
 /* ---------- דרגה בבחירת רמה ---------- */
@@ -2317,3 +2320,58 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .rw-items { display: block; font-size: .85rem; line-height: 1.6; color: var(--text-dim); }
 .rw-items i, .rw-items i.ok { background: none; padding: 0; font-size: inherit; }
 .rw-items i.ok { color: #1C6B3A; font-weight: 700; }
+
+/* בחירת רמה: סימן "שחק" בכל כרטיס — לחיצה מתחילה משחק מיד */
+.lvl-card { grid-template-columns: auto 1fr auto; }
+.lvl-card::after {
+  content: "שחק ◂";
+  grid-column: 3; grid-row: 1 / span 3; align-self: center;
+  padding: 7px 12px; border-radius: 99px;
+  font-size: .85rem; font-weight: 800; white-space: nowrap;
+  background: rgba(241, 221, 186, .14); color: #F4E6CB;
+}
+.lvl-card.champion::after { background: rgba(214, 120, 90, .4); }
+.lvl-rank[hidden] { display: none; }
+.lvl-hint { display: block; margin-top: 2px; font-size: .8rem; font-weight: 600; color: #D7C3A2; font-family: "Assistant", sans-serif; }
+
+/* כרטיס עדכון: עולה מלמטה, בלי רקע כהה ובלי לחסום את המסך */
+#update-modal {
+  inset: auto 0 0 0; background: none; padding: 12px 12px calc(14px + env(safe-area-inset-bottom));
+  align-items: flex-end; pointer-events: none; z-index: 250; animation: none;
+}
+#update-card {
+  pointer-events: auto; max-width: 420px; padding: 14px 16px; gap: 6px; text-align: start;
+  background: #2B1D14; color: #F4E6CB; border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(28, 17, 8, .45), inset 0 0 0 1.5px rgba(201, 150, 46, .45);
+}
+.upd-head { display: flex; align-items: center; gap: 8px; }
+.upd-badge { padding: 2px 9px; border-radius: 99px; background: #C9962E; color: #2B1D14; font-size: .75rem; font-weight: 800; }
+#update-card h2 { font-size: 1.05rem; font-weight: 800; margin: 0; color: #FFF6E3; }
+#update-card h2 #upd-ver { font-weight: 600; color: #D7C3A2; }
+#update-card p { font-size: .9rem; opacity: 1; color: #E6D6B8; line-height: 1.45; }
+.upd-actions { display: flex; gap: 8px; margin-top: 4px; }
+#update-card #update-btn { flex: 1; margin: 0; padding: 11px; }
+#update-card #update-later { flex: none; width: auto; padding: 11px 16px; opacity: 1; color: #D7C3A2; }
+#update-card #update-btn { width: auto; background: #C9962E; color: #2B1D14; border-radius: 12px; font-size: 1rem; }
+
+/* הודעה בראש המסך (לא מכסה את כפתורי מסך הבית) */
+#snack.top { bottom: auto; top: calc(env(safe-area-inset-top) + 70px); transform: translate(-50%, -16px); }
+#snack.top.show { transform: translate(-50%, 0); }
+
+/* מסך ההמתנה לחבר: טבעת מסתובבת, שעון המתנה והסבר של שלושה צעדים */
+.wait-box { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 14px 0 6px; }
+.wait-ring { position: relative; width: 64px; height: 64px; display: grid; place-items: center; font-size: 28px; }
+.wait-ring::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  border: 4px solid rgba(62, 39, 21, .14); border-top-color: #C9962E;
+  animation: wait-spin 1.1s linear infinite;
+}
+.wait-ring span { animation: wait-bob 1.6s ease-in-out infinite; }
+@keyframes wait-spin { to { transform: rotate(360deg); } }
+@keyframes wait-bob { 50% { transform: translateY(-3px) rotate(-8deg); } }
+@media (prefers-reduced-motion: reduce) { .wait-ring::before, .wait-ring span { animation: none; } }
+.wait-box .lobby-status { margin: 4px 0 0; font-size: 1rem; color: var(--ink); }
+.wait-time { margin: 0; min-height: 1.2em; font-size: .85rem; color: var(--text-dim); }
+.wait-steps { margin: 8px 0 16px; padding: 12px 34px 12px 14px; border-radius: 14px; background: rgba(246, 238, 223, .6);
+  font-size: .92rem; line-height: 1.55; color: var(--ink); }
+.wait-steps li { margin: 2px 0; }

@@ -480,8 +480,16 @@
       </div>
       <button class="home-btn primary wide" id="room-share">📤 שלח קישור לחבר</button>
       <button class="home-btn wide" id="room-link">🔗 העתק קישור</button>
-      <p class="lobby-status" id="host-status">ממתין…</p>
-      <div class="dots-wait"><i></i><i></i><i></i></div>
+      <div class="wait-box" aria-live="polite">
+        <div class="wait-ring" aria-hidden="true"><span>🎲</span></div>
+        <p class="lobby-status" id="host-status">ממתין…</p>
+        <p class="wait-time" id="host-wait-time"></p>
+      </div>
+      <ol class="wait-steps">
+        <li>שולחים לחבר את הקישור (או את הקוד)</li>
+        <li>החבר פותח אותו — בלי הורדה ובלי הרשמה</li>
+        <li>המשחק מתחיל לבד ברגע שהוא נכנס</li>
+      </ol>
       <button class="pill-btn wide" data-lobby-back>ביטול</button>
     </div>
 
@@ -555,7 +563,7 @@
       <button data-m="7">עד 7</button>
       <button data-m="11">עד 11</button>
     </div>
-    <h3>בחר רמת קושי</h3>
+    <h3>בחר רמת קושי <small class="lvl-hint">לחיצה על רמה מתחילה משחק</small></h3>
     <div class="lvl-cards" id="lvl-cards">
       <button class="lvl-card" data-v="easy">
         <span class="lvl-dots"><i class="on"></i><i></i><i></i></span>
@@ -594,8 +602,8 @@
       <button class="pill-btn wide" id="sheet-draw" hidden>הצע תיקו</button>
       <button class="pill-btn wide" id="sheet-home">מסך הבית</button>
       <div class="sheet-pair">
-        <button class="pill-btn wide" id="sheet-prefs-btn">⚙ הגדרות</button>
-        <button class="pill-btn wide" id="sheet-look-btn">🎨 עיצוב</button>
+        <button class="pill-btn wide" id="sheet-prefs-btn">הגדרות</button>
+        <button class="pill-btn wide" id="sheet-look-btn">עיצוב</button>
       </div>
       <div class="resign-spacer"></div>
       <button class="pill-btn wide danger" id="sheet-resign">פרוש מהמשחק</button>
@@ -603,8 +611,8 @@
 
     <!-- הגדרות ועיצוב: שתי לשוניות -->
     <div class="seg wide-seg sheet-tabs" id="prefs-tabs" role="tablist">
-      <button data-v="prefs" role="tab">⚙ הגדרות</button>
-      <button data-v="look" role="tab">🎨 עיצוב</button>
+      <button data-v="prefs" role="tab">הגדרות</button>
+      <button data-v="look" role="tab">עיצוב</button>
     </div>
 
     <div id="sheet-look">
@@ -751,14 +759,15 @@
 
 <div id="snack" hidden></div>
 
-<!-- מודל עדכון — מופיע כשיש גרסה חדשה -->
-<div id="update-modal" hidden role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+<!-- כרטיס עדכון — עולה מלמטה במסך הבית כשיש גרסה חדשה. לא חוסם -->
+<div id="update-modal" hidden role="dialog" aria-labelledby="update-modal-title">
   <div id="update-card">
-    <div class="update-icon">🚀</div>
-    <h2 id="update-modal-title">עדכון זמין!</h2>
-    <p>גרסה חדשה של האפליקציה מוכנה.<br>עדכן עכשיו לחוויה טובה יותר.</p>
-    <button id="update-btn" aria-label="עדכן עכשיו">עדכן עכשיו</button>
-    <button id="update-later">אחר כך</button>
+    <div class="upd-head"><span class="upd-badge">חדש</span><h2 id="update-modal-title">גרסה חדשה<span id="upd-ver"></span></h2></div>
+    <p id="upd-notes">שיפורים ותיקונים קטנים.</p>
+    <div class="upd-actions">
+      <button id="update-btn">עדכן עכשיו</button>
+      <button id="update-later">אחר כך</button>
+    </div>
   </div>
 </div>
 
