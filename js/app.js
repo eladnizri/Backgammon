@@ -5651,8 +5651,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     badge.textContent = on.length;
     $("#btn-online").setAttribute("aria-label", on.length
       ? `עם חבר — מחוברים עכשיו: ${on.map(f => f.name).join(", ")}` : "עם חבר");
-    $("#online-sub").textContent = on.length ? `${on.length === 1 ? "חבר אחד מחובר" : on.length + " חברים מחוברים"} עכשיו`
-      : list.length ? "החברים שלך, המאזנים והזמנה" : "שלח קישור למשחק";
   }
   Social.on("inbox", onInbox);
   Social.on("pending", list => {
@@ -6882,9 +6880,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const quick = $("#home-quick");
     quick.classList.toggle("empty", !d.games);
     quick.innerHTML = d.games
-      ? `<span><b>${pr == null ? "—" : pr.toFixed(1)}</b><small>PR</small></span>` +
-        `<span><b><bdi dir="ltr">${d.wins}–${d.losses}</bdi></b><small>ניצחונות–הפסדים</small></span>` +
-        `<span><b>${d.streak}</b><small>ניצחונות ברצף</small></span>`
+      ? `<span aria-label="PR ${pr == null ? "אין עדיין" : pr.toFixed(1)}"><b>${pr == null ? "—" : pr.toFixed(1)}</b><small>PR</small></span>` +
+        `<span aria-label="${d.wins} ניצחונות, ${d.losses} הפסדים"><b><bdi dir="ltr">${d.wins}–${d.losses}</bdi></b><small>מאזן</small></span>` +
+        `<span aria-label="${d.streak} ניצחונות ברצף"><b>${d.streak}</b><small>ברצף</small></span>`
       : "עוד אין משחקים. המספרים שלך יופיעו כאן אחרי המשחק הראשון";
   }
 

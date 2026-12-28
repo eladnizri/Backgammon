@@ -372,26 +372,30 @@ body::after {
 .hm-bar { display: block; height: 6px; margin: 10px 18px 0; border-radius: 9px; background: rgba(255, 255, 255, .12); overflow: hidden; }
 .hm-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--rk), var(--rk-hi)); }
 .hm-sub { display: block; margin-top: 5px; font-size: .8rem; color: #D7C3A2; }
-.hm-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(243, 210, 122, .22); }
-.hm-stats > span { display: flex; flex-direction: column; align-items: center; }
-.hm-stats b { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: .95; }
+.hm-stats { display: flex; justify-content: center; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(243, 210, 122, .22); }
+.hm-stats > span { display: inline-flex; align-items: baseline; gap: 5px; padding: 0 12px; }
+.hm-stats > span + span { border-inline-start: 1px solid rgba(243, 210, 122, .22); }
+.hm-stats b { font-family: var(--display); font-weight: 700; font-size: 1.45rem; line-height: 1; }
 .hm-stats small { font-size: .75rem; color: #D7C3A2; }
 .hm-stats.empty { display: block; font-size: .85rem; color: #D7C3A2; }
 
-/* הפעולות: שורה אחת בולטת ("שחק"), השאר שורות נייר */
-.hm-acts { display: grid; gap: 10px; }
-.hm-act { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 0; border-radius: 18px; cursor: pointer;
-  background: #FFFDF6; box-shadow: 0 4px 0 #CDBB9C; font: inherit; font-size: 1.05rem; font-weight: 800; color: #2E2117; text-align: start; }
-.hm-act:active { transform: translateY(2px); box-shadow: 0 2px 0 #CDBB9C; }
-.hm-act .ic { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #F1E6CF; font-size: 1.3rem; }
-.hm-act small { margin-inline-start: auto; max-width: 52%; font-size: .8rem; font-weight: 700; color: #6B5A48; text-align: end; line-height: 1.25; }
-.hm-act.main { min-height: 68px; padding: 14px; background: #2B1D14; color: #FFF6E3; box-shadow: 0 4px 0 #120B06; font-size: 1.25rem; }
-.hm-act.main:active { box-shadow: 0 2px 0 #120B06; }
-.hm-act.main .ic { background: linear-gradient(150deg, #F3D27A, #C9962E); }
-.hm-act.main small { color: #D7C3A2; }
-.hm-act .fab-badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
-  background: #2F8F5B; color: #FFFFFF; font-size: .72rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px #FFFDF6; }
-.hm-act .fab-badge[hidden] { display: none; }
+/* הפעולות: חיילים. "שחק" לבן וגדול, השאר כהים באותו גודל ובמרווחים שווים */
+.hm-acts { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; row-gap: 18px; padding: 4px 0 2px; }
+.hm-ck, #btn-daily.hm-ck, #btn-academy.hm-ck { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; aspect-ratio: 1;
+  padding: 0; border: 0; border-radius: 50%; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s, box-shadow .12s; }
+.hm-ck.play { grid-column: 1 / -1; width: min(38vw, 150px); background: var(--ck-cream); color: var(--ink); box-shadow: 0 7px 0 #C2AE88, 0 16px 24px rgba(40, 25, 10, .3); }
+.hm-ck.play b { font-family: var(--display); font-weight: 700; font-size: 2.7rem; line-height: .85; }
+.hm-ck.play small { font-size: .8rem; font-weight: 700; color: #6A5238; }
+.hm-ck.play:active { transform: translateY(4px); box-shadow: 0 3px 0 #C2AE88, 0 8px 14px rgba(40, 25, 10, .3); }
+.hm-ck.dk { width: min(26vw, 100px); background: var(--ck-dark); color: #F4E6CB; font-size: .9rem; font-weight: 800; line-height: 1.1;
+  box-shadow: 0 6px 0 #120B06, 0 12px 18px rgba(0, 0, 0, .3); }
+#btn-daily.hm-ck, #btn-academy.hm-ck { font-size: .9rem; font-weight: 800; line-height: 1.1; }
+.hm-ck.dk:active { transform: translateY(4px); box-shadow: 0 2px 0 #120B06, 0 6px 10px rgba(0, 0, 0, .3); }
+.hm-ck .i { font-size: 1.45rem; line-height: 1; }
+.hm-ck .vh, #btn-daily .vh { display: none; }
+.hm-ck .fab-badge { position: absolute; top: 2px; right: 2px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+  background: #2F8F5B; color: #FFFFFF; font-size: .74rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px #251810; }
+.hm-ck .fab-badge[hidden] { display: none; }
 
 /* חזרה למשחק מקוון */
 .cafe-home .home-btn.resume { flex: none; width: 100%; margin: 0; background: #FFFDF6; justify-content: flex-start;
@@ -411,10 +415,13 @@ body::after {
   .hm-av { width: 76px; height: 76px; }
   .hm-av .who-av, .hm-av .who-av.drawn { font-size: 38px; }
   .hm-name { margin-top: 4px; font-size: 2.1rem; }
-  .hm-act { min-height: 56px; padding: 8px 12px; }
-  .hm-act.main { min-height: 60px; padding: 10px 12px; }
+  .hm-acts { row-gap: 12px; }
+  .hm-ck.play { width: 118px; }
+  .hm-ck.play b { font-size: 2.2rem; }
+  .hm-ck.dk, #btn-daily.hm-ck, #btn-academy.hm-ck { width: 84px; font-size: .82rem; }
+  .hm-ck .i { font-size: 1.2rem; }
 }
-@media (prefers-reduced-motion: reduce) { .hm-card:active, .hm-act:active, .hm-swap:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hm-card:active, .hm-ck:active, .hm-swap:active { transform: none; } }
 
 /* ==========================================================================
    מסכי משנה — לוחית עץ חרוטה בראש המסך
