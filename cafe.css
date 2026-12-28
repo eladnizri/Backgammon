@@ -2311,6 +2311,7 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
    לבד על במה כהה עם קרניים. duel — מול חבר או בהפסד: המסך מחולק באלכסון,
    המנצח למעלה מואר, המפסיד למטה בצל, והמאזן כחייל על קו החלוקה. */
 #modal-backdrop.end { padding: 0; background: inherit; background-color: #DBD1C0; backdrop-filter: none; -webkit-backdrop-filter: none; align-items: stretch; }
+#modal-backdrop.end.duel { background: linear-gradient(180deg, #1A110A, #22160C 60%); }
 #modal-backdrop.end.solo { background: radial-gradient(70% 42% at 50% 24%, color-mix(in srgb, var(--sp-hi, #C9CED8) 42%, #3A2716), #22160C 72%); }
 #modal-backdrop.end #modal {
   max-width: 480px; width: 100%; height: 100%; max-height: none; margin: 0 auto;
@@ -2347,7 +2348,7 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .sp-hero.draw .sp-ring { box-shadow: none; }
 
 /* duel: מסך מחולק באלכסון */
-.sp-stage { position: relative; flex: none; margin: 0 -16px; background: linear-gradient(180deg, #2A1D13, #1A110A); box-shadow: 0 10px 24px rgba(40, 25, 10, .25); }
+.sp-stage { position: relative; flex: none; margin: 0 -16px; background: linear-gradient(180deg, #2A1D13, #1A110A); }
 .sp-top { position: relative; z-index: 1; text-align: center; padding: calc(env(safe-area-inset-top) + 30px) 16px 54px; overflow: hidden;
   background: radial-gradient(70% 72% at 50% 40%, color-mix(in srgb, var(--sp-hi) 48%, #22160C), #1C120A);
   clip-path: polygon(0 0, 100% 0, 100% 84%, 0 100%); }
@@ -2379,11 +2380,11 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .sp-chip.neg > b, #modal .sp-chip .rk-gain.neg .rk-num { color: #A8452A; }
 #modal .sp-chip .rk-gain { margin: 0; }
 #modal .sp-chip .rk-burst { top: 40%; }
-.solo .sp-chip { background: rgba(255, 246, 227, .08); color: #FFF6E3; box-shadow: inset 0 0 0 1px rgba(255, 246, 227, .16); }
-.solo .sp-chip > small, #modal-backdrop.solo .sp-chip .rk-gain small { color: #D7C3A2; }
-.solo .sp-chip.pos > b, #modal-backdrop.solo .sp-chip .rk-gain.pos .rk-num { color: #8FE0A8; }
-.solo .sp-chip.neg > b, #modal-backdrop.solo .sp-chip .rk-gain.neg .rk-num { color: #FF9B7E; }
-#modal-backdrop.solo .sp-chip .rk-num { color: #FFF6E3; }
+#modal-backdrop.end .sp-chip { background: rgba(255, 246, 227, .08); color: #FFF6E3; box-shadow: inset 0 0 0 1px rgba(255, 246, 227, .16); }
+#modal-backdrop.end .sp-chip > small, #modal-backdrop.end .sp-chip .rk-gain small { color: #D7C3A2; }
+#modal-backdrop.end .sp-chip.pos > b, #modal-backdrop.end .sp-chip .rk-gain.pos .rk-num { color: #8FE0A8; }
+#modal-backdrop.end .sp-chip.neg > b, #modal-backdrop.end .sp-chip .rk-gain.neg .rk-num { color: #FF9B7E; }
+#modal-backdrop.end .sp-chip .rk-num { color: #FFF6E3; }
 
 /* הדרגה: לוחית כמו בבית ופס */
 .sp-rk { --rk: #8E97A8; --rk-hi: #C9CED8; flex: none; }
@@ -2399,16 +2400,16 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 #modal .sp-rk .rk-ttl span, #modal .sp-rk .rk-info { display: none; }
 #modal .sp-rk .rk-bar { height: 8px; max-width: 300px; margin: 10px auto 0; background: rgba(62, 39, 21, .14); }
 #modal .sp-rk .rk-bar i { background: linear-gradient(90deg, var(--rk), var(--rk-hi)); }
-#modal-backdrop.solo .sp-rk .rk-bar { background: rgba(255, 255, 255, .12); }
-#modal-backdrop.solo .sp-rk .rk-bar i { box-shadow: 0 0 10px var(--rk-hi); }
-#modal-backdrop.solo .sp-rk .rk-banner, #modal-backdrop.solo .sp-rk .rk-banner.up { color: #F3D27A; }
-#modal-backdrop.solo .sp-rk .rk-note, #modal-backdrop.solo .sp-rk .rk-next, #modal-backdrop.solo .sp-rk .rk-skip, #modal-backdrop.solo .sp-rk .rk-pending p { color: #D7C3A2; }
-#modal-backdrop.solo .sp-rk .rk-unlock { background: rgba(241, 221, 186, .08); color: #F4E6CB; box-shadow: inset 0 0 0 1px rgba(241, 221, 186, .16); }
-#modal-backdrop.solo .sp-rk .rk-unlock li { background: rgba(241, 221, 186, .14); color: #FFF6E3; }
-#modal-backdrop.solo .sp-rk .rk-dots i { background: rgba(255, 255, 255, .14); }
-#modal-backdrop.solo .sp-rk .rk-dots i.on { background: var(--rk-hi); }
+#modal-backdrop.end .sp-rk .rk-bar { background: rgba(255, 255, 255, .12); }
+#modal-backdrop.end .sp-rk .rk-bar i { box-shadow: 0 0 10px var(--rk-hi); }
+#modal-backdrop.end .sp-rk .rk-banner, #modal-backdrop.end .sp-rk .rk-banner.up { color: #F3D27A; }
+#modal-backdrop.end .sp-rk .rk-note, #modal-backdrop.end .sp-rk .rk-next, #modal-backdrop.end .sp-rk .rk-skip, #modal-backdrop.end .sp-rk .rk-pending p { color: #D7C3A2; }
+#modal-backdrop.end .sp-rk .rk-unlock { background: rgba(241, 221, 186, .08); color: #F4E6CB; box-shadow: inset 0 0 0 1px rgba(241, 221, 186, .16); }
+#modal-backdrop.end .sp-rk .rk-unlock li { background: rgba(241, 221, 186, .14); color: #FFF6E3; }
+#modal-backdrop.end .sp-rk .rk-dots i { background: rgba(255, 255, 255, .14); }
+#modal-backdrop.end .sp-rk .rk-dots i.on { background: var(--rk-hi); }
 #modal-backdrop.end .match-board { flex: none; margin: 0; }
-#modal-backdrop.solo .match-board { background: rgba(255, 246, 227, .08); color: #FFF6E3; box-shadow: none; }
+#modal-backdrop.end .match-board { background: rgba(255, 246, 227, .08); color: #FFF6E3; box-shadow: none; }
 
 /* הקישורים: גלולות לבנות כמו "החלף שחקן" */
 .end-links { flex: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
@@ -2417,7 +2418,7 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .end-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 #CDBB9C; }
 #m-more::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2.4px 2.4px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
 #m-more.on::after { transform: translateY(2px) rotate(-135deg); }
-.solo .end-pill { background: rgba(255, 246, 227, .1); color: #F4E6CB; box-shadow: none; }
+#modal-backdrop.end .end-pill { background: rgba(255, 246, 227, .1); color: #F4E6CB; box-shadow: none; }
 .end-more { flex: none; padding: 6px 16px 14px; border-radius: 18px; text-align: center; background: var(--paper);
   background-image: radial-gradient(rgba(62, 39, 21, .035) 1px, transparent 1.3px); background-size: 5px 5px;
   box-shadow: 0 3px 0 #CDBB9C, 0 8px 16px rgba(70, 40, 10, .15); }
@@ -2429,7 +2430,7 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .end-acts { position: sticky; bottom: 0; z-index: 2; flex: none; margin: auto -16px 0; display: flex; justify-content: center; align-items: center; gap: 20px;
   padding: 16px 16px calc(env(safe-area-inset-bottom) + 14px);
   background: linear-gradient(180deg, rgba(219, 209, 192, 0), #DBD1C0 26%); }
-#modal-backdrop.solo .end-acts { background: linear-gradient(180deg, rgba(34, 22, 12, 0), #22160C 30%); }
+#modal-backdrop.end .end-acts { background: linear-gradient(180deg, rgba(34, 22, 12, 0), #22160C 30%); }
 .end-ck { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; padding: 6px; border: 0; border-radius: 50%; font: inherit; cursor: pointer;
   text-align: center; -webkit-tap-highlight-color: transparent; transition: transform .12s, box-shadow .12s; }
 .end-ck.main { width: 116px; background: var(--ck-cream); color: var(--ink); font-family: var(--display); font-weight: 700; font-size: 1.85rem; line-height: .9;
@@ -2438,9 +2439,9 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .end-ck.main.waiting { font-family: inherit; font-size: .8rem; font-weight: 800; line-height: 1.2; }
 .end-ck.dk { width: 80px; background: var(--ck-dark); color: #F4E6CB; font-size: .9rem; font-weight: 800; box-shadow: 0 6px 0 #120B06, 0 12px 18px rgba(0, 0, 0, .3); }
 .end-ck.dk:active { transform: translateY(4px); box-shadow: 0 2px 0 #120B06, 0 6px 10px rgba(0, 0, 0, .3); }
-#modal-backdrop.solo .end-ck.dk { box-shadow: 0 0 0 2px rgba(241, 221, 186, .3), 0 6px 0 #0A0603, 0 12px 18px rgba(0, 0, 0, .4); }
+#modal-backdrop.end .end-ck.dk { box-shadow: 0 0 0 2px rgba(241, 221, 186, .3), 0 6px 0 #0A0603, 0 12px 18px rgba(0, 0, 0, .4); }
 #modal-backdrop.end #m-note { margin: -6px 0 10px; }
-#modal-backdrop.solo #m-note { color: #D7C3A2; }
+#modal-backdrop.end #m-note { color: #D7C3A2; }
 #modal-backdrop.end .rq-banner, #modal-backdrop.end .push-ask { flex: none; margin: 0; }
 @media (max-height: 700px) {
   #modal .sp-title { font-size: 3.2rem; }
