@@ -3331,12 +3331,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const st = rankSt();
     const placed = st.placed;
     setRankVars($("#rank-chip"), st);
-    $("#rc-badge").innerHTML = rankBadge(st.d, 24, !placed);
+    $("#rc-badge").innerHTML = rankBadge(st.d, 40, !placed);
     $("#rc-name").textContent = placed ? Rank.divName(st.d) : "טרם דורגת";
     $("#rc-fill").style.width = (placed ? st.pts : st.pl.length / Rank.cfg.placementGames * 100) + "%";
     const top = placed && st.d >= Rank.top();
     $("#rc-sub").textContent = !placed ? `משחקי היכרות ${st.pl.length}/${Rank.cfg.placementGames}`
-      : top ? "הדרגה הגבוהה" : `עוד ${Math.max(0, 100 - st.pts)} ל${Rank.divName(st.d + 1)}`;
+      : top ? "הדרגה הגבוהה" : `${st.pts}/100 נקודות · עוד ${Math.max(0, 100 - st.pts)} ל${Rank.divName(st.d + 1)}`;
     $("#rank-chip").setAttribute("aria-label", `הדרגה שלי: ${$("#rc-name").textContent}, ${$("#rc-sub").textContent}. פתח את מסך הדרגות`);
   }
 
