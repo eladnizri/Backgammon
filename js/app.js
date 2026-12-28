@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.114";
+const APP_VERSION = "1.0.115";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -279,13 +279,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         } catch (_) {}
         /* הסימון נשמר עד שהשחקן בוחר שם — כך גם טעינה מחדש של הדף
            (למשל כשה-SW נכנס לפעולה בביקור הראשון) מחזירה למסך הפתיחה */
-        /* מי שהגיע מקישור של חבר (משחק, הזמנה או הוספה) עובר במסך
-           השם — החבר יראה את השם הזה. כל השאר נכנסים ישר לבית ומשחקים
-           מול המחשב; את השם נבקש רק לפני משחק מול חבר */
-        if (/[?&](join|invite|f)=/.test(location.search)) this.d = { active: first.id, list: [first], pendingWelcome: true };
-        else { first.needsName = true; this.d = { active: first.id, list: [first] }; }
+        /* כל כניסה ראשונה עוברת במסך השם */
+        this.d = { active: first.id, list: [first], pendingWelcome: true };
         this.save();
       }
+      /* מי שנכנס בגרסאות 1.0.102–1.0.114 שיחק בלי לבחור שם (או נשאר
+         "שחקן"): גם הוא יבחר שם בפתיחה הבאה */
+      const act = this.d.list.find(p => p.id === this.d.active) || this.d.list[0];
+      if (act.needsName || act.name === "שחקן") this.d.pendingWelcome = true;
       if (this.d.pendingWelcome) this.isNew = true;
       /* השלמת שדות חסרים אחרי שדרוג גרסה */
       for (const p of this.d.list) p.stats = Object.assign(Stats.blank(), p.stats || {});
@@ -5814,7 +5815,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   let openInvite = null;       // ההזמנה שמוצגת עכשיו בחלון
 
   function socialBoot() {
-    if (!Social.ready()) return;
+    if (!Social.ready() || needsName()) return;   // בלי שם לא נרשמים בשרת
     Social.start(Profiles.active(), () => Profiles.save()).then(me => {
       if (!me) return;
       if (pendingFriend) addFriendFromLink();
@@ -7226,8 +7227,13 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   let welcomeAvatar = DRAWN[0].id;
 
   function buildWelcome() {
-    $("#av-picker").innerHTML = DRAWN.filter(a => Rank.rewardDiv("avatar", a.id) < 0).map((a, i) =>
-      `<button class="av-opt drawn${i === 0 ? " on" : ""}" data-av="${a.id}" aria-label="${a.name}">${avatarHtml(a.id)}</button>`).join("");
+    /* שחקן ותיק שמשלים שם שומר על הדמות שכבר בחר */
+    const cur = Profiles.active().avatar;
+    const opts = DRAWN.filter(a => Rank.rewardDiv("avatar", a.id) < 0);
+    if (cur) welcomeAvatar = cur;
+    const on = opts.some(a => a.id === welcomeAvatar) ? welcomeAvatar : opts[0].id;
+    $("#av-picker").innerHTML = opts.map(a =>
+      `<button class="av-opt drawn${a.id === on ? " on" : ""}" data-av="${a.id}" aria-label="${a.name}">${avatarHtml(a.id)}</button>`).join("");
   }
 
   $("#av-picker").onclick = e => {
@@ -7267,7 +7273,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* שם רק כשצריך: לפני משחק מול חבר. מחזיר true אם צריך לחכות לשם */
   let afterName = null;
-  const needsName = () => !!Profiles.active().needsName;
+  const needsName = () => !!Profiles.active().needsName || !!Profiles.isNew;
   function askNameThen(next) {
     if (!needsName()) return false;
     afterName = next;
