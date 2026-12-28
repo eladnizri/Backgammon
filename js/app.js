@@ -3110,7 +3110,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         else if (res.event === "cap") Analytics.track("rank_cap", { level: g.level });
       }
     }
-    if (res.ranked && !res.pending) res.unlocks = grantUnlocks(peak0);
+    if (res.ranked && !res.pending) { res.unlocks = grantUnlocks(peak0); queueCele(res); }
     Profiles.save();
     publishRank();
     res.level = g.level;
@@ -3141,7 +3141,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (r.status === "ok") {
       const peak0 = Rank.peakOf(st);
       res = Rank.commit(st, r.game, typeof r.opp_pr === "number" ? { oppPr: r.opp_pr } : null);
-      if (res && res.ranked) res.unlocks = grantUnlocks(peak0);
+      if (res && res.ranked) { res.unlocks = grantUnlocks(peak0); queueCele(res); }
       if (res && res.ranked) {
         Analytics.track("rank_verified", { total: res.total });
         if (res.event === "placed") Analytics.track("rank_placed", { d: res.after.d });
@@ -3168,7 +3168,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       }
     }
     if (res.ranked) snack(`המשחק מול ${pe.oppName || "חבר"} אושר · ${res.total > 0 ? "+" : ""}${res.total} לדירוג${res.unlocks ? ` · פרס חדש: ${res.unlocks.map(x => rewardName(x.t, x.id)).join(", ")}` : ""}`, 5000);
-    if (document.body.dataset.screen === "home") renderRankChip();
+    if (document.body.dataset.screen === "home") { renderRankChip(); setTimeout(maybeCele, 300); }
     return res;
   }
 
@@ -3289,30 +3289,25 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         : `הגעת לתקרה של ${LEVEL_NAME[lvl]}.`} כדי לעלות ל${Rank.divName(d + 1)}, שחק ב${LEVEL_NAME[nextLvl]}</p>`;
       action = `<button class="pill-btn wide gold rk-go" id="m-rk-next" data-level="${nextLvl}">שחק ב${LEVEL_NAME[nextLvl]}</button>`;
     }
-    const LBL = { pr: p => `${num("PR " + p.pr)} מול יעד ${num(p.target)}${p.mult > 1 ? ` · משחק ארוך ${num("×" + p.mult)}` : ""}`,
-      win: p => p.diff > 0 ? "ניצחון על חבר מדורג מעליך" : p.diff < 0 ? "ניצחון על חבר מדורג מתחתיך" : "ניצחון",
-      "win-void": () => "בלי בונוס ניצחון — היריב שיחק חלש מדי", gammon: () => "מארס", backgammon: () => "מארס טורקי",
-      "new-friend": () => "חבר חדש השבוע" };
-    const MLT = { cpu: "מול המחשב", "near-cap": "קרוב לתקרת הרמה" };
-    const chips = (res.parts || []).map(p => `<li><span>${LBL[p.k](p)}</span><b>${p.k === "win-void" ? "—" : signed(p.v)}</b></li>`)
-      .concat((res.mults || []).map(m => `<li class="mult"><span>${MLT[m.k]}</span><b>${num("×" + (m.x === 0.5 ? "½" : m.x))}</b></li>`)).join("");
-    const before = res.before.placed && res.before.d === d ? res.before.pts : 0;
+    /* רק כמה נקודות עלו (או ירדו) — בלי הפירוט של למה. המספר נספר למעלה והפס מתמלא */
+    const up = res.before.placed && res.before.d < d;      // עלה דרגה במשחק הזה: הפס מתמלא עד הסוף ומתחיל מחדש
+    const from = up ? res.before.pts : res.before.placed && res.before.d === d ? res.before.pts : 0;
     const top = d >= Rank.top();
     const full = res.cap != null && d >= res.cap && res.after.pts >= 100 && !top;
-    const goodLoss = !Game.lastResult.won && res.total > 0;
     const shieldTxt = res.shield > 0 && res.event !== "shield" ? `<p class="rk-note">מגן ירידה: עוד ${num(res.shield)} ${res.shield === 1 ? "משחק" : "משחקים"}</p>` : "";
+    const v = res.total || 0, abs = Math.abs(v);
+    const gain = res.event === "placed" ? "" : `<div class="rk-gain ${v > 0 ? "pos" : v < 0 ? "neg" : ""}" data-v="${v}" role="img"
+        aria-label="${v > 0 ? `עלו ${abs}` : v < 0 ? `ירדו ${abs}` : "בלי שינוי"} נקודות דירוג">
+        <span class="rk-burst" aria-hidden="true">${Array.from({ length: 12 }, (_, k) => `<i style="--a:${k * 30}deg"></i>`).join("")}</span>
+        <b class="rk-num" aria-hidden="true">${signed(Fx.ok() ? 0 : v)}</b><small aria-hidden="true">נקודות דירוג</small></div>`;
     return `<div class="rk-end${res.event === "up" || res.event === "rank-up" || res.event === "placed" ? " lvl-up" : ""}">
+        ${gain}
         <div class="rk-head">${rankBadge(d, 44)}<div class="rk-ttl"><b>${name}</b>
-          <span>${num("PR " + res.gamePr)} במשחק הזה</span><span>${num("PR " + res.rolling)} מתגלגל</span></div>
-          ${res.event === "placed" ? "" : `<span class="rk-delta ${res.total > 0 ? "pos" : res.total < 0 ? "neg" : ""}">${signed(res.total)}<small>דירוג</small></span>`}</div>
-        ${banner}
-        ${goodLoss ? `<p class="rk-note good">שיחקת טוב — הדירוג עלה גם בלי ניצחון</p>` : ""}
+          <span>${top ? "הדרגה הגבוהה ביותר" : full ? "הפס מלא — הנקודות שמורות לרמה הבאה" : `${num(res.after.pts + "/100")} · עוד ${num(Math.max(0, 100 - res.after.pts))} ל${Rank.divName(d + 1)}`}</span></div></div>
         <div class="rk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${res.after.pts}" aria-label="התקדמות בדרגה">
-          <i style="width:${before}%" data-to="${res.after.pts}"></i></div>
-        <p class="rk-next">${top ? "הדרגה הגבוהה ביותר" : full ? "הפס מלא — הנקודות שמורות לרמה הבאה"
-          : `${Rank.progressText(rankSt())} · יעד ${num("PR " + Rank.target(d))}`}</p>
+          <i style="width:${from}%" data-to="${res.after.pts}" data-wrap="${up ? 1 : 0}"></i></div>
+        ${banner}
         ${shieldTxt}
-        ${chips ? `<ul class="rk-parts">${chips}</ul>` : ""}
         ${unlockHtml(res.unlocks)}
         ${action}
         ${res.event === "up" || res.event === "rank-up" || res.event === "placed" ? `<button class="pill-btn gold rk-share" data-rkshare>שתף את הדרגה</button>` : ""}
@@ -3327,8 +3322,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     el.style.setProperty("--rk", r ? r.color : "#8E97A8");
     el.style.setProperty("--rk-hi", r ? r.hi : "#C9CED8");
   }
-  function renderRankChip() {
-    const st = rankSt();
+  function renderRankChip(o) {
+    const st = o || rankSt();
     const placed = st.placed;
     setRankVars($("#hm-card"), st);
     $("#rc-badge").innerHTML = rankBadge(st.d, 40, !placed);
@@ -3338,6 +3333,104 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#rc-sub").textContent = !placed ? `משחקי היכרות ${st.pl.length}/${Rank.cfg.placementGames}`
       : top ? "הדרגה הגבוהה" : `${st.pts}/100 נקודות · עוד ${Math.max(0, 100 - st.pts)} ל${Rank.divName(st.d + 1)}`;
     $("#rank-chip").setAttribute("aria-label", `הדרגה שלי: ${$("#rc-name").textContent}, ${$("#rc-sub").textContent}. פתח את מסך הדרגות`);
+  }
+
+  /* ---------- חגיגת עלייה בדרגה, בחזרה למסך הבית ----------
+     נשמרת כשהמשחק מסתיים ומוצגת פעם אחת, כשמגיעים לבית.
+     ראנק חדש (כסף ← זהב, וגם הדירוג הראשון): הסמל הישן נסדק ונשבר, החדש עולה
+     עם קרני אור ועף אל הכרטיס. עלייה בתוך הראנק (זהב III ← זהב II): הפס בכרטיס
+     מתמלא, הלוחית מתהפכת לדרגה החדשה וקונפטי. הקשה מדלגת. */
+  const celeKey = () => "shesh-besh-cele-" + Profiles.active().id;
+  const celeGet = () => { try { return JSON.parse(localStorage.getItem(celeKey()) || "null"); } catch (_) { return null; } };
+  function queueCele(res) {
+    if (!res || !res.ranked || !["up", "rank-up", "placed"].includes(res.event) || !res.after) return;
+    const old = celeGet(), b = res.before || {};
+    const from = old ? old.from : b.placed ? b.d : -1;
+    const fromPts = old ? old.fromPts : b.placed ? b.pts : 0;
+    const to = res.after.d;
+    const tier = from < 0 || Rank.rankOf(from).rank.id !== Rank.rankOf(to).rank.id;
+    try { localStorage.setItem(celeKey(), JSON.stringify({ from, fromPts, to, tier })); } catch (_) {}
+  }
+  let celeBusy = false;
+  function maybeCele() {
+    if (celeBusy || document.body.dataset.screen !== "home") return;
+    if (!$("#modal-backdrop").hidden || document.querySelector(".sheet-backdrop:not([hidden])")) return;
+    const c = celeGet();
+    if (!c) return;
+    try { localStorage.removeItem(celeKey()); } catch (_) {}
+    const st = rankSt();
+    if (!st.placed || !Number.isInteger(c.to) || st.d !== c.to) return;   // בינתיים הדרגה השתנתה — לא חוגגים דבר שכבר לא נכון
+    celeBusy = true;
+    const done = () => { celeBusy = false; renderRankChip(); maybeShowUpdate(); };
+    (c.tier ? celeTier : celeDiv)(c, done);
+  }
+
+  /* עלייה בתוך הראנק: הכל קורה על הכרטיס עצמו */
+  function celeDiv(c, done) {
+    if (!Fx.ok()) return done();
+    const btn = $("#rank-chip"), fill = $("#rc-fill"), st = rankSt(), r = Rank.rankOf(c.to).rank;
+    const T = [];
+    const setW = (w, anim) => { fill.style.transition = anim ? "width .75s cubic-bezier(.35,.1,.25,1)" : "none"; fill.style.width = w + "%"; };
+    renderRankChip({ placed: true, d: c.from, pts: c.fromPts, pl: [] });
+    setW(c.fromPts, false); void fill.offsetWidth;
+    T.push(setTimeout(() => { btn.classList.add("rk-charge"); setW(100, true); }, 350));
+    T.push(setTimeout(() => { btn.classList.add("rk-flip"); Sfx.win(); buzz([20, 40, 30]); }, 1200));
+    T.push(setTimeout(() => {
+      renderRankChip();
+      setW(0, false); void fill.offsetWidth; setW(st.pts, true);
+      Fx.confetti(90, 1300, [r.color, r.hi, "#FFF8EC", "#F2C94C"]);
+    }, 1460));
+    T.push(setTimeout(() => { btn.classList.remove("rk-charge", "rk-flip"); fill.style.transition = ""; done(); }, 2500));
+  }
+
+  /* ראנק חדש: מסך מלא קצר */
+  function celeTier(c, done) {
+    const to = c.to, r = Rank.rankOf(to).rank, still = !Fx.ok();
+    const ov = document.createElement("div");
+    ov.className = "rku" + (still ? " still" : "");
+    ov.style.setProperty("--rk", r.color); ov.style.setProperty("--rk-hi", r.hi);
+    ov.setAttribute("role", "dialog");
+    const title = c.from < 0 ? "קיבלת דרגה!" : `עלית ל${r.name}!`;
+    ov.setAttribute("aria-label", `${title} ${Rank.divName(to)}`);
+    const oldB = c.from < 0 ? rankBadge(0, 120, true) : rankBadge(c.from, 120);
+    ov.innerHTML = `<div class="rku-rays" aria-hidden="true"></div><div class="rku-glow" aria-hidden="true"></div>
+      <div class="rku-old" aria-hidden="true"><span class="a">${oldB}</span><span class="b">${oldB}</span></div>
+      <div class="rku-new" aria-hidden="true"><span class="in">${rankBadge(to, 150)}</span></div>
+      <div class="rku-txt"><b>${title}</b><span>${escapeHtml(Rank.divName(to))}</span></div>
+      <small class="rku-skip">הקש להמשך</small>`;
+    document.body.appendChild(ov);
+    const T = [];
+    let ended = false;
+    const land = () => {
+      const plate = $("#rank-chip");
+      plate.classList.remove("rk-land"); void plate.offsetWidth; plate.classList.add("rk-land");
+      setTimeout(() => plate.classList.remove("rk-land"), 900);
+    };
+    const end = () => {
+      if (ended) return; ended = true;
+      T.forEach(clearTimeout);
+      ov.classList.add("out");
+      setTimeout(() => ov.remove(), 260);
+      land(); done();
+    };
+    ov.addEventListener("click", end);
+    if (still) { T.push(setTimeout(end, 2600)); return; }
+    requestAnimationFrame(() => ov.classList.add("s0"));                       // הסמל הישן מופיע ורועד
+    T.push(setTimeout(() => { ov.classList.add("s1"); buzz(30); }, 950));     // נסדק ונשבר
+    T.push(setTimeout(() => {                                                 // החדש עולה
+      ov.classList.add("s2"); Sfx.bigWin(); buzz([25, 50, 35, 60, 25]);
+      Fx.confetti(180, 1800, [r.color, r.hi, "#FFF8EC", "#F2C94C"]);
+    }, 1100));
+    T.push(setTimeout(() => {                                                 // עף אל הכרטיס
+      const nb = ov.querySelector(".rku-new"), tg = $("#rc-badge");
+      const a = nb.getBoundingClientRect(), b = tg.getBoundingClientRect();
+      if (b.width) {
+        const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+        nb.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${(b.width / a.width).toFixed(3)})`;
+      }
+      ov.classList.add("s3");
+    }, 3500));
+    T.push(setTimeout(() => { Sfx.place(); end(); }, 4100));
   }
 
   function renderLevelRanks() {
@@ -3521,8 +3614,39 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   function bindRankEnd() {
+    /* המספר נספר מ-0, ואז קופץ (עלייה: ניצוצות; ירידה: רעד קטן). עלייה בדרגה — הפס
+       מתמלא עד הסוף, מהבהב ומתחיל מחדש מהנקודות שנשארו */
+    const g = document.querySelector("#modal .rk-gain");
+    if (g) {
+      const v = +g.dataset.v || 0, el = g.querySelector(".rk-num");
+      if (!Fx.ok() || !v) { el.innerHTML = signed(v); g.classList.add("done"); }
+      else {
+        const t0 = performance.now() + 350, dur = Math.min(1100, 450 + Math.abs(v) * 30);
+        const step = now => {
+          const k = Math.min(1, Math.max(0, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
+          if (!el.isConnected) return;
+          el.innerHTML = signed(Math.round(v * e));
+          if (k < 1) requestAnimationFrame(step);
+          else { g.classList.add("done"); if (v > 0) { Sfx.place(); buzz(18); } }
+        };
+        requestAnimationFrame(step);
+      }
+    }
     const bar = document.querySelector("#modal .rk-bar i");
-    if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + "%"; }));
+    if (bar) {
+      const to = bar.dataset.to + "%";
+      if (!Fx.ok()) bar.style.width = to;
+      else if (bar.dataset.wrap === "1") requestAnimationFrame(() => requestAnimationFrame(() => {
+        bar.style.width = "100%";
+        setTimeout(() => {
+          if (!bar.isConnected) return;
+          bar.parentNode.classList.add("flash");
+          bar.style.transition = "none"; bar.style.width = "0%"; void bar.offsetWidth;
+          bar.style.transition = ""; bar.style.width = to;
+        }, 1250);
+      }));
+      else requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = to; }));
+    }
     document.querySelectorAll("#modal [data-ranks]").forEach(b => b.onclick = () => {
       Analytics.track("ranks_open", { from: "end" });
       hideModal(); showScreen("ranks");
@@ -6665,7 +6789,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   let pendingUpdate = null;
   function maybeShowUpdate() {
     if (pendingUpdate && document.body.dataset.screen === "home") setTimeout(() => {
-      if (pendingUpdate && document.body.dataset.screen === "home") pendingUpdate();
+      if (pendingUpdate && document.body.dataset.screen === "home" && !celeBusy) pendingUpdate();
     }, 1200);
   }
 
@@ -6679,7 +6803,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     syncThemeColor();
     Social.setStatus(name === "game" ? "playing" : "idle");
     if (name === "friends") { renderSocial(); renderFriends(); }
-    if (name === "home") { maybeShowUpdate(); renderFriendsBtn(); renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
+    if (name === "home") { setTimeout(maybeCele, 450); maybeShowUpdate(); renderFriendsBtn(); renderHomeQuick(); renderDailyBtn(); renderAcademyBtn(); renderResumeBtn(); markHomeScroll(); }
     if (name === "stats") renderStatsScreen();
     if (name === "ranks") renderRanksScreen();
     if (name === "game") fitBoard();
@@ -7888,7 +8012,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   window.__bg = {
     Game, GEO, Stats, Profiles, Analytics, Sfx, Fx, Rival, Vs, openRivalCard, updateGammonStrip, netClean, cleanName, netSend: m => netSend(m), render, newGame, playerRoll, aiTurn, endPlayerTurn,
     updateButtons, gameOver, showStatsModal, showGameOverModal, rankSt, rankEndHtml, shareRank, rankGameTest: o => rankGame(o), avatarHtml, openAvatarPicker, setBoardTheme, showScreen, startGame, fitBoard,
-    startTimer, stopTimer, resign, requestRematch, renderOppRank,
+    startTimer, stopTimer, resign, requestRematch, renderOppRank, queueCele, maybeCele,
     enterReplay, exitReplay, replayGoto, drawSummaryCard, shareSummary, setBoardTheme,
     Tutorial, TUT_STEPS, CoachOnboard, COACH_STEPS, performSwap, showDoubleChooser,
     offerDraw, drawEnd, showDrawOfferModal,
