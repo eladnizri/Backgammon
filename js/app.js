@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.115";
+const APP_VERSION = "1.0.116";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -2884,20 +2884,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (el) el.outerHTML = coachCompareHtml();
   }
 
-  function matchBoardHtml(r) {
-    const m = r.match;
-    if (!m) return "";
-    const done = m.my >= m.len || m.their >= m.len;
-    return `<div class="match-board${done ? " done" : ""}">
-        <span class="mb-cap">${done ? (m.my >= m.len ? "ניצחת במשחקון! 🏆" : `${escapeHtml(Game.oppName)} ניצח במשחקון`) : `משחק עד ${m.len}`}</span>
-        <div class="mb-row">
-          <span class="mb-side${m.my > m.their ? " lead" : ""}"><b>${m.my}</b><small>${escapeHtml(Profiles.active().name)}</small></span>
-          <span class="mb-dash">–</span>
-          <span class="mb-side${m.their > m.my ? " lead" : ""}"><b>${m.their}</b><small>${escapeHtml(Game.oppName)}</small></span>
-        </div>
-      </div>`;
-  }
-
   /* ---------- ראנקים ----------
      המנוע ב-js/rank.js. כאן: חיבור למשחק, שמירה בפרופיל ותצוגה בסיום. */
   function newGid() {
@@ -3690,7 +3676,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
        שלך לבד על הבמה; מול חבר או בהפסד — המסך מחולק באלכסון, המנצח למעלה מואר
        והמפסיד למטה בצל. רק העיקר גלוי; כל השאר ב"פירוט המשחק" */
     const sum = r.sum || {};
-    const ptsN = !r.draw && r.points ? r.points : 0;
     const homeTxt = r.online ? "ללובי" : "לבית";
     const me = Profiles.active(), look = myLook(), st = rankSt();
     const GREY = { color: "#8E97A8", hi: "#C9CED8" }, CPU_C = { color: "#5B6CC4", hi: "#A9B4F0" };
@@ -3707,20 +3692,25 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const lit = c => `--sp:${c.color};--sp-hi:${c.hi}`;
     /* החייל על קו החלוקה: המאזן מול החבר, תוצאת המשחקון, או הנקודות של המשחק */
     const top = r.won || r.draw ? mine : theirs, bot = top === mine ? theirs : mine;
-    let ck = "", ptsInCk = false;
+    let ck = "";
     if (duel) {
       const pair = (a, b, cap) => `<b aria-hidden="true">${a}</b><i></i><b aria-hidden="true">${b}</b><small aria-label="${cap}: ${top.name} ${a}, ${bot.name} ${b}">${cap}</small>`;
       if (comp) { const a = r.rv.after, mp = a.pf, tp = a.pa; ck = top === mine ? pair(mp, tp, "מאזן") : pair(tp, mp, "מאזן"); }
       else if (r.match) ck = top === mine ? pair(r.match.my, r.match.their, "משחקון") : pair(r.match.their, r.match.my, "משחקון");
-      else if (ptsN) { ptsInCk = true; ck = `<b class="one">${signed(r.won ? ptsN : -ptsN)}</b><small>${ptsN === 1 ? "נקודה" : "נקודות"}</small>`; }
     }
     const gain = rankGainHtml(r.rank);
+    /* משחק עם נקודות מצטברות: המאזן במשחקון במקום שווי המשחק. במשחק בודד אין
+       כרטיס. כשהמאזן כבר על החייל (חלוקה באלכסון בלי יריבות) — לא מכפילים */
+    const m = r.match;
+    const mDone = m && (m.my >= m.len || m.their >= m.len);
+    const scoreChip = m && !(duel && !comp) ? `<div class="sp-chip${mDone ? (m.my >= m.len ? " pos" : " neg") : ""}">
+        <b class="sp-score" aria-label="${m.my} שלך, ${m.their} ל${escapeHtml(opp)}"><span>${m.my}</span><i>–</i><span>${m.their}</span></b>
+        <small>${mDone ? (m.my >= m.len ? "ניצחת במשחקון" : "הפסדת במשחקון") : `${comp ? "משחקון" : "מאזן"} · עד ${m.len}`}</small></div>` : "";
     const chips = [
-      ptsN && !ptsInCk ? `<div class="sp-chip ${r.won ? "pos" : "neg"}"><b>${signed(r.won ? ptsN : -ptsN)}</b><small>${ptsN === 1 ? "נקודה" : "נקודות"}</small></div>` : "",
+      scoreChip,
       r.rank && r.rank.ranked && (gain || r.rank.pending) ? `<div class="sp-chip sp-gain" id="m-gain"${gain ? "" : " hidden"}>${gain}</div>` : "",
       sum.count ? `<div class="sp-chip"><b>${sum.avg}</b><small>${overallText(sum.avg)}</small></div>` : "",
     ].join("");
-    const showMatch = r.match && !(duel && !comp);
     const hero = duel ? `<div class="sp-stage">
           <div class="sp-top" style="${lit(top.c)}">
             <div class="sp-ring">${top.av}</div>
@@ -3742,7 +3732,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <p class="h2h-games" dir="ltr">${r.rec.w}–${r.rec.l} משחקים</p>`; })() : "";
     const moment = momentHtml(r, r.bt);
     showModal(`${hero}
-      ${showMatch ? matchBoardHtml(r) : ""}
       ${chips ? `<div class="sp-chips">${chips}</div>` : ""}
       <div class="sp-rk">${rankEndHtml(r.rank, true)}</div>
       ${r.online ? `<div id="m-rq" class="rq-banner" role="alert" hidden></div>` : ""}

@@ -2379,6 +2379,8 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 .sp-chip.pos > b, #modal .sp-chip .rk-gain.pos .rk-num { color: #2F6B4A; }
 .sp-chip.neg > b, #modal .sp-chip .rk-gain.neg .rk-num { color: #A8452A; }
 #modal .sp-chip .rk-gain { margin: 0; }
+.sp-chip > b.sp-score { display: inline-flex; direction: rtl; align-items: baseline; gap: .1em; }
+.sp-score i { font-style: normal; opacity: .55; }
 #modal .sp-chip .rk-burst { top: 40%; }
 #modal-backdrop.end .sp-chip { background: rgba(255, 246, 227, .08); color: #FFF6E3; box-shadow: inset 0 0 0 1px rgba(255, 246, 227, .16); }
 #modal-backdrop.end .sp-chip > small, #modal-backdrop.end .sp-chip .rk-gain small { color: #D7C3A2; }
