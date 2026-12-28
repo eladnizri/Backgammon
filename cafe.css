@@ -1012,7 +1012,7 @@ body[data-board="cafe"] .pnum { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 .acad-tut:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(40, 25, 10, .45); }
 .acad-tut-ic {
   flex: none; width: 44px; height: 44px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 1.3rem;
+  display: grid; place-items: center; font-size: 1.3rem; color: #3E2715;
   background: var(--ck-cream); box-shadow: 0 3px 0 #9C8660;
 }
 .acad-tut .obj-txt { align-items: flex-start; text-align: start; color: #F4E6CB; }
@@ -2459,3 +2459,8 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
   .end-acts { padding-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { #modal-backdrop.end #modal, #modal-backdrop.end.solo::before { animation: none; } }
+
+/* אייקוני קו (Lucide) במקום אימוג'י */
+svg.li { width: 1.1em; height: 1.1em; vertical-align: -0.17em; display: inline-block; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+svg.li.f { fill: #E2A72E; stroke: #E2A72E; }
+.fr-legend::before { content: ""; width: max(10px, 40%); aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23F6D36B' stroke='%23A8740F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z' /%3E %3Cpath d='M5 21h14' /%3E%3C/svg%3E") center / contain no-repeat; }

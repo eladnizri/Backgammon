@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.116";
+const APP_VERSION = "1.0.117";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -94,6 +94,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* מזהה תקין או אימוג'י, אחרת null — כך מזהה לא מוכר (גרסה חדשה יותר
      אצל החבר) או מחרוזת זדונית לא נכנסים לדף */
   const safeAv = v => (typeof v === "string" && (AV[v] || isEmojiAv(v))) ? v : null;
+  /* אייקוני קו (Lucide, ISC) — הסמלים עצמם בספרייט שבסוף index.html */
+  const ic = (n, c) => `<svg class="li${c ? " " + c : ""}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const starsHtml = n => ic("star", "f").repeat(n) + ic("star").repeat(3 - n);
+
   function avatarHtml(v, fallback = "🙂", bg) {
     const a = AV[v];
     if (a) return `<svg class="av-svg" viewBox="0 0 64 64" role="img" aria-label="${a.name}">${AV_BGS[bg] || `<circle cx="32" cy="32" r="32" fill="${a.bg}"/>`}${a.art}</svg>`;
@@ -1141,7 +1145,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function status(html) { statusEl.innerHTML = html; }
 
   function moveHtml(m) {
-    const hit = m.hit ? " ✕" : "";
+    const hit = m.hit ? " " + ic("x") : "";
     if (m.from === "bar") return `כניסה ל־${m.to + 1}${hit}`;
     if (m.to === "off") return `הורדה מ־${m.from + 1}`;
     return `<bdi dir="ltr">${m.from + 1}→${m.to + 1}</bdi>${hit}`;
@@ -1521,7 +1525,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (old) old.remove();
     const el = document.createElement("div");
     el.className = "swap-flash";
-    el.innerHTML = `<span class="swap-ico">🔄</span><span>מחליפים צדדים</span>`;
+    el.innerHTML = `<span class="swap-ico">${ic("refresh-cw")}</span><span>מחליפים צדדים</span>`;
     boardEl.appendChild(el);
     setTimeout(() => el.remove(), 1500);
   }
@@ -1542,7 +1546,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.phase = "auto";
     stopTimer(); updateButtons(); render(); renderDice(true);
     Sfx.roll();
-    status("יצא <b>1-2</b> — מחליפים צדדים! 🔄");
+    status("יצא <b>1-2</b> — מחליפים צדדים! " + ic("refresh-cw"));
     if (Game.mode === "online" && Game.net) {
       Game.net.seq++;
       netSend({ t: "swap", seq: Game.net.seq });
@@ -1602,7 +1606,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* בהעברה חופשית (5-6): כשכל החיילים בבית אפשר גם להוריד מהלוח */
   function relocateHint() {
     return allInHome(Game.view, Game.me)
-      ? "בחר חייל והעבר לכל מקום, או הוצא מהלוח 🎯"
+      ? "בחר חייל והעבר לכל מקום, או הוצא מהלוח " + ic("target")
       : "בחר חייל והעבר אותו לכל מקום";
   }
 
@@ -1775,7 +1779,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     /* דאבל טבעי → אני זורק שוב, במקום למסור את התור */
     if (extra) {
-      status("דאבל! תור נוסף 🎲");
+      status("דאבל! תור נוסף " + ic("dice-5"));
       setTimeout(() => { if (!stale(g)) playerRollPhase(); }, T.handoff);
       return;
     }
@@ -1974,7 +1978,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Game.phase = "ai";
     Game.dice = dice; Game.diceWho = -Game.me; Game.diceUsed = [];
     render(); renderDice(true); Sfx.roll();
-    status(`${Game.oppName} הוציא <b>1-2</b> — מחליף צדדים! 🔄`);
+    status(`${Game.oppName} הוציא <b>1-2</b> — מחליף צדדים! ${ic("refresh-cw")}`);
     await delay(T.aiThink + 600);
     if (stale(g)) return;
     Sfx.hit();
@@ -2412,7 +2416,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function showToast(r) {
     clearTimeout(Game.toastTimer);
     ratingEl.className = r.forced ? "g-forced" : r.grade.cls;
-    $("#rating-score").textContent = r.forced ? "✓" : r.score;
+    if (r.forced) $("#rating-score").innerHTML = ic("check"); else $("#rating-score").textContent = r.score;
     /* המחיר מוצג רק כשהייתה טעות — מהלך טוב מקבל ציון בלבד */
     const cost = !r.forced && r.probLoss > 0.005
       ? ` · עלה ${(r.probLoss * 100).toFixed(r.probLoss < 0.1 ? 1 : 0)}% סיכוי` : "";
@@ -2488,10 +2492,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   let snackTimer = null;
-  function snack(text, ms, where) {
+  function snack(text, ms, where, icon) {
     const el = $("#snack");
     if (!el) return;
     el.textContent = text;
+    if (icon) el.insertAdjacentHTML("afterbegin", ic(icon) + " ");
     el.classList.toggle("top", where === "top");
     el.hidden = false;
     requestAnimationFrame(() => el.classList.add("show"));
@@ -2567,7 +2572,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     badge.className = "score-ring " + r.grade.cls;
     badge.textContent = r.score;
     badge.setAttribute("aria-label", `ציון ${r.score} — ${r.grade.label}`);
-    $("#coach-title").textContent = isBest ? "המהלך המומלץ ✓" : "המהלך שבחרת";
+    $("#coach-title").innerHTML = isBest ? "המהלך המומלץ " + ic("check") : "המהלך שבחרת";
     $("#coach-desc").innerHTML = isBest
       ? movesHtml(r.bestMoves)
       : (r.myMoves && r.myMoves.length ? movesHtml(r.myMoves) : "אין מהלך");
@@ -2681,7 +2686,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function topMistakeHtml(sum) {
     const worst = sum.worst[0];
     if (!worst || worst.probLoss < 0.03) {
-      return `<p class="note clean-game">✓ בלי טעות יקרה במשחק הזה</p>`;
+      return `<p class="note clean-game">${ic("check")} בלי טעות יקרה במשחק הזה</p>`;
     }
     return `<div class="top-mistake ${worst.grade.cls}">
       <h3>הטעות היקרה ביותר</h3>
@@ -2719,7 +2724,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const errs = cubes.filter(c => c.error > 0.01)
       .sort((a, b) => b.error - a.error).slice(0, 3);
     if (!errs.length) {
-      return `<p class="note cube-clean">✓ ${cubes.length} החלטות קוביה — כולן נכונות</p>`;
+      return `<p class="note cube-clean">${ic("check")} ${cubes.length} החלטות קוביה — כולן נכונות</p>`;
     }
     return `<div class="worst cube-errs"><h3>החלטות קוביה</h3><ul>` + errs.map(c =>
       `<li class="${c.grade.cls}">תור ${c.turn} · ${c.grade.label} · עלות <span class="sc" dir="ltr">${c.error.toFixed(2)}</span> נק'<br>${c.explanation}</li>`
@@ -2863,7 +2868,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const worstTxt = (w, who) => w
       ? `<li><b>${who}</b>: תור ${w.turn}, <span dir="ltr">${w.dice[0]}-${w.dice[1]}</span> · ציון ${w.score}</li>` : "";
     const lead = theirs && mine.avg != null && theirs.avg != null
-      ? (mine.avg > theirs.avg ? "שיחקת טוב יותר 💪" : mine.avg < theirs.avg ? `${escapeHtml(Game.oppName)} שיחק טוב יותר` : "שיחקתם בדיוק באותה רמה")
+      ? (mine.avg > theirs.avg ? "שיחקת טוב יותר " + ic("biceps-flexed") : mine.avg < theirs.avg ? `${escapeHtml(Game.oppName)} שיחק טוב יותר` : "שיחקתם בדיוק באותה רמה")
       : "";
     const better = (a, b) => a != null && b != null && a > b ? " lead" : "";
     const ta = theirs ? theirs.avg : null;
@@ -2998,7 +3003,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         b.setAttribute("aria-disabled", locked ? "true" : "false");
         let l = b.querySelector(".lock-tag");
         if (locked && !l) { l = document.createElement("small"); l.className = "lock-tag"; b.appendChild(l); }
-        if (l) { l.hidden = !locked; l.textContent = locked ? "🔒 " + lockText(t, b.dataset.v) : ""; }
+        if (l) { l.hidden = !locked; l.innerHTML = locked ? ic("lock") + " " + lockText(t, b.dataset.v) : ""; }
       });
     }
     renderLookRows();
@@ -3012,24 +3017,24 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       ab.innerHTML = [["", "רגיל"], ...AVBG_IDS.map(b => [b, REWARD_NAME["avbg:" + b].replace("רקע ", "")])].map(([b, lbl]) => {
         const ok = !b || hasItem("avbg", b);
         return `<button data-v="${b}" class="${L.bg === b ? "on" : ""}${ok ? "" : " locked"}" aria-disabled="${!ok}">
-          <span class="avbg-sw drawn" aria-hidden="true">${avatarHtml(face, undefined, b)}</span>${lbl}${ok ? "" : `<small class="lock-tag">🔒 ${lockText("avbg", b)}</small>`}</button>`;
+          <span class="avbg-sw drawn" aria-hidden="true">${avatarHtml(face, undefined, b)}</span>${lbl}${ok ? "" : `<small class="lock-tag">${ic("lock")} ${lockText("avbg", b)}</small>`}</button>`;
       }).join("");
     }
     const curCk = document.body.dataset.checkers || "";
-    if (ck) ck.innerHTML = [`<button data-v="" class="${curCk ? "" : "on"}"><span class="ck-sw" aria-hidden="true">🎲</span>לפי הלוח</button>`].concat(CHECKER_IDS.map(c => {
+    if (ck) ck.innerHTML = [`<button data-v="" class="${curCk ? "" : "on"}"><span class="ck-sw" aria-hidden="true">${ic("dice-5")}</span>לפי הלוח</button>`].concat(CHECKER_IDS.map(c => {
       const ok = hasItem("checkers", c);
       return `<button data-v="${c}" class="${curCk === c ? "on" : ""}${ok ? "" : " locked"}" aria-disabled="${!ok}">
-        <span class="ck-sw" data-checkers="${c}" aria-hidden="true"><i class="checker w"></i><i class="checker b"></i></span>${REWARD_NAME["checkers:" + c].replace(/^חיילי[ם]? /, "")}${ok ? "" : `<small class="lock-tag">🔒 ${lockText("checkers", c)}</small>`}</button>`;
+        <span class="ck-sw" data-checkers="${c}" aria-hidden="true"><i class="checker w"></i><i class="checker b"></i></span>${REWARD_NAME["checkers:" + c].replace(/^חיילי[ם]? /, "")}${ok ? "" : `<small class="lock-tag">${ic("lock")} ${lockText("checkers", c)}</small>`}</button>`;
     })).join("");
     if (fr) fr.innerHTML = [`<button data-v="" class="${L.frame ? "" : "on"}">בלי</button>`].concat(FRAME_IDS.map(f => {
       const ok = hasItem("frame", f);
       return `<button data-v="${f}" class="${L.frame === f ? "on" : ""}${ok ? "" : " locked"}" aria-disabled="${!ok}">
-        <span class="fr-sw fr-${f}" aria-hidden="true"></span>${REWARD_NAME["frame:" + f].replace("מסגרת ", "")}${ok ? "" : `<small class="lock-tag">🔒 ${lockText("frame", f)}</small>`}</button>`;
+        <span class="fr-sw fr-${f}" aria-hidden="true"></span>${REWARD_NAME["frame:" + f].replace("מסגרת ", "")}${ok ? "" : `<small class="lock-tag">${ic("lock")} ${lockText("frame", f)}</small>`}</button>`;
     })).join("");
     if (nm) nm.innerHTML = [`<button data-v="" class="${L.name ? "" : "on"}">רגיל</button>`].concat(NAME_IDS.map(n => {
       const ok = hasItem("name", n);
       return `<button data-v="${n}" class="${L.name === n ? "on" : ""}${ok ? "" : " locked"}" aria-disabled="${!ok}">
-        <span class="nm-${n}">${escapeHtml(Profiles.active().name)}</span><small class="look-cap">${n === "gold" ? "זהב" : "זהב נוצץ"}</small>${ok ? "" : `<small class="lock-tag">🔒 ${lockText("name", n)}</small>`}</button>`;
+        <span class="nm-${n}">${escapeHtml(Profiles.active().name)}</span><small class="look-cap">${n === "gold" ? "זהב" : "זהב נוצץ"}</small>${ok ? "" : `<small class="lock-tag">${ic("lock")} ${lockText("name", n)}</small>`}</button>`;
     })).join("");
   }
   /* פעם אחת במכשיר, אחרי העדכון: למה פריטים מסוימים נעולים פתאום */
@@ -3041,11 +3046,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       /* בביקור הראשון — בלי הודעות. מי שעוד לא שיחק יראה אותה אחרי המשחק הראשון */
       if (!(Stats.d.games > 0)) return;
       try { if (localStorage.getItem(RW_INTRO_KEY)) return; localStorage.setItem(RW_INTRO_KEY, "1"); } catch (_) { return; }
-      snack("🎁 חדש: פרסי דרגה — עולים בדרגה ופותחים קוביות, לוחות, חיילים ואווטארים. מה שבחרתם עד עכשיו נשאר אצלכם.", 7000, "top");
+      snack("חדש: פרסי דרגה — עולים בדרגה ופותחים קוביות, לוחות, חיילים ואווטארים. מה שבחרתם עד עכשיו נשאר אצלכם.", 7000, "top", "gift");
     }, 900);
   }
   function lockedSnack(t, id) {
-    snack(`🔒 ${rewardName(t, id)} — זמין מדרגת ${lockText(t, id)}`, 3500);
+    snack(`${rewardName(t, id)} — זמין מדרגת ${lockText(t, id)}`, 3500, null, "lock");
   }
 
   /* פרסים חדשים אחרי משחק: הודעה, ומסגרת/שם חדשים נלבשים אוטומטית */
@@ -3238,7 +3243,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* פרסים שנפתחו במשחק הזה */
   function unlockHtml(list) {
     if (!list || !list.length) return "";
-    return `<div class="rk-unlock" role="status"><b>🎁 ${list.length > 1 ? "פרסים חדשים" : "פרס חדש"}:</b>
+    return `<div class="rk-unlock" role="status"><b>${ic("gift")} ${list.length > 1 ? "פרסים חדשים" : "פרס חדש"}:</b>
         <ul>${list.map(x => `<li>${rewardName(x.t, x.id)}</li>`).join("")}</ul>
         <button class="pill-btn gold" data-rkprefs>${list.every(x => x.t === "avatar") ? "לבחירת הדמות" : "לבחירה בעיצוב"}</button></div>`;
   }
@@ -3279,8 +3284,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (res.event === "placed") {
       banner = `<p class="rk-banner up">דורגת: <b>${name}</b></p>`;
       if (res.cappedAt != null && nextLvl) banner += `<p class="rk-note">ה-PR שלך מתאים לדרגה גבוהה יותר. משחק ב${LEVEL_NAME[nextLvl]} או מול חבר יקדם אותך הלאה</p>`;
-    } else if (res.event === "rank-up") banner = `<p class="rk-banner up big">עלית ל${name}! 🏆</p>`;
-    else if (res.event === "up") banner = `<p class="rk-banner up">עלית ל${name}! 🎉</p>`;
+    } else if (res.event === "rank-up") banner = `<p class="rk-banner up big">עלית ל${name}! ${ic("trophy")}</p>`;
+    else if (res.event === "up") banner = `<p class="rk-banner up">עלית ל${name}! ${ic("party-popper")}</p>`;
     else if (res.event === "down") banner = `<p class="rk-banner">ירדת ל${name}. משחק טוב אחד מחזיר אותך</p>`;
     else if (res.event === "shield") banner = `<p class="rk-banner">מגן הירידה שמר עליך ב${name}</p>`;
     if ((res.event === "cap" || res.aboveCap) && nextLvl) {
@@ -3458,7 +3463,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       if (Rank.has(st, x.t, x.id)) mine++;
       else if (next < 0) next = d;
     }
-    const nextHtml = next < 0 ? `<p class="rw-next-txt">פתחת את כל הפרסים 🎉</p>` : `
+    const nextHtml = next < 0 ? `<p class="rw-next-txt">פתחת את כל הפרסים ${ic("party-popper")}</p>` : `
         <div class="rw-next">${rankBadge(next, 40)}
           <div><span class="rw-next-cap">${st.placed ? "הפרס הבא" : "אחרי משחקי ההיכרות"} · ${Rank.divName(next)}</span>
             <b>${at(next).filter(x => !Rank.has(st, x.t, x.id)).map(x => rewardName(x.t, x.id)).join(" · ")}</b></div>
@@ -3469,7 +3474,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       const items = ds.flatMap(at);
       if (!items.length) return "";
       return `<li>${rankBadge(ds[ds.length - 1], 22)}<span class="rw-div">${r.name}</span>
-          <span class="rw-items">${items.map(x => Rank.has(st, x.t, x.id) ? `<i class="ok">✓ ${rewardName(x.t, x.id)}</i>` : `<i>${rewardName(x.t, x.id)}</i>`).join(" · ")}</span></li>`;
+          <span class="rw-items">${items.map(x => Rank.has(st, x.t, x.id) ? `<i class="ok">${ic("check")} ${rewardName(x.t, x.id)}</i>` : `<i>${rewardName(x.t, x.id)}</i>`).join(" · ")}</span></li>`;
     }).join("");
     return `${nextHtml}
         <details class="rw-all"><summary>כל הפרסים <small>פתחת ${num(mine + "/" + total)}</small></summary>
@@ -3854,8 +3859,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const st = Social.pushState();
     if (!Social.me() || (st !== "off" && st !== "ios-install")) return "";
     return `<div class="push-ask" id="m-push">
-        <span>🔔 רוצה לדעת כשחבר מזמין אותך, גם כשהאפליקציה סגורה?</span>
-        <button class="pill-btn gold" id="m-push-on">${st === "ios-install" ? "📱 איך מפעילים" : "הפעל התראות"}</button>
+        <span>${ic("bell")} רוצה לדעת כשחבר מזמין אותך, גם כשהאפליקציה סגורה?</span>
+        <button class="pill-btn gold" id="m-push-on">${st === "ios-install" ? `${ic("smartphone")} איך מפעילים` : "הפעל התראות"}</button>
       </div>`;
   }
   function bindPushAsk() {
@@ -3868,7 +3873,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       try { ok = await Social.enablePush(); } catch (_) {}
       if (ok) Analytics.track("push_enabled", { via: "game_over" });
       const box = $("#m-push");
-      if (box) box.innerHTML = `<span>${ok ? "מעולה! מעכשיו תקבל התראה כשחבר מזמין אותך 🔔" : "ההתראות לא אושרו — אפשר להפעיל אחר כך במסך 'עם חבר'"}</span>`;
+      if (box) box.innerHTML = `<span>${ok ? `מעולה! מעכשיו תקבל התראה כשחבר מזמין אותך ${ic("bell")}` : "ההתראות לא אושרו — אפשר להפעיל אחר כך במסך 'עם חבר'"}</span>`;
     };
   }
 
@@ -4009,8 +4014,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   const COACH_STEPS = [
     { title: "מאמן אישי", body: "המשחק מדרג כל מהלך שלך ומראה לך כמה טוב שיחקת. שים לב לפס הצבעוני שמופיע אחרי כל תור." },
-    { title: "👁 המהלך המומלץ", body: "אחרי תור שהיה בו מהלך טוב יותר, לחץ ״הצג״ בכרטיס של המאמן כדי לראות אותו על הלוח — ולמה הוא עדיף." },
-    { title: "📊 סיכום משחק", body: "בסוף כל משחק תקבל ציון כללי ופירוט של התורות — כך תוכל ללמוד מטעויות ולהשתפר!" },
+    { icon: "eye", title: "המהלך המומלץ", body: "אחרי תור שהיה בו מהלך טוב יותר, לחץ ״הצג״ בכרטיס של המאמן כדי לראות אותו על הלוח — ולמה הוא עדיף." },
+    { icon: "chart-column", title: "סיכום משחק", body: "בסוף כל משחק תקבל ציון כללי ופירוט של התורות — כך תוכל ללמוד מטעויות ולהשתפר!" },
   ];
 
   const CoachOnboard = {
@@ -4024,7 +4029,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     },
     show() {
       const s = COACH_STEPS[this.i];
-      $("#cob-title").textContent = s.title;
+      $("#cob-title").textContent = s.title; if (s.icon) $("#cob-title").insertAdjacentHTML("afterbegin", ic(s.icon) + " ");
       $("#cob-body").textContent = s.body;
       [...$("#cob-dots").children].forEach((d, k) => d.classList.toggle("on", k === this.i));
       $("#cob-next").textContent = this.i === COACH_STEPS.length - 1 ? "בואו נשחק!" : "הבא";
@@ -4332,11 +4337,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!R) return;
     if (R.playing) {
       clearInterval(R.timer); R.playing = false;
-      $("#replay-play").textContent = "▶";
+      $("#replay-play").innerHTML = ic("play");
       return;
     }
     R.playing = true;
-    $("#replay-play").textContent = "❚❚";
+    $("#replay-play").innerHTML = ic("pause");
     R.timer = setInterval(() => {
       if (!Game.replay) return;
       if (Game.replay.i >= Game.log.length - 1) { replayPlay(); return; }
@@ -4382,7 +4387,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     netSend({ t: "drawoffer" });
     hideToast();
     ratingEl.className = "g-forced";
-    $("#rating-score").textContent = "🤝";
+    $("#rating-score").innerHTML = ic("handshake");
     $("#rating-grade").textContent = "הצעת תיקו נשלחה";
     $("#rating-expl").textContent = `ממתין לתשובת ${Game.oppName}…`;
     $("#rating-best").hidden = true;
@@ -4391,7 +4396,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function showDrawOfferModal() {
     showModal(`
-      <h2>הצעת תיקו 🤝</h2>
+      <h2>הצעת תיקו ${ic("handshake")}</h2>
       <div class="win-kind">${escapeHtml(Game.oppName)} מציע לסיים בתיקו</div>
       <p class="note">תיקו עוצר את המשחק בלי הפסד לאף אחד.</p>
       <div class="actions">
@@ -4429,7 +4434,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     Sfx.off();
     const rec = (Stats.d.vs || {})[Game.oppName];
-    Game.lastResult = { draw: true, kindTxt: "תיקו בהסכמה 🤝", sum, online: true, rec, rv, bt: battleData() };
+    Game.lastResult = { draw: true, kindTxt: "תיקו בהסכמה", sum, online: true, rec, rv, bt: battleData() };
     if (Game.match) Game.lastResult.match = Object.assign({}, Game.match);
     if (rv && rv.counted) logVsGame(Game.oppName, 0, 0, true);
     renderMatchChip();
@@ -4438,7 +4443,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       saveOnlineSession();
       netPing();
     }
-    status("תיקו 🤝");
+    status("תיקו " + ic("handshake"));
     showGameOverModal();
   }
 
@@ -4715,7 +4720,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         Game.net.seq = m.seq;
         Game.net.sawRoll = false;
         Sfx.hit();
-        status(`${Game.oppName} הוציא 1-2 — מחליפים צדדים 🔄`);
+        status(`${Game.oppName} הוציא 1-2 — מחליפים צדדים ${ic("refresh-cw")}`);
         const gs = Game.gen;
         animateSwap(gs, () => {
           setTimeout(() => {
@@ -5926,7 +5931,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     let code = "";
     try { code = await Social.createTransfer(transferBlob()); } catch (_) {}
     showModal(`
-      <h2>התקנה למסך הבית 📱</h2>
+      <h2>התקנה למסך הבית ${ic("smartphone")}</h2>
       <div class="win-kind">כך תקבל התראה כשחבר מזמין אותך</div>
       <ol class="ios-steps">
         <li><span class="n">1</span><span>בספארי, הקש על כפתור השיתוף ${share} בתחתית המסך</span></li>
@@ -6254,7 +6259,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         if (!r.ok) throw new Error((await r.text()).includes("bg_rate") ? "rate" : "http");
         Analytics.track("feedback_sent");
         hideModal();
-        snack("תודה! ההודעה התקבלה 🙏");
+        snack("תודה! ההודעה התקבלה", null, null, "heart-handshake");
       } catch (e) {
         $("#fb-status").textContent = e.message === "rate"
           ? "שלחת כבר כמה הודעות בשעה האחרונה — נסה שוב מאוחר יותר"
@@ -6455,12 +6460,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       if (stars > 0) {
         const starRow = document.createElement("span");
         starRow.className = "acad-star-row";
-        starRow.textContent = "⭐".repeat(stars) + "☆".repeat(3 - stars);
+        starRow.innerHTML = starsHtml(stars);
         btn.appendChild(starRow);
       } else if (!unlocked) {
         const lock = document.createElement("span");
         lock.className = "acad-lock";
-        lock.textContent = "🔒";
+        lock.innerHTML = ic("lock");
         btn.appendChild(lock);
       }
 
@@ -6476,7 +6481,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const total = academyTotalStars();
     const done = Object.keys(academyData().levels).length;
     if (done > 0) {
-      $("#academy-sub").textContent = `⭐ ${total}/300 · ${done}/100 שלבים`;
+      $("#academy-sub").innerHTML = `${ic("star", "f")} ${total}/300 · ${done}/100 שלבים`;
     } else {
       $("#academy-sub").textContent = "100 שלבים עם קושי עולה";
     }
@@ -6528,7 +6533,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     renderDice(true);
     beginMoveTurn(lv.dice, Game.gen);
     freshHud();
-    status(`🎓 שלב ${idx + 1} — יצא <b>${lv.dice[0]}-${lv.dice[1]}</b> — מצא את המהלך הכי טוב`);
+    status(`${ic("graduation-cap")} שלב ${idx + 1} — יצא <b>${lv.dice[0]}-${lv.dice[1]}</b> — מצא את המהלך הכי טוב`);
     updateButtons();
   }
 
@@ -6572,11 +6577,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!a || !a.result) return;
     const r = a.result;
     const stars = starsForScore(r.score);
-    const starStr = "⭐".repeat(stars) + "☆".repeat(3 - stars);
-    const head = stars === 3 ? "🏆 מושלם!" : stars === 2 ? "👏 יפה מאוד" : stars >= 1 ? "🙂 עברת!" : "😅 נסה שוב";
+    const starStr = starsHtml(stars);
+    const head = stars === 3 ? `${ic("trophy")} מושלם!` : stars === 2 ? `${ic("thumbs-up")} יפה מאוד` : stars >= 1 ? `${ic("smile")} עברת!` : `${ic("meh")} נסה שוב`;
     const canCoach = !r.forced && r.bestMoves && r.bestMoves.length > 0;
     const nextUnlocked = a.idx + 1 < 100 && (stars >= 1 || academyUnlocked(a.idx + 1));
-    const coachLabel = stars === 3 ? "🎬 ראה את המהלך (ניחשת נכון!)" : "🎬 הצג את המהלך הטוב ביותר";
+    const coachLabel = `${ic("clapperboard")} ${stars === 3 ? "ראה את המהלך (ניחשת נכון!)" : "הצג את המהלך הטוב ביותר"}`;
     showModal(`
       <h3>${head}</h3>
       <p class="daily-score">${r.score}<span>/100</span></p>
@@ -6585,8 +6590,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       ${stars === 0 ? `<p class="note">צריך לפחות 60 כדי לעבור לשלב הבא</p>` : ""}
       ${canCoach ? `<div class="actions"><button class="pill-btn wide gold" id="m-acad-coach">${coachLabel}</button></div>` : ""}
       <div class="actions">
-        <button class="pill-btn wide" id="m-acad-retry">🔄 נסה שוב</button>
-        ${nextUnlocked ? `<button class="pill-btn wide gold" id="m-acad-next">▶ שלב ${a.idx + 2}</button>` : ""}
+        <button class="pill-btn wide" id="m-acad-retry">${ic("refresh-cw")} נסה שוב</button>
+        ${nextUnlocked ? `<button class="pill-btn wide gold" id="m-acad-next">${ic("play")} שלב ${a.idx + 2}</button>` : ""}
         <button class="pill-btn wide" id="m-acad-grid">חזרה לאקדמיה</button>
       </div>`);
     const coachBtn = $("#m-acad-coach");
@@ -6636,8 +6641,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const sub = $("#daily-sub");
     if (!sub) return;
     if (res) {
-      const stars = "⭐".repeat(res.stars) + "☆".repeat(3 - res.stars);
-      sub.textContent = `שיחקת היום · ${stars}`;
+      sub.innerHTML = `שיחקת היום · ${starsHtml(res.stars)}`;
     } else {
       sub.textContent = "פוזיציה חדשה כל יום";
     }
@@ -6679,7 +6683,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     renderDice(true);
     beginMoveTurn(lv.dice, Game.gen);
     freshHud();
-    status(`🎯 אתגר יומי — יצא <b>${lv.dice[0]}-${lv.dice[1]}</b> — מצא את המהלך הכי טוב`);
+    status(`${ic("target")} אתגר יומי — יצא <b>${lv.dice[0]}-${lv.dice[1]}</b> — מצא את המהלך הכי טוב`);
     updateButtons();
   }
 
@@ -7288,7 +7292,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const opt = (v, label) => {
       const locked = !!AV[v] && !hasItem("avatar", v, avPickProf);
       return `<button type="button" class="avp-opt${v === current ? " on" : ""}${locked ? " locked" : ""}" data-av="${v}"${v === current ? ' aria-current="true"' : ""}${locked ? ' aria-disabled="true"' : ""}>
-        <span class="avp-face${AV[v] ? " drawn" : ""}">${avatarHtml(v)}</span>${label ? `<small>${label}</small>` : ""}${locked ? `<small class="lock-tag">🔒 ${lockText("avatar", v)}</small>` : ""}</button>`;
+        <span class="avp-face${AV[v] ? " drawn" : ""}">${avatarHtml(v)}</span>${label ? `<small>${label}</small>` : ""}${locked ? `<small class="lock-tag">${ic("lock")} ${lockText("avatar", v)}</small>` : ""}</button>`;
     };
     const avKey = a => hasItem("avatar", a.id, avPickProf) ? -1 : Rank.rewardDiv("avatar", a.id);
     $("#avp-drawn").innerHTML = DRAWN.map((a, i) => [a, i]).sort((x, y) => avKey(x[0]) - avKey(y[0]) || x[1] - y[1]).map(([a]) => opt(a.id, a.name)).join("");
@@ -7369,8 +7373,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           <span class="prof-name">${escapeHtml(p.name)}</span>
           <span class="prof-sub">${s.games} משחקים · ${rate}% ניצחון${s.rated ? ` · ציון ${Stats.avgScore(s)}` : ""}</span>
         </button>
-        <button class="prof-ico" data-act="rename" aria-label="שנה שם">✏️</button>
-        ${Profiles.d.list.length > 1 ? `<button class="prof-ico" data-act="del" aria-label="מחק">🗑</button>` : ""}
+        <button class="prof-ico" data-act="rename" aria-label="שנה שם">${ic("pencil")}</button>
+        ${Profiles.d.list.length > 1 ? `<button class="prof-ico" data-act="del" aria-label="מחק">${ic("trash-2")}</button>` : ""}
       </div>`;
     }).join("");
   }
@@ -8058,7 +8062,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   if (!Profiles.isNew && !Profiles.active().stats.coachTipSeen && Profiles.active().stats.games > 0) {
     Profiles.active().stats.coachTipSeen = true;
     Profiles.save();
-    setTimeout(() => snack("חדש: הקש על ציון המהלך כדי לראות שידור חוזר של המהלך המומלץ 🎬"), 1500);
+    setTimeout(() => snack("חדש: הקש על ציון המהלך כדי לראות שידור חוזר של המהלך המומלץ", null, null, "clapperboard"), 1500);
   }
 
   window.__bg = {
