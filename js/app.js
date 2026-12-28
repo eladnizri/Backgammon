@@ -3247,7 +3247,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (!list || !list.length) return "";
     return `<div class="rk-unlock" role="status"><b>🎁 ${list.length > 1 ? "פרסים חדשים" : "פרס חדש"}:</b>
         <ul>${list.map(x => `<li>${rewardName(x.t, x.id)}</li>`).join("")}</ul>
-        <button class="pill-btn gold" data-rkprefs>${list.every(x => x.t === "avatar") ? "לבחירת הדמות" : "לבחירה בהגדרות"}</button></div>`;
+        <button class="pill-btn gold" data-rkprefs>${list.every(x => x.t === "avatar") ? "לבחירת הדמות" : "לבחירה בעיצוב"}</button></div>`;
   }
 
   function rankEndHtml(res) {
@@ -3346,17 +3346,31 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     });
   }
 
-  function rewardsListHtml(st) {
-    const peak = Rank.peakOf(st);
-    let out = "";
-    for (let d = 0; d <= Rank.top(); d++) {
-      const items = Rank.rewardsAt(d).filter(x => rewardReady(x.t, x.id));
-      if (!items.length) continue;
-      const open = d <= peak;
-      out += `<li class="${open ? "open" : ""}">${rankBadge(d, 22)}<span class="rw-div">${Rank.divName(d)}</span>
-          <span class="rw-items">${items.map(x => `<i class="${Rank.has(st, x.t, x.id) ? "ok" : ""}">${Rank.has(st, x.t, x.id) ? "✓ " : ""}${rewardName(x.t, x.id)}</i>`).join("")}</span></li>`;
+  /* פרסים במסך הדרגות: רק הפרס הבא בולט; הרשימה המלאה מקופלת, שורה לכל ראנק */
+  function rewardsHtml(st) {
+    const at = d => Rank.rewardsAt(d).filter(x => rewardReady(x.t, x.id));
+    let total = 0, mine = 0, next = -1;
+    for (let d = 0; d <= Rank.top(); d++) for (const x of at(d)) {
+      total++;
+      if (Rank.has(st, x.t, x.id)) mine++;
+      else if (next < 0) next = d;
     }
-    return out;
+    const nextHtml = next < 0 ? `<p class="rw-next-txt">פתחת את כל הפרסים 🎉</p>` : `
+        <div class="rw-next">${rankBadge(next, 40)}
+          <div><span class="rw-next-cap">${st.placed ? "הפרס הבא" : "אחרי משחקי ההיכרות"} · ${Rank.divName(next)}</span>
+            <b>${at(next).filter(x => !Rank.has(st, x.t, x.id)).map(x => rewardName(x.t, x.id)).join(" · ")}</b></div>
+        </div>`;
+    let d0 = 0;
+    const rows = Rank.cfg.ranks.map(r => {
+      const ds = Array.from({ length: r.divs }, (_, k) => d0 + k); d0 += r.divs;
+      const items = ds.flatMap(at);
+      if (!items.length) return "";
+      return `<li>${rankBadge(ds[ds.length - 1], 22)}<span class="rw-div">${r.name}</span>
+          <span class="rw-items">${items.map(x => Rank.has(st, x.t, x.id) ? `<i class="ok">✓ ${rewardName(x.t, x.id)}</i>` : `<i>${rewardName(x.t, x.id)}</i>`).join(" · ")}</span></li>`;
+    }).join("");
+    return `${nextHtml}
+        <details class="rw-all"><summary>כל הפרסים <small>פתחת ${num(mine + "/" + total)}</small></summary>
+          <ul class="rk-rewards">${rows}</ul></details>`;
   }
 
   function renderRanksScreen() {
@@ -3422,8 +3436,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <p class="rk-foot">PR נמוך יותר = משחק טוב יותר. ברונזה עד יהלום מתחלקים לשלוש דרגות: III, אחריה II ואז I.</p>
       </section>
       <section class="rk-sec">
-        <h4>פרסים לפי דרגה <small class="rk-h-sub">נפתחים לפי השיא ונשארים לתמיד</small></h4>
-        <ul class="rk-rewards">${rewardsListHtml(st)}</ul>
+        <h4>פרסים <small class="rk-h-sub">נשארים אצלך לתמיד</small></h4>
+        ${rewardsHtml(st)}
       </section>
       <section class="rk-sec">
         <h4>תקרה לפי רמה</h4>
@@ -3500,9 +3514,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     document.querySelectorAll("#modal [data-rkprefs]").forEach(b => b.onclick = () => {
       const list = (Game.lastResult && Game.lastResult.rank && Game.lastResult.rank.unlocks) || [];
       hideModal(); showScreen("home");
-      /* אווטאר נבחר בבורר הדמויות; כל השאר בהגדרות */
+      /* אווטאר נבחר בבורר הדמויות; כל השאר בלשונית העיצוב */
       if (list.length && list.every(x => x.t === "avatar")) openAvatarPicker(Profiles.active().avatar, v => { Profiles.setAvatar(Profiles.active().id, v); renderHomeQuick(); });
-      else showSheet("prefs");
+      else showSheet("look");
     });
     const go = $("#m-rk-next");
     if (go) go.onclick = () => {
@@ -7171,6 +7185,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   $("#btn-stats").onclick = () => showScreen("stats");
   $("#rank-chip").onclick = () => { Analytics.track("ranks_open", { from: "home" }); showScreen("ranks"); };
   $("#btn-settings").onclick = () => showSheet("prefs");
+  $("#btn-look").onclick = () => showSheet("look");
   $("#btn-about").onclick = () => { showScreen("about"); const v = $("#about-version"); if (v) v.textContent = "גרסה " + APP_VERSION; };
   { const lbl = $("#app-version-lbl"); if (lbl) lbl.textContent = "גרסה " + APP_VERSION; }
 
@@ -7353,10 +7368,19 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   /* גיליון אחד בשני מצבים: "game" — תפריט ☰ של המשחק (פעולות), "prefs" —
      הגדרות (העדפות בלבד). מהתפריט אפשר לעבור להגדרות. */
+  /* שלושה מצבים: "game" — תפריט המשחק, "prefs" — הגדרות, "look" — עיצוב.
+     הגדרות ועיצוב הן שתי לשוניות של אותו מגש */
   function setSheetMode(mode) {
-    $("#sheet-title").textContent = mode === "game" ? "תפריט" : "הגדרות";
+    $("#sheet-title").textContent = mode === "game" ? "תפריט" : mode === "look" ? "עיצוב" : "הגדרות";
     $("#sheet-game").hidden = mode !== "game";
-    $("#sheet-prefs").hidden = mode === "game";
+    $("#prefs-tabs").hidden = mode === "game";
+    $("#sheet-prefs").hidden = mode !== "prefs";
+    $("#sheet-look").hidden = mode !== "look";
+    $("#prefs-tabs").querySelectorAll("button").forEach(b => {
+      const on = b.dataset.v === mode;
+      b.classList.toggle("on", on); b.setAttribute("aria-selected", on);
+    });
+    $("#sheet").scrollTop = 0;
   }
   function showSheet(mode = "game") {
     if (Game.phase === "cubeWait" || Game.phase === "cubeOffer") return;
@@ -7377,6 +7401,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   $("#menu-btn").onclick = () => showSheet("game");
   $("#sheet-prefs-btn").onclick = () => setSheetMode("prefs");
+  $("#sheet-look-btn").onclick = () => setSheetMode("look");
+  $("#prefs-tabs").querySelectorAll("button").forEach(b => b.onclick = () => setSheetMode(b.dataset.v));
   $("#sheet-draw").onclick = offerDraw;
   $("#sheet-backdrop").onclick = e => { if (e.target.id === "sheet-backdrop") hideSheet(); };
   /* לחיצה על התווית של שורת מתג מפעילה את המתג — מטרת לחיצה בכל רוחב השורה */

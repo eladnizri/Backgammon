@@ -113,6 +113,8 @@
     <div class="home-foot-row">
       <button class="foot-link" id="btn-settings">הגדרות</button>
       <span class="foot-sep" aria-hidden="true">·</span>
+      <button class="foot-link" id="btn-look">עיצוב</button>
+      <span class="foot-sep" aria-hidden="true">·</span>
       <button class="foot-link" id="btn-about">אודות</button>
     </div>
   </div>
@@ -591,19 +593,21 @@
       <button class="pill-btn wide gold" id="sheet-new">משחק חדש</button>
       <button class="pill-btn wide" id="sheet-draw" hidden>הצע תיקו</button>
       <button class="pill-btn wide" id="sheet-home">מסך הבית</button>
-      <button class="pill-btn wide" id="sheet-prefs-btn">⚙ הגדרות</button>
+      <div class="sheet-pair">
+        <button class="pill-btn wide" id="sheet-prefs-btn">⚙ הגדרות</button>
+        <button class="pill-btn wide" id="sheet-look-btn">🎨 עיצוב</button>
+      </div>
       <div class="resign-spacer"></div>
       <button class="pill-btn wide danger" id="sheet-resign">פרוש מהמשחק</button>
     </div>
 
-    <!-- הגדרות: העדפות בלבד -->
-    <div id="sheet-prefs">
-
-    <div class="row">
-      <span class="row-lbl">הטלה אוטומטית<small>הקוביות מוטלות לבד בתורך</small></span>
-      <button class="toggle on" id="auto-toggle" role="switch" aria-label="הטלה אוטומטית" aria-checked="true"><i></i></button>
+    <!-- הגדרות ועיצוב: שתי לשוניות -->
+    <div class="seg wide-seg sheet-tabs" id="prefs-tabs" role="tablist">
+      <button data-v="prefs" role="tab">⚙ הגדרות</button>
+      <button data-v="look" role="tab">🎨 עיצוב</button>
     </div>
 
+    <div id="sheet-look">
     <div class="row row-wrap">
       <span class="row-lbl">ערכת לוח</span>
       <div class="seg" id="board-seg">
@@ -622,7 +626,7 @@
     </div>
 
     <div class="row row-wrap">
-      <span class="row-lbl">סגנון קוביות<small>חל על הקוביות שלך, קוביית ההכפלה וכפתור ההטלה</small></span>
+      <span class="row-lbl">קוביות</span>
       <div class="dice-prev" id="dice-prev" aria-hidden="true"></div>
       <div class="seg" id="dice-seg">
         <button data-v="classic" class="on">קלאסי</button>
@@ -645,23 +649,31 @@
     </div>
 
     <div class="row row-wrap">
-      <span class="row-lbl">צבע החיילים<small>"לפי הלוח" — הצבעים של ערכת הלוח</small></span>
+      <span class="row-lbl">חיילים</span>
       <div class="seg look-seg" id="ck-seg"></div>
     </div>
 
     <div class="row row-wrap">
-      <span class="row-lbl">מסגרת לאווטאר<small>נפתחות עם הדרגות · רואים אותה גם בשקף הפתיחה מול חבר</small></span>
+      <span class="row-lbl">מסגרת לאווטאר</span>
       <div class="seg look-seg" id="frame-seg"></div>
     </div>
 
     <div class="row row-wrap">
-      <span class="row-lbl">רקע לאווטאר<small>לדמויות המצוירות</small></span>
+      <span class="row-lbl">רקע לאווטאר</span>
       <div class="seg look-seg" id="avbg-seg"></div>
     </div>
 
     <div class="row row-wrap">
-      <span class="row-lbl">כיתוב השם<small>נפתח במאסטר ובאגדה</small></span>
+      <span class="row-lbl">כיתוב השם</span>
       <div class="seg look-seg" id="name-seg"></div>
+    </div>
+    <p class="look-foot">🔒 פריטים נעולים נפתחים כשעולים בדרגה</p>
+    </div>
+
+    <div id="sheet-prefs">
+    <div class="row">
+      <span class="row-lbl">הטלה אוטומטית</span>
+      <button class="toggle on" id="auto-toggle" role="switch" aria-label="הטלה אוטומטית" aria-checked="true"><i></i></button>
     </div>
 
     <div class="row">
@@ -675,7 +687,7 @@
     </div>
 
     <div class="row">
-      <span class="row-lbl">אנימציות<small>קונפטי בניצחון ורעידה קלה בהכאה</small></span>
+      <span class="row-lbl">אנימציות</span>
       <button class="toggle on" id="fx-toggle" role="switch" aria-label="אנימציות" aria-checked="true"><i></i></button>
     </div>
 
@@ -690,12 +702,12 @@
     </div>
 
     <div class="row">
-      <span class="row-lbl">ציון אחרי כל מהלך מול חבר<small>החבר רואה שהמאמן פעיל אצלך</small></span>
+      <span class="row-lbl">מאמן מול חבר<small>ציון אחרי כל מהלך · החבר רואה שהוא פעיל</small></span>
       <button class="toggle" id="livecoach-toggle" role="switch" aria-label="ציון אחרי כל מהלך מול חבר" aria-checked="false"><i></i></button>
     </div>
 
     <div class="row">
-      <span class="row-lbl">פס הסיכוי<small>מי מוביל, מעוגל ל-5%</small></span>
+      <span class="row-lbl">פס הסיכוי</span>
       <button class="toggle on" id="winbar-toggle" role="switch" aria-label="פס הסיכוי" aria-checked="true"><i></i></button>
     </div>
 
