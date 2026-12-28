@@ -13,6 +13,7 @@ module.exports.seed = async function seed(p, url) {
     const P = __bg.Profiles.active(); P.name = D.name; P.avatar = D.avatar; P.look = {};
     Object.assign(P.stats, D.stats, { tutorialDone: true, coachOnboardDone: true, coachTipSeen: true });
     Object.assign(__bg.rankSt(), D.rank);
+    delete P.needsName; delete __bg.Profiles.d.pendingWelcome;   // מ-1.0.115 פרופיל חדש מתחיל במסך השם
     __bg.Profiles.save();
   }, D);
   await p.reload(); await p.waitForTimeout(1500);
