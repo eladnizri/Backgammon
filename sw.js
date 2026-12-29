@@ -3,7 +3,7 @@
 const VERSION = "1.0.122";
 const CACHE = "shesh-besh-" + VERSION;
 /* מה חדש בגרסה — מוצג בכרטיס העדכון. משפט אחד או שניים, בשפה של שחקן */
-const NOTES = "דירוג הוגן יותר: פרישה, ויתור או עזיבה נספרים תמיד כהפסד, ומשחק קצר נספר באופן חלקי.";
+const NOTES = "מול חבר הקוביות מוגרלות בשרת ומהלכים לא חוקיים נחסמים. הרמה הקלה קלה יותר, ופרישה נספרת תמיד כהפסד מלא.";
 
 const SHELL = [
   "./",
@@ -15,6 +15,7 @@ const SHELL = [
   "./fonts/karantina-he.woff2",
   "./fonts/karantina-latin.woff2",
   "./js/rules.js",
+  "./js/vet.js",
   "./js/eval-net.js",
   "./js/eval-gammon.js",
   "./js/engine.js",

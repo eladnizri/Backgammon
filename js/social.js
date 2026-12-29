@@ -435,8 +435,24 @@ const Social = (() => {
     return rpc("bg_rank_set", Object.assign(auth(), { p_d: d, p_season: season || null }));
   }
 
+  /* ---------- קוביות מהשרת (משחק מול חבר) ----------
+     השרת מגריל ושומר. אותו תור מחזיר תמיד את אותה זריקה, ולכן טעינה
+     מחדש לא מגרילה שוב; היריב בודק את הזריקה ישירות מול השרת */
+  const pair = r => r && Number.isInteger(r.a) && Number.isInteger(r.b) ? [r.a, r.b] : null;
+  async function roll(game, n) {
+    if (!me) throw new Error("no identity");
+    const d = pair(await rpc("bg_roll", Object.assign(auth(), { p_game: game, p_n: n })));
+    if (!d) throw new Error("bad roll");
+    return d;
+  }
+  async function rollCheck(game, n, player) {
+    if (!me) throw new Error("no identity");
+    const r = await rpc("bg_roll_check", Object.assign(auth(), { p_game: game, p_n: n, p_player: player }));
+    return pair(r) ? { dice: pair(r), age: Number(r.age) || 0 } : null;
+  }
+
   return {
-    on, start, syncProfile, setStatus,
+    on, start, syncProfile, setStatus, roll, rollCheck,
     reportGame, checkReports, setRank,
     me: () => me,
     friends: () => friends,

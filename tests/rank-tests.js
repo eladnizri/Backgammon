@@ -92,13 +92,26 @@ assert(Rank.prPoints(1, 10) <= 30 && Rank.prPoints(40, 10) >= -15, "גבולות
 console.log("משחק קצר, פרישה ועזיבה");
 for (const kind of ["friend", "cpu"]) {
   const pen = RANK_CFG.quitPenalty[kind];
-  for (const reason of ["resign", "cube-drop", "abandon"]) {
-    const q = Rank.apply(placedAt(7, 50), game({ kind, level: "champion", reason, won: false, pr: null, decisions: 2, oppKey: "q" + kind + reason }));
-    assert(q.ranked && q.total === pen, `${kind}: ${reason} לפני 4 החלטות = ${pen} (${q.total})`);
+  const lose = (reason, pr, decisions, d = 7) => Rank.apply(placedAt(d, 50), game({ kind, level: "champion", reason, won: false, winKind: 1, pr, decisions, oppKey: "q" + reason + pr + decisions + d }));
+  for (const reason of ["resign", "abandon"]) {
+    let bad = 0;
+    for (const pr of [1, 5, 12, 40]) for (const n of [0, 3, 4, 10, 15, 40]) if (lose(reason, pr, n).total !== pen) bad++;
+    assert(bad === 0, `${kind}: ${reason} עולה ${pen} בכל שלב ובכל איכות משחק`);
   }
-  const fair = Rank.apply(placedAt(7, 50), game({ kind, level: "champion", reason: "resign", won: false, pr: 9, decisions: 10, oppKey: "qf" + kind }));
-  assert(fair.ranked && fair.parts.find(p => p.k === "pr").w > 0.6, `${kind}: פרישה אחרי 10 החלטות — PR נספר חלקית`);
+  let worst = 0, cheaper = 0;
+  for (let d = 0; d <= 16; d++) for (const pr of [1, 5, 9, 12, 18, 30, 60]) for (const n of [4, 10, 15, 40]) {
+    const st1 = placedAt(d, 50), g1 = game({ kind, level: "champion", won: false, winKind: 1, pr, decisions: n, oppKey: "old" });
+    Rank.markFriend(st1, g1, g1.now);                       // חבר מוכר — בלי בונוס "חבר חדש"
+    const r = Rank.apply(st1, g1); worst = Math.min(worst, r.total); if (r.total < pen) cheaper++;
+  }
+  assert(cheaper === 0 && worst === pen, `${kind}: אין הפסד רגיל יקר יותר מפרישה, בכל דרגה (${worst})`);
+  const drop = lose("cube-drop", 9, 20), fin = lose("", 9, 20);
+  assert(drop.total === fin.total, `${kind}: ויתור על הכפלה = הפסד רגיל (${drop.total})`);
+  const keep = placedAt(7, 50), was = JSON.stringify(keep);
+  assert(Rank.quitCost(keep, { kind, level: "champion", variant: "regular", pr: null, decisions: 0 }) === pen && JSON.stringify(keep) === was, `${kind}: חישוב מחיר הפרישה לא משנה את הדירוג`);
 }
+assert(Rank.quitCost(Rank.blank(NOW), { kind: "cpu", level: "hard", variant: "regular", pr: null, decisions: 0 }) === 0, "לפני דרגה ראשונה אין מחיר לפרישה");
+assert(Rank.queue(placedAt(7, 50), game({ kind: "friend", unverified: true })).why === "unverified", "מול חבר בלי קוביות מהשרת — לא מדורג");
 st = placedAt(7, 50);
 const w6 = Rank.apply(st, game({ kind: "friend", pr: 5, decisions: 6, won: true, oppKey: "s6" }));
 const w20 = Rank.apply(placedAt(7, 50), game({ kind: "friend", pr: 5, decisions: 20, won: true, oppKey: "s20" }));

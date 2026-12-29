@@ -2236,7 +2236,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 /* Inline confirmation UI */
 .inline-confirm { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 10px 0; }
 .inline-confirm .confirm-msg { font-size: .88rem; color: var(--text-dim); }
-.inline-confirm .pill-btn { min-width: 70px; font-size: .85rem; padding: 8px 14px; }
+.inline-confirm .pill-btn { min-width: 70px; font-size: .85rem; padding: 8px 14px; flex: none; justify-content: center; margin: 0; }
 
 /* ===== אונליין: חזרה למשחק, מצב חיבור, משחקון, חברים ===== */
 

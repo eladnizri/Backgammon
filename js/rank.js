@@ -31,9 +31,11 @@ const RANK_CFG = {
 
   minDecisions: 15,          // מכאן ה-PR נספר במלואו (ונכנס ל-PR המתגלגל ול-Placement)
   prMinDecisions: 4,         // פחות מזה — בלי חלק PR בכלל; בין 4 ל-15 — באופן יחסי
-  /* פרישה, ויתור על הכפלה או עזיבה לפני 4 החלטות: קנס קבוע (אחרי כל המכפילים) */
-  quitPenalty: { friend: -8, cpu: -4 },
-  quitReasons: ["resign", "cube-drop", "abandon", "timeout"],
+  /* פרישה או עזיבה, בכל שלב: כמו ההפסד הכי גרוע שאפשר לסיים איתו (אחרי כל
+     המכפילים), ובלי נקודות על איכות המשחק — כך שלעולם לא משתלם לברוח.
+     ויתור על הכפלה אינו פרישה: לפעמים זו ההחלטה הנכונה, והוא נספר כהפסד רגיל */
+  quitPenalty: { friend: -15, cpu: -7 },
+  quitReasons: ["resign", "abandon", "timeout"],
   placementGames: 5,
   placementStart: 30,        // נקודות התחלה אחרי Placement
   placementLevels: ["medium", "hard", "champion"],   // הרמה הקלה לא נספרת ל-Placement
@@ -175,6 +177,7 @@ const Rank = {
   why(st, g) {
     if (g.variant === "turkish") return "turkish";
     if (g.practice) return "practice";
+    if (g.unverified) return "unverified";       // משחק מול חבר בלי קוביות מהשרת
     /* משחק קצר כבר לא "בורח" מהדירוג. רק ה-Placement צריך משחק מלא */
     if (!st.placed && (g.pr == null || !(g.decisions >= RANK_CFG.minDecisions))) return "short";
     if (g.id && st.seen.includes(g.id)) return "dup";
@@ -189,6 +192,12 @@ const Rank = {
     return n >= RANK_CFG.minDecisions ? 1 : n / RANK_CFG.minDecisions;
   },
   isQuit(g) { return !g.won && RANK_CFG.quitReasons.includes(g.reason); },
+
+  /* כמה נקודות תעלה פרישה עכשיו (0 אם המשחק לא נספר). לא משנה את המצב */
+  quitCost(st, g) {
+    const r = this.apply(JSON.parse(JSON.stringify(st)), Object.assign({}, g, { won: false, winKind: 1, reason: "resign" }));
+    return r.ranked && !r.placement ? r.total : 0;
+  },
 
   capFor(g) { return g.kind === "cpu" ? (RANK_CFG.levelCap[g.level] ?? this.top()) : this.top(); },
 
@@ -238,10 +247,12 @@ const Rank = {
       st.games++;
       return { ranked: true, total: 0, aboveCap: true, cap, gamePr: g.pr, rolling: rollBefore, parts: [], before, after: { d: st.d, pts: st.pts, placed: true } };
     }
+    if (this.isQuit(g)) {
+      const v = RANK_CFG.quitPenalty[g.kind === "cpu" ? "cpu" : "friend"];
+      return this.move(st, g, now, v, [{ k: "quit", v }], [], cap, before);
+    }
     const target = this.target(st.d);
     const wPr = this.prWeight(g);
-    if (wPr === 0 && this.isQuit(g)) return this.move(st, g, now, RANK_CFG.quitPenalty[g.kind === "cpu" ? "cpu" : "friend"],
-      [{ k: "quit", v: RANK_CFG.quitPenalty[g.kind === "cpu" ? "cpu" : "friend"] }], [], cap, before);
     const parts = [];
     const base = wPr ? this.prPoints(g.pr, target) : 0;
     const mult = this.lengthMult(g.decisions);
