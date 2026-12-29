@@ -1758,6 +1758,12 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (Game.academy) return finishAcademy();
     if (Game.daily) return finishDaily();
 
+    /* המהלך הראשון של השחקן במשחק — שלב "התחיל לשחק" במשפך של הדשבורד */
+    if (Game.gid && Game.move1 !== Game.gid) {
+      Game.move1 = Game.gid;
+      Analytics.track("game_move1", { mode: Game.mode, level: Game.level, variant: Game.variant });
+    }
+
     Stats.add("turns");
     const entry = {
       color: Game.me, dice: Game.dice.slice(), moves: Game.prefix.slice(),
@@ -2833,6 +2839,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     Analytics.track("game_end", { won, level: Game.level, kind, variant: Game.variant, mode: Game.mode, turns: Game.log.length, avgScore: sum.count ? sum.avg : null,
       pr: sum.pr ? sum.pr.pr : null, dec: sum.pr ? sum.pr.decisions : 0, reason: reason || null,
       ctx: Game.academy ? "academy" : Game.daily ? "daily" : Game.challenge ? "challenge" : null,
+      opp: Game.mode === "online" && Game.net && UUID_RE.test(Game.net.theirPid || "") ? Game.net.theirPid : undefined,
       sec: Math.round(Math.max(0, Date.now() - (Game.startedAt || Date.now())) / 1000) });
     const online = Game.mode === "online";
     const lvl = online ? { g: 0, w: 0 }
