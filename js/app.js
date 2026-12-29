@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.123";
+const APP_VERSION = "1.0.124";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -150,10 +150,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   };
 
   /* ---------- אנליטיקס ----------
-     כל אירוע נשמר במכשיר, ובנוסף נשלח לשרת בצורה אנונימית: מזהה אקראי
-     של המכשיר (לא השחקן, לא השם, לא החברים), שם האירוע, נתונים טכניים
-     קצרים, הגרסה ומקור ההגעה (?src= בכניסה הראשונה). כך אפשר לדעת כמה
-     נכנסו, כמה סיימו משחק, כמה הזמינו חבר וכמה חזרו — ולראות שגיאות */
+     כל אירוע נשמר במכשיר, ובנוסף נשלח לשרת: מזהה אקראי
+     של המכשיר, שם האירוע, נתונים טכניים קצרים, הגרסה ומקור ההגעה
+     (?src= או ?utm_source= בכניסה הראשונה, וקישור של חבר). מגרסה 1.0.124
+     המכשיר מקושר בשרת גם לשחקן (Social.link), וכך הדשבורד של המפעיל רואה
+     לפי שם כמה נכנסו, כמה סיימו משחק, כמה הזמינו חבר וכמה חזרו */
   const Remote = {
     AID: "shesh-besh-aid", SRC: "shesh-besh-src",
     q: [], timer: null, aid: null, src: null, errs: 0, lastErrs: [],
@@ -166,7 +167,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           this.aid = [...a].map(b => (b % 36).toString(36)).join("");
           localStorage.setItem(this.AID, this.aid);
         }
-        const fromUrl = (new URLSearchParams(location.search).get("src") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+        const qs = new URLSearchParams(location.search);
+        this.viaLink = /[?&](join|invite|f)=/.test(location.search) ? 1 : 0;
+        const fromUrl = (qs.get("src") || qs.get("utm_source") || (this.viaLink ? "friend" : ""))
+          .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
         this.src = localStorage.getItem(this.SRC);
         if (!this.src) {
           this.src = fromUrl || (document.referrer && !document.referrer.includes(location.host)
@@ -174,7 +178,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           localStorage.setItem(this.SRC, this.src);
         }
         this.visitSrc = fromUrl || null;
-        this.viaLink = /[?&](join|invite)=/.test(location.search) ? 1 : 0;
       } catch (_) { this.on = false; }
     },
     push(n, d) {
@@ -250,6 +253,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     },
   };
   Analytics.session();
+  /* זמן טעינה — פעם אחת בכל פתיחה */
+  addEventListener("load", () => setTimeout(() => {
+    try {
+      const n = performance.getEntriesByType("navigation")[0];
+      if (n) Remote.push("perf", { load: Math.round(n.loadEventEnd), dom: Math.round(n.domContentLoadedEventEnd),
+        ttfb: Math.round(n.responseStart), sw: navigator.serviceWorker && navigator.serviceWorker.controller ? 1 : 0 });
+    } catch (_) {}
+  }, 0), { once: true });
 
   /* ---------- פרופילים ----------
      כל שחקן על המכשיר מקבל שם, סמל וסטטיסטיקה משלו. השם גם נשלח
@@ -2819,7 +2830,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     /* רישום התוצאה לסטטיסטיקה המצטברת. הפילוח לפי רמת קושי נוגע רק
        למשחקים מול המחשב; משחקים מול חבר נספרים בנפרד. */
     const won = winColor === Game.me;
-    Analytics.track("game_end", { won, level: Game.level, kind, variant: Game.variant, mode: Game.mode, turns: Game.log.length, avgScore: sum.count ? sum.avg : null });
+    Analytics.track("game_end", { won, level: Game.level, kind, variant: Game.variant, mode: Game.mode, turns: Game.log.length, avgScore: sum.count ? sum.avg : null,
+      pr: sum.pr ? sum.pr.pr : null, dec: sum.pr ? sum.pr.decisions : 0, reason: reason || null,
+      ctx: Game.academy ? "academy" : Game.daily ? "daily" : Game.challenge ? "challenge" : null,
+      sec: Math.round(Math.max(0, Date.now() - (Game.startedAt || Date.now())) / 1000) });
     const online = Game.mode === "online";
     const lvl = online ? { g: 0, w: 0 }
       : (Stats.d.byLevel[Game.level] || (Stats.d.byLevel[Game.level] = { g: 0, w: 0 }));
@@ -4606,6 +4620,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       /* כשהחיבור החדש נסגר שוב — מתזמנים ניסיון נוסף */
       tr.onStatus = s => {
       if (s !== "closed" || !Game.net || Game.net.closing) return;
+      noteNetDrop();
       if (Vs.on) Vs.release();             // ניתוק באמצע השקף: חוזרים למצב הניתוק הרגיל
       setTimeout(netReopen, 1500);
     };
@@ -4632,6 +4647,13 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     updateNetIndicator();
   }
 
+  /* ניתוק מהשרת באמצע משחק מול חבר — לבריאות המערכת בדשבורד (עד 5 בכל משחק) */
+  function noteNetDrop() {
+    const n = Game.net;
+    if (!n || !n.started || Game.phase === "over" || (n.drops = (n.drops || 0) + 1) > 5) return;
+    Analytics.track("net_drop", { n: n.drops, ph: Game.phase, on: navigator.onLine ? 1 : 0 });
+  }
+
   async function netOpen(role, room) {
     netTeardown();
     const tr = makeTransport();
@@ -4640,6 +4662,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     /* כשהחיבור נסגר (ניתוק) — מתזמנים חיבור-מחדש */
     tr.onStatus = s => {
       if (s !== "closed" || !Game.net || Game.net.closing) return;
+      noteNetDrop();
       if (Vs.on) Vs.release();             // ניתוק באמצע השקף: חוזרים למצב הניתוק הרגיל
       setTimeout(netReopen, 1500);
     };
@@ -6055,10 +6078,19 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   const shownInvites = new Set();
   let openInvite = null;       // ההזמנה שמוצגת עכשיו בחלון
 
+  /* מודיע לשרת שהמכשיר הזה משחק בשם השחקן הזה — פעם אחת בכל פתיחה */
+  let linkedPid = null;
+  function linkDevice(me) {
+    if (!Remote.on || !Remote.aid || !me || !me.id || linkedPid === me.id) return;
+    linkedPid = me.id;
+    Social.link(Remote.aid).catch(() => { linkedPid = null; });
+  }
+
   function socialBoot() {
     if (!Social.ready() || needsName()) return;   // בלי שם לא נרשמים בשרת
     Social.start(Profiles.active(), () => Profiles.save()).then(me => {
       if (!me) return;
+      linkDevice(me);
       if (pendingFriend) addFriendFromLink();
       if (pendingInvite) { const id = pendingInvite; pendingInvite = ""; try { sessionStorage.removeItem("pending-invite"); } catch (_) {} openInviteById(id); }
     });

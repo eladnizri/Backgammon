@@ -445,6 +445,11 @@ const Social = (() => {
     if (!d) throw new Error("bad roll");
     return d;
   }
+  /* מקשר את מזהה המדידה של המכשיר לשחקן — לדשבורד של מפעיל האפליקציה */
+  async function link(aid) {
+    if (!me) throw new Error("no identity");
+    await rpc("bg_link", Object.assign(auth(), { p_aid: aid }));
+  }
   async function rollCheck(game, n, player) {
     if (!me) throw new Error("no identity");
     const r = await rpc("bg_roll_check", Object.assign(auth(), { p_game: game, p_n: n, p_player: player }));
@@ -452,7 +457,7 @@ const Social = (() => {
   }
 
   return {
-    on, start, syncProfile, setStatus, roll, rollCheck,
+    on, start, syncProfile, setStatus, roll, rollCheck, link,
     reportGame, checkReports, setRank,
     me: () => me,
     friends: () => friends,
