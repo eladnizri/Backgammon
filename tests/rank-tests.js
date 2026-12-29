@@ -51,7 +51,6 @@ let st = Rank.blank(NOW);
 assert(Rank.apply(st, game({ decisions: 10 })).why === "short", "פחות מ-15 החלטות");
 assert(Rank.apply(st, game({ practice: true })).why === "practice", "אקדמיה / אתגר יומי");
 assert(Rank.apply(st, game({ variant: "turkish" })).why === "turkish", "טורקי");
-assert(Rank.apply(st, game({ reason: "abandon" })).why === "abandon", "נטישה");
 assert(Rank.apply(st, game({ level: "easy" })).why === "easy-placement", "קלה לא נספרת ל-Placement");
 assert(st.games === 0 && !st.placed, "כל אלה לא שינו מצב");
 const once = game({});
@@ -89,6 +88,25 @@ assert(fr > cp * 1.8, `חבר שווה יותר מהמחשב (${fr} מול ${cp}
 assert(Rank.lengthMult(15) === 1 && Rank.lengthMult(40) === 1.15 && Rank.lengthMult(100) === 1.15, "מכפיל אורך מוגבל");
 assert(Rank.prPoints(5, 10) >= 20 && Rank.prPoints(9.5, 10) < 10 && Rank.prPoints(15, 10) < 0, "טבלת נקודות לפי פער");
 assert(Rank.prPoints(1, 10) <= 30 && Rank.prPoints(40, 10) >= -15, "גבולות +30 / ‎-15");
+
+console.log("משחק קצר, פרישה ועזיבה");
+for (const kind of ["friend", "cpu"]) {
+  const pen = RANK_CFG.quitPenalty[kind];
+  for (const reason of ["resign", "cube-drop", "abandon"]) {
+    const q = Rank.apply(placedAt(7, 50), game({ kind, level: "champion", reason, won: false, pr: null, decisions: 2, oppKey: "q" + kind + reason }));
+    assert(q.ranked && q.total === pen, `${kind}: ${reason} לפני 4 החלטות = ${pen} (${q.total})`);
+  }
+  const fair = Rank.apply(placedAt(7, 50), game({ kind, level: "champion", reason: "resign", won: false, pr: 9, decisions: 10, oppKey: "qf" + kind }));
+  assert(fair.ranked && fair.parts.find(p => p.k === "pr").w > 0.6, `${kind}: פרישה אחרי 10 החלטות — PR נספר חלקית`);
+}
+st = placedAt(7, 50);
+const w6 = Rank.apply(st, game({ kind: "friend", pr: 5, decisions: 6, won: true, oppKey: "s6" }));
+const w20 = Rank.apply(placedAt(7, 50), game({ kind: "friend", pr: 5, decisions: 20, won: true, oppKey: "s20" }));
+assert(w6.ranked && w6.parts.find(p => p.k === "pr").v < w20.parts.find(p => p.k === "pr").v, "משחק קצר נספר, אבל ה-PR שלו שווה פחות");
+assert(st.recent.length === placedAt(7, 50).recent.length, "משחק קצר לא נכנס ל-PR המתגלגל");
+const ab = Rank.apply(placedAt(7, 50), game({ kind: "friend", reason: "abandon", won: true, pr: null, decisions: 3, oppKey: "ab" }));
+assert(ab.ranked && ab.total >= RANK_CFG.bonus.friend.winMin, `החבר עזב: המנצח מקבל בונוס ניצחון (${ab.total})`);
+assert(Rank.apply(Rank.blank(NOW), game({ decisions: 3, reason: "resign", won: false })).why === "short", "לפני הדירוג הראשון משחק קצר עדיין לא נספר");
 
 console.log("רצפה בניצחון");
 for (const kind of ["friend", "cpu"]) {

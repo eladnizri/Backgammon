@@ -29,7 +29,11 @@ const RANK_CFG = {
      פלטינום 6.5–9, יהלום 4.5–6.5, מאסטר 3–4.5, אגדה מתחת ל-3. */
   targets: [25, 21, 17.5,  15.8, 14.2, 12.5,  11.3, 10.2, 9,  8.2, 7.3, 6.5,  5.8, 5.2, 4.5,  3,  2],
 
-  minDecisions: 15,          // פחות החלטות נספרות — המשחק לא מדורג
+  minDecisions: 15,          // מכאן ה-PR נספר במלואו (ונכנס ל-PR המתגלגל ול-Placement)
+  prMinDecisions: 4,         // פחות מזה — בלי חלק PR בכלל; בין 4 ל-15 — באופן יחסי
+  /* פרישה, ויתור על הכפלה או עזיבה לפני 4 החלטות: קנס קבוע (אחרי כל המכפילים) */
+  quitPenalty: { friend: -8, cpu: -4 },
+  quitReasons: ["resign", "cube-drop", "abandon", "timeout"],
   placementGames: 5,
   placementStart: 30,        // נקודות התחלה אחרי Placement
   placementLevels: ["medium", "hard", "champion"],   // הרמה הקלה לא נספרת ל-Placement
@@ -171,12 +175,20 @@ const Rank = {
   why(st, g) {
     if (g.variant === "turkish") return "turkish";
     if (g.practice) return "practice";
-    if (g.reason === "abandon" || g.reason === "timeout") return "abandon";
-    if (g.pr == null || !(g.decisions >= RANK_CFG.minDecisions)) return "short";
+    /* משחק קצר כבר לא "בורח" מהדירוג. רק ה-Placement צריך משחק מלא */
+    if (!st.placed && (g.pr == null || !(g.decisions >= RANK_CFG.minDecisions))) return "short";
     if (g.id && st.seen.includes(g.id)) return "dup";
     if (!st.placed && g.kind === "cpu" && !RANK_CFG.placementLevels.includes(g.level)) return "easy-placement";
     return null;
   },
+
+  /* כמה מה-PR של המשחק נספר: 0 עד 4 החלטות, יחסי עד 15, מלא מ-15 */
+  prWeight(g) {
+    const n = g.decisions || 0;
+    if (g.pr == null || n < RANK_CFG.prMinDecisions) return 0;
+    return n >= RANK_CFG.minDecisions ? 1 : n / RANK_CFG.minDecisions;
+  },
+  isQuit(g) { return !g.won && RANK_CFG.quitReasons.includes(g.reason); },
 
   capFor(g) { return g.kind === "cpu" ? (RANK_CFG.levelCap[g.level] ?? this.top()) : this.top(); },
 
@@ -227,11 +239,14 @@ const Rank = {
       return { ranked: true, total: 0, aboveCap: true, cap, gamePr: g.pr, rolling: rollBefore, parts: [], before, after: { d: st.d, pts: st.pts, placed: true } };
     }
     const target = this.target(st.d);
+    const wPr = this.prWeight(g);
+    if (wPr === 0 && this.isQuit(g)) return this.move(st, g, now, RANK_CFG.quitPenalty[g.kind === "cpu" ? "cpu" : "friend"],
+      [{ k: "quit", v: RANK_CFG.quitPenalty[g.kind === "cpu" ? "cpu" : "friend"] }], [], cap, before);
     const parts = [];
-    const base = this.prPoints(g.pr, target);
+    const base = wPr ? this.prPoints(g.pr, target) : 0;
     const mult = this.lengthMult(g.decisions);
-    const prPart = Math.round(base * (base > 0 ? mult : 1));
-    parts.push({ k: "pr", v: prPart, pr: g.pr, target, mult: base > 0 ? mult : 1 });
+    const prPart = Math.round(base * (base > 0 ? mult : 1) * wPr);
+    parts.push({ k: "pr", v: prPart, pr: g.pr, target, mult: base > 0 ? mult : 1, w: wPr });
 
     if (g.kind === "cpu") {
       const B = RANK_CFG.bonus.cpu;
@@ -272,7 +287,11 @@ const Rank = {
       if (total < floor) { parts.push({ k: "win-floor", v: floor - total }); total = floor; }
     }
 
-    /* --- תנועה בסולם --- */
+    return this.move(st, g, now, total, parts, mults, cap, before);
+  },
+
+  /* --- תנועה בסולם --- */
+  move(st, g, now, total, parts, mults, cap, before) {
     const shielded = st.shield > 0;
     let event = null;
     st.pts += total;
@@ -294,7 +313,8 @@ const Rank = {
     if (!promoted && shielded) st.shield--;
     if (event !== "cap" && g.kind === "cpu" && st.d >= cap && st.pts >= 100) event = "cap";
     st.peak = Math.max(st.peak, st.d);
-    st.recent.push(g.pr); st.recent = st.recent.slice(-RANK_CFG.rollingGames);
+    /* ה-PR המתגלגל — רק ממשחקים מלאים, כדי שלא יתעוות ממשחק של 3 תורות */
+    if (g.pr != null && g.decisions >= RANK_CFG.minDecisions) { st.recent.push(g.pr); st.recent = st.recent.slice(-RANK_CFG.rollingGames); }
     st.games++;
     return { ranked: true, total, parts, mults, event, cap, gamePr: g.pr, rolling: this.rolling(st.recent),
              shield: st.shield, before, after: { d: st.d, pts: st.pts, placed: true } };

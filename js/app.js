@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.121";
+const APP_VERSION = "1.0.122";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -1353,6 +1353,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function newGame(opts = {}) {
     if (Game.mode !== "cpu") return;
+    const quit = chargeCpuQuit(loadCpuSession());
+    if (quit && quit.ranked && quit.total) setTimeout(() => snack(`המשחק הקודם נספר כפרישה · ${quit.total > 0 ? "+" : ""}${quit.total} לדירוג`, 4000), 300);
     cpuClear();                            // משחק חדש מחליף את השמור
     beginMatchGame();
     renderMatchChip();
@@ -3071,6 +3073,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
   function rankGame({ won, kind, reason, sum, online }) {
     const st = rankSt();
+    if (st.open && st.open.id === Game.gid) delete st.open;     // המשחק הסתיים — כבר לא "פתוח"
     const peak0 = Rank.peakOf(st);
     const g = {
       id: Game.gid, kind: online ? "friend" : "cpu", level: Game.level, variant: Game.variant,
@@ -3174,10 +3177,54 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     return res;
   }
 
+  /* ---------- עזיבה בלי לחזור ----------
+     בזמן משחק מול חבר נשמר אצלי "משחק פתוח". אם המשחק נגמר (בכל דרך)
+     הרישום נמחק. אם יצאתי ולא חזרתי — כבר אין משחק לחזור אליו — הוא
+     נרשם אצלי כהפסד בעזיבה ומדווח לשרת. השרת מאשר רק אם החבר באמת
+     קיבל את הניצחון; אחרת המשחק פג אחרי יומיים בלי להשפיע */
+  function noteOpenGame() {
+    if (Game.mode !== "online" || !Game.net || !Game.net.started || Game.net.result || Game.phase === "over") return;
+    if (Game.variant === "turkish") return;
+    const st = rankSt(), pid = Game.net.theirPid || null;
+    if (st.open && st.open.id === Game.gid && st.open.oppKey === pid) return;
+    if (st.open && st.open.id !== Game.gid) settleOpenGame(st);   // משחק קודם שננטש — נרשם לפני שמתחילים לעקוב אחרי החדש
+    const rk = theirRk();
+    st.open = { id: Game.gid, sid: Game.net.gid || null, kind: "friend", level: Game.level, variant: Game.variant,
+      oppKey: pid, oppName: Game.oppName || "", oppDiv: rk == null ? null : rk, now: Date.now() };
+    Profiles.save();
+  }
+  function settleOpenGame(st) {
+    const o = st.open;
+    if (!o) return;
+    if (Game.mode === "online" && Game.gid === o.id && Game.phase !== "over") return;   // עדיין משחקים
+    const s = loadOnlineSession();
+    if (s && s.gid === o.sid && !s.result) return;                                        // אפשר עוד לחזור
+    delete st.open;
+    if (UUID_RE.test(o.oppKey || "")) {
+      const g = Object.assign({}, o, { won: false, winKind: 1, reason: "abandon", pr: null, decisions: 0, practice: false, now: Date.now() });
+      if (Rank.queue(st, g).pending) setTimeout(() => verifyRank(g.id), 400);
+    }
+    Profiles.save();
+  }
+
+  /* משחק חדש באמצע משחק מול המחשב = פרישה מהמשחק הקודם */
+  function chargeCpuQuit(d) {
+    if (!d || !d.gid || (d.turnNumber || 0) < 2) return null;
+    let pr = null;
+    try { pr = performanceRating(d.ratings || [], d.cubeDecisions || []); } catch (_) {}
+    const g = { id: d.gid, kind: "cpu", level: d.level, variant: d.variant, practice: false, reason: "resign",
+      pr: pr ? pr.pr : null, decisions: pr ? pr.decisions : 0, won: false, winKind: 1, now: Date.now() };
+    const st = rankSt();
+    const res = Rank.apply(st, g);
+    if (res.ranked) { Profiles.save(); publishRank(); }
+    return res;
+  }
+
   /* בפתיחה ובחזרה לבית: משחקים שנשארו ממתינים */
   let rankChecking = false;
   async function checkPendingRanks() {
     const st = rankSt();
+    settleOpenGame(st);
     const n0 = st.pending.length;
     Rank.expire(st);
     if (st.pending.length !== n0) Profiles.save();
@@ -3239,7 +3286,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   }
 
   const RANK_WHY = {
-    short: "משחק קצר מדי לדירוג — צריך לפחות 15 החלטות",
+    short: "משחקי הדירוג הראשונים צריכים לפחות 15 החלטות — המשחק הזה קצר מדי",
     turkish: "משחקי טורקי עוד לא מדורגים",
     abandon: "משחק שננטש לא נספר לדירוג",
     "easy-placement": "משחקי הדירוג הראשונים נספרים מהרמה הבינונית ומעלה, או מול חבר",
@@ -3296,6 +3343,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     else if (res.event === "up") banner = `<p class="rk-banner up">עלית ל${name}! ${ic("party-popper")}</p>`;
     else if (res.event === "down") banner = `<p class="rk-banner">ירדת ל${name}. משחק טוב אחד מחזיר אותך</p>`;
     else if (res.event === "shield") banner = `<p class="rk-banner">מגן הירידה שמר עליך ב${name}</p>`;
+    if (res.parts && res.parts.some(p => p.k === "quit")) banner += `<p class="rk-note">יציאה לפני שהמשחק התחיל באמת נספרת כהפסד קבוע</p>`;
     if ((res.event === "cap" || res.aboveCap) && nextLvl) {
       banner += `<p class="rk-note">${res.aboveCap ? `הדרגה שלך מעל התקרה של ${LEVEL_NAME[lvl]}, אז המשחק לא הזיז נקודות.`
         : `הגעת לתקרה של ${LEVEL_NAME[lvl]}.`} כדי לעלות ל${Rank.divName(d + 1)}, שחק ב${LEVEL_NAME[nextLvl]}</p>`;
@@ -3545,7 +3593,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           <li>משחק ראשון השבוע מול כל חבר: ‎+10.</li>
           <li>מול המחשב מקבלים חצי מהנקודות, ולכל רמה יש תקרה.</li>
           <li>אחרי עלייה יש מגן ירידה ל-${num(R.shieldGames)} משחקים, ובאמצע עונה לא יורדים לראנק נמוך יותר (למשל מזהב לכסף).</li>
-          <li>לא נספרים: טורקי, אקדמיה, אתגר יומי, משחק שננטש ומשחק עם פחות מ-${num(R.minDecisions)} החלטות.</li>
+          <li>במשחק קצר (פחות מ-${num(R.minDecisions)} החלטות) איכות המשחק נספרת באופן חלקי.</li>
+          <li>פרישה, ויתור על הכפלה או עזיבה תמיד נספרים כהפסד. לפני ${num(R.prMinDecisions)} החלטות: ${signed(R.quitPenalty.friend)} מול חבר, ${signed(R.quitPenalty.cpu)} מול המחשב. משחק חדש באמצע משחק מול המחשב נחשב פרישה.</li>
+          <li>לא נספרים: טורקי, אקדמיה ואתגר יומי.</li>
         </ul>
       </section>
       <section class="rk-sec">
@@ -4419,6 +4469,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* סיום בתיקו — בלי ניצחון או הפסד, עוצר את המשחק */
   function drawEnd() {
     if (Game.phase === "over" || (Game.net && Game.net.result)) return;
+    { const st = rankSt(); if (st.open && st.open.id === Game.gid) { delete st.open; Profiles.save(); } }
     Game.gen++;
     Game.phase = "over";
     Game.dice = [];
@@ -5065,6 +5116,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       matchLen: Game.net.matchLen || 0, ts: Date.now(),
     };
     try { localStorage.setItem(ONLINE_KEY, JSON.stringify(d)); } catch (_) {}
+    noteOpenGame();
   }
   function clearOnlineSession() {
     try { localStorage.removeItem(ONLINE_KEY); } catch (_) {}
