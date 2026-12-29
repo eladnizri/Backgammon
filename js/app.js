@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.120";
+const APP_VERSION = "1.0.121";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -6650,7 +6650,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const sub = $("#daily-sub");
     if (!sub) return;
     if (res) {
-      sub.innerHTML = res.pos ? `שיחקת היום · מקום ${res.pos} מתוך ${res.total}` : `שיחקת היום · ${starsHtml(res.stars)}`;
+      sub.innerHTML = `שיחקת היום · ${starsHtml(res.stars)}`;
     } else {
       sub.textContent = "פוזיציה חדשה כל יום";
     }
@@ -6746,9 +6746,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       <div class="actions">
         <button class="pill-btn wide" id="m-daily-share">📤 שתף תוצאה</button>
         <button class="pill-btn wide" id="m-daily-home">חזרה לתפריט</button>
-      </div>
-      <div class="dboard" id="m-dboard"><p class="dboard-msg">טוען את טבלת היום…</p></div>`);
-    loadDailyBoard();
+      </div>`);
     const coachBtn = $("#m-daily-coach");
     if (coachBtn) coachBtn.onclick = () => { hideModal(); Game.lastCoach = r; openCoach(); $("#coach-close").textContent = "חזרה לתוצאה"; };
     $("#m-daily-share").onclick = () => {
@@ -6768,7 +6766,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       <p class="daily-score">${res.score}<span>/100</span></p>
       <p class="acad-result-stars">${stars}</p>
       <p class="acad-result-info">כבר שיחקת היום! אתגר חדש מחר.</p>
-      <div class="dboard" id="m-dboard"><p class="dboard-msg">טוען את טבלת היום…</p></div>
       <div class="actions">
         <button class="pill-btn wide gold" id="m-daily2-share">📤 שתף תוצאה</button>
         <button class="pill-btn wide" id="m-daily2-close">סגור</button>
@@ -6779,98 +6776,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       hideModal();
     };
     $("#m-daily2-close").onclick = () => hideModal();
-    loadDailyBoard();
-  }
-
-  /* שחקני מחשב בטבלת היום: כשמעט שחקנים שיחקו, הם ממלאים עד 10 שורות.
-     כל אחד באמת משחק את הפוזיציה של היום — בוחר מהלך מתוך המהלכים
-     החוקיים לפי רמה (ככל שהוא חלש יותר, יותר סיכוי לבחור מהלך פחות טוב)
-     ומקבל את הציון שהמאמן נותן למהלך הזה. הבחירה קבועה לכל יום, כך
-     שכולם רואים אותן תוצאות. מסומנים בתג "מחשב". */
-  /* [דמות, הסיכוי למצוא את המהלך הטוב ביותר]. אם לא מצא — בוחר אחד
-     מהמהלכים האחרים, כשמהלך טוב יותר נבחר יותר */
-  const DAILY_BOTS = [
-    ["owl", .85], ["lion", .75], ["fox", .65], ["ninja", .55], ["astro", .5],
-    ["cat", .4], ["panda", .35], ["pirate", .3], ["queen", .22], ["dice", .15],
-  ];
-  const DAILY_FILL = 10;
-  let dailyBotCache = null;
-  function dailyBots() {
-    const day = todayStr();
-    if (dailyBotCache && dailyBotCache.day === day) return dailyBotCache.list;
-    const lv = DAILY_LEVELS[dailyLevelIndex()];
-    let opts = [];
-    try {
-      opts = uniqueFinalStates(generateTurns(lv.state, WHITE, lv.dice))
-        .map(f => rateTurn(lv.state, WHITE, lv.dice, f.state).score).filter(x => x != null);
-    } catch (_) {}
-    if (!opts.length) opts = [100];
-    opts.sort((a, b) => b - a);
-    let h = 2166136261;
-    for (const ch of day) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-    const rnd = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const list = DAILY_BOTS.map(([av, hit]) => {
-      let i = 0;
-      if (opts.length > 1 && rnd() >= hit) {
-        const w = opts.slice(1).map(sc => Math.exp((sc - 100) / 30));
-        let r = rnd() * w.reduce((a, b) => a + b, 0);
-        i = 1; while (i < opts.length - 1 && (r -= w[i - 1]) > 0) i++;
-      }
-      return { name: (DRAWN.find(a => a.id === av) || {}).name || "מחשב", avatar: av, score: opts[i], bot: true };
-    });
-    dailyBotCache = { day, list };
-    return list;
-  }
-  /* הטבלה מהשרת + שחקני מחשב עד 10 שורות. בשוויון — שחקן אמיתי לפני מחשב */
-  function withDailyBots(b) {
-    const total = b.total || 0;
-    const bots = dailyBots().slice(0, Math.max(0, DAILY_FILL - total));
-    if (!bots.length) return b;
-    const real = (Array.isArray(b.top) ? b.top : []).map(r => Object.assign({}, r));
-    const rows = real.concat(bots).sort((x, y) => (y.score - x.score) || ((x.bot ? 1 : 0) - (y.bot ? 1 : 0)) || ((x.pos || 99) - (y.pos || 99)));
-    rows.forEach((r, i) => { r.pos = i + 1; });
-    let me = b.me;
-    if (me) {
-      const inTop = rows.find(r => r.me);
-      me = { score: me.score, pos: inTop ? inTop.pos : me.pos + bots.filter(x => x.score > me.score).length };
-    }
-    return Object.assign({}, b, { top: rows, me, total: total + bots.length, bots: bots.length });
-  }
-
-  /* טבלת היום מהשרת. הציון נשלח פעם אחת (הניסיון הראשון); אם השליחה
-     נכשלה (בלי חיבור) — שולחים שוב בפתיחה הבאה של הטבלה */
-  async function loadDailyBoard() {
-    const res = todayDailyResult();
-    const box = () => document.getElementById("m-dboard");
-    if (!res) return;
-    let b = null;
-    try { b = res.sent ? await Social.dailyBoard(res.date) : await Social.dailySubmit(res.date, res.score); } catch (_) {}
-    if (b && !res.sent) Object.assign(res, { sent: true });
-    if (b) b = withDailyBots(b);
-    if (b && b.me) Object.assign(res, { pos: b.me.pos, total: b.total });
-    if (b) { dailySave(res); renderDailyBtn(); }
-    const el = box();
-    if (el) el.innerHTML = b ? dailyBoardHtml(b) : `<p class="dboard-msg">הטבלה תופיע כשיש חיבור לאינטרנט</p>`;
-  }
-
-  function dailyBoardHtml(b) {
-    const top = Array.isArray(b.top) ? b.top : [];
-    const nm = r => `${escapeHtml(r.name || "שחקן")}`;
-    const tag = r => r.bot ? `<i class="db-bot">מחשב</i>` : r.me ? `<i class="db-you">אתה</i>` : "";
-    const face = (r, big) => `<span class="db-face${big ? " big" : ""}${AV[r.avatar] ? " drawn" : ""}" aria-hidden="true">${avatarHtml(safeAv(r.avatar) || undefined)}</span>`;
-    /* פודיום: 2 · 1 · 3 */
-    const pod = [top[1], top[0], top[2]].map((r, k) => r ? `<div class="db-pod p${r.pos}${r.me ? " me" : ""}${r.bot ? " bot" : ""}">
-        ${face(r, r.pos === 1)}<b class="db-pn">${nm(r)}</b>${tag(r)}<span class="db-ps">${num(r.score)}</span>
-        <span class="db-step"><i>${num(r.pos)}</i></span></div>` : `<div class="db-pod empty p${[2, 1, 3][k]}"><span class="db-step"><i>${num([2, 1, 3][k])}</i></span></div>`).join("");
-    const row = r => `<li class="${r.me ? "me" : ""}${r.bot ? " bot" : ""}"><span class="db-pos">${num(r.pos)}</span>${face(r)}
-        <span class="db-name">${nm(r)}${tag(r)}</span><b class="db-score">${num(r.score)}</b></li>`;
-    const rest = top.slice(3, 5);
-    const shown = top.slice(0, 5);
-    const mine = b.me && !shown.some(r => r.me)
-      ? `${b.me.pos > shown.length + 1 ? `<li class="db-gap" aria-hidden="true">···</li>` : ""}${row({ pos: b.me.pos, score: b.me.score, me: true, name: Profiles.active().name, avatar: Profiles.active().avatar })}` : "";
-    return `<div class="dboard-h"><b>טבלת היום</b><small>${num(b.total || 0)} בטבלה${b.bots ? ` · ${num(b.bots)} מחשב` : ""}</small></div>
-      <div class="db-podium">${pod}</div>
-      ${rest.length || mine ? `<ol class="dboard-list">${rest.map(row).join("")}${mine}</ol>` : ""}`;
   }
 
   $("#btn-daily").onclick = () => {
