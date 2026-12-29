@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.122";
+const APP_VERSION = "1.0.123";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -7217,8 +7217,17 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     turkish: "טורקי: 1-2 מחליף צדדים · 3-4 דאבל לבחירה · 5-6 מזיז 2 חיילים חופשי · דאבל = תור נוסף.",
   };
 
+  /* הציון הממוצע שהמאמן נותן לכל רמה, מדוד במשחקים שלמים (רוב המשחקים
+     בטווח). אם משנים את LEVEL_LOSS או TURKISH_BAND — למדוד שוב */
+  const LEVEL_DESC = {
+    regular: { easy: "75–85", medium: "85–95", hard: "95+" },
+    turkish: { easy: "60–75", medium: "75–85", hard: "90+" },
+  };
+
   function syncVariantNote() {
     $("#variant-note").textContent = VARIANT_NOTE[pendingVariant];
+    for (const [lvl, range] of Object.entries(LEVEL_DESC[pendingVariant]))
+      $(`#lvl-cards .lvl-card[data-v="${lvl}"] .lvl-q`).textContent = range;
     renderLevelRanks();
   }
 
