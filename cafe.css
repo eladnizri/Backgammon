@@ -2464,3 +2464,21 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 svg.li { width: 1.1em; height: 1.1em; vertical-align: -0.17em; display: inline-block; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 svg.li.f { fill: #E2A72E; stroke: #E2A72E; }
 .fr-legend::before { content: ""; width: max(10px, 40%); aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23F6D36B' stroke='%23A8740F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z' /%3E %3Cpath d='M5 21h14' /%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* טבלת האתגר היומי */
+.dboard { margin: 12px 0 6px; text-align: start; }
+.dboard-h { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 6px; }
+.dboard-h b { font-size: 1rem; }
+.dboard-h small { opacity: .65; font-weight: 600; }
+.dboard-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dboard-list li { display: grid; grid-template-columns: 26px 28px 1fr auto; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 10px; background: rgba(62, 39, 21, .07); font-weight: 600; }
+.dboard-list li.me { background: #3E2715; color: #F4E6CB; }
+.dboard-list li.db-gap { display: block; background: none; text-align: center; padding: 0; line-height: .8; opacity: .5; }
+.db-pos { text-align: center; font-weight: 800; }
+.p1 .db-pos { color: #C8921B; } .p2 .db-pos { color: #8E9AA6; } .p3 .db-pos { color: #B06A3B; }
+li.me .db-pos { color: inherit; }
+.db-av { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 18px; line-height: 1; }
+.db-av > * { width: 100%; height: 100%; }
+.db-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-score { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.dboard-msg { margin: 6px 0 0; font-size: .85rem; opacity: .7; text-align: center; }

@@ -435,9 +435,19 @@ const Social = (() => {
     return rpc("bg_rank_set", Object.assign(auth(), { p_d: d, p_season: season || null }));
   }
 
+  /* ---------- אתגר יומי: ניסיון אחד ביום, טבלה משותפת ---------- */
+  function dailySubmit(day, score) {
+    if (!ready() || !me) return Promise.reject(new Error("offline"));
+    return rpc("bg_daily_submit", Object.assign(auth(), { p_day: day, p_score: score }));
+  }
+  function dailyBoard(day) {
+    if (!ready() || !me) return Promise.reject(new Error("offline"));
+    return rpc("bg_daily_board", Object.assign(auth(), { p_day: day }));
+  }
+
   return {
     on, start, syncProfile, setStatus,
-    reportGame, checkReports, setRank,
+    reportGame, checkReports, setRank, dailySubmit, dailyBoard,
     me: () => me,
     friends: () => friends,
     /* חבר בגרסה ישנה עדיין מפרסם את המזהה עצמו */

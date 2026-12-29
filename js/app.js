@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.119";
+const APP_VERSION = "1.0.120";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -6650,13 +6650,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const sub = $("#daily-sub");
     if (!sub) return;
     if (res) {
-      sub.innerHTML = `שיחקת היום · ${starsHtml(res.stars)}`;
+      sub.innerHTML = res.pos ? `שיחקת היום · מקום ${res.pos} מתוך ${res.total}` : `שיחקת היום · ${starsHtml(res.stars)}`;
     } else {
       sub.textContent = "פוזיציה חדשה כל יום";
     }
   }
 
   function startDailyChallenge() {
+    if (todayDailyResult()) { showDailyPlayed(); return; }   // ניסיון אחד ביום
     const idx = dailyLevelIndex();
     const lv = DAILY_LEVELS[idx];
 
@@ -6718,10 +6719,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     render();
 
     const stars = starsForScore(r.score);
-    const saved = dailyLoad();
-    if (saved.date !== todayStr() || (stars > (saved.stars || 0))) {
-      dailySave({ date: todayStr(), stars, score: r.score });
-    }
+    if (!todayDailyResult()) dailySave({ date: todayStr(), stars, score: r.score });
     renderDailyBtn();
     Analytics.track("daily_done", { score: r.score, stars });
     r.score >= 90 ? Sfx.win() : null;
@@ -6735,7 +6733,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const r = d.result;
     const stars = starsForScore(r.score);
     const starStr = "⭐".repeat(stars) + "☆".repeat(3 - stars);
-    const head = stars === 3 ? "🏆 מושלם!" : stars === 2 ? "👏 יפה מאוד" : stars >= 1 ? "🙂 עברת!" : "😅 נסה שוב";
+    const head = stars === 3 ? "🏆 מושלם!" : stars === 2 ? "👏 יפה מאוד" : stars >= 1 ? "🙂 עברת!" : "😅 מחר יהיה טוב יותר";
     const canCoach = !r.forced && r.bestMoves && r.bestMoves.length > 0;
     const coachLabel = stars === 3 ? "🎬 ראה את המהלך (ניחשת נכון!)" : "🎬 הצג את המהלך הטוב ביותר";
     const shareText = `🎯 אתגר יומי שש-בש · ${todayNice()}\n${starStr} · ${r.score}/100\n6besh.site`;
@@ -6747,42 +6745,73 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       ${canCoach ? `<div class="actions"><button class="pill-btn wide gold" id="m-daily-coach">${coachLabel}</button></div>` : ""}
       <div class="actions">
         <button class="pill-btn wide" id="m-daily-share">📤 שתף תוצאה</button>
-        <button class="pill-btn wide" id="m-daily-retry">🔄 נסה שוב</button>
         <button class="pill-btn wide" id="m-daily-home">חזרה לתפריט</button>
-      </div>`);
+      </div>
+      <div class="dboard" id="m-dboard"><p class="dboard-msg">טוען את טבלת היום…</p></div>`);
+    loadDailyBoard();
     const coachBtn = $("#m-daily-coach");
     if (coachBtn) coachBtn.onclick = () => { hideModal(); Game.lastCoach = r; openCoach(); $("#coach-close").textContent = "חזרה לתוצאה"; };
     $("#m-daily-share").onclick = () => {
       navigator.clipboard.writeText(shareText).catch(() => {});
       snack("הועתק ללוח ✓");
     };
-    $("#m-daily-retry").onclick = () => { hideModal(); startDailyChallenge(); };
     $("#m-daily-home").onclick = () => { Game.daily = null; hideModal(); showScreen("home"); renderDailyBtn(); };
   }
 
-  $("#btn-daily").onclick = () => {
+  /* כבר שיחקת היום: הציון, הטבלה, ואתגר חדש מחר */
+  function showDailyPlayed() {
     const res = todayDailyResult();
-    if (res) {
-      const stars = "⭐".repeat(res.stars) + "☆".repeat(3 - res.stars);
-      const shareText = `🎯 אתגר יומי שש-בש · ${todayNice()}\n${stars} · ${res.score}/100\n6besh.site`;
-      showModal(`
-        <h3>🎯 אתגר יומי</h3>
-        <p class="daily-score">${res.score}<span>/100</span></p>
-        <p class="acad-result-stars">${stars}</p>
-        <p class="acad-result-info">כבר שיחקת היום! חזור מחר לאתגר חדש.</p>
-        <div class="actions">
-          <button class="pill-btn wide gold" id="m-daily2-share">📤 שתף תוצאה</button>
-          <button class="pill-btn wide" id="m-daily2-retry">🔄 שחק שוב</button>
-        </div>`);
-      $("#m-daily2-share").onclick = () => {
-        navigator.clipboard.writeText(shareText).catch(() => {});
-        snack("הועתק ללוח ✓");
-        hideModal();
-      };
-      $("#m-daily2-retry").onclick = () => { hideModal(); startDailyChallenge(); };
-    } else {
-      startDailyChallenge();
-    }
+    const stars = "⭐".repeat(res.stars) + "☆".repeat(3 - res.stars);
+    const shareText = `🎯 אתגר יומי שש-בש · ${todayNice()}\n${stars} · ${res.score}/100\n6besh.site`;
+    showModal(`
+      <h3>🎯 אתגר יומי</h3>
+      <p class="daily-score">${res.score}<span>/100</span></p>
+      <p class="acad-result-stars">${stars}</p>
+      <p class="acad-result-info">כבר שיחקת היום! אתגר חדש מחר.</p>
+      <div class="dboard" id="m-dboard"><p class="dboard-msg">טוען את טבלת היום…</p></div>
+      <div class="actions">
+        <button class="pill-btn wide gold" id="m-daily2-share">📤 שתף תוצאה</button>
+        <button class="pill-btn wide" id="m-daily2-close">סגור</button>
+      </div>`);
+    $("#m-daily2-share").onclick = () => {
+      navigator.clipboard.writeText(shareText).catch(() => {});
+      snack("הועתק ללוח ✓");
+      hideModal();
+    };
+    $("#m-daily2-close").onclick = () => hideModal();
+    loadDailyBoard();
+  }
+
+  /* טבלת היום מהשרת. הציון נשלח פעם אחת (הניסיון הראשון); אם השליחה
+     נכשלה (בלי חיבור) — שולחים שוב בפתיחה הבאה של הטבלה */
+  async function loadDailyBoard() {
+    const res = todayDailyResult();
+    const box = () => document.getElementById("m-dboard");
+    if (!res) return;
+    let b = null;
+    try { b = res.sent ? await Social.dailyBoard(res.date) : await Social.dailySubmit(res.date, res.score); } catch (_) {}
+    if (b && !res.sent) Object.assign(res, { sent: true });
+    if (b && b.me) Object.assign(res, { pos: b.me.pos, total: b.total });
+    if (b) { dailySave(res); renderDailyBtn(); }
+    const el = box();
+    if (el) el.innerHTML = b ? dailyBoardHtml(b) : `<p class="dboard-msg">הטבלה תופיע כשיש חיבור לאינטרנט</p>`;
+  }
+
+  function dailyBoardHtml(b) {
+    const row = r => `<li class="${r.me ? "me" : ""}${r.pos <= 3 ? " p" + r.pos : ""}">
+        <span class="db-pos">${num(r.pos)}</span><span class="db-av${AV[r.avatar] ? " drawn" : ""}" aria-hidden="true">${avatarHtml(safeAv(r.avatar) || undefined)}</span>
+        <span class="db-name">${escapeHtml(r.name || "שחקן")}${r.me ? " (אתה)" : ""}</span><b class="db-score">${num(r.score)}</b></li>`;
+    const top = (Array.isArray(b.top) ? b.top : []).slice(0, 5);   // 5 הראשונים — שייכנס בחלון בלי גלילה
+    const mine = b.me && b.me.pos > top.length
+      ? `${b.me.pos > top.length + 1 ? `<li class="db-gap" aria-hidden="true">⋯</li>` : ""}${row({ pos: b.me.pos, score: b.me.score, me: true, name: Profiles.active().name, avatar: Profiles.active().avatar })}` : "";
+    return `<div class="dboard-h"><b>טבלת היום</b><small>${num(b.total || 0)} ${b.total === 1 ? "שחקן" : "שחקנים"}</small></div>
+      <ol class="dboard-list">${top.map(row).join("")}${mine}</ol>
+      ${(b.total || 0) < 5 ? `<p class="dboard-msg">עוד מעט שחקנים היום — אתגר חבר שיצטרף לטבלה</p>` : ""}`;
+  }
+
+  $("#btn-daily").onclick = () => {
+    if (todayDailyResult()) showDailyPlayed();
+    else startDailyChallenge();
   };
 
   /* ---------- אימוג'י מול חבר ---------- */
