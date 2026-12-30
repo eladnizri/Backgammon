@@ -1465,7 +1465,7 @@ html[dir="rtl"] .toggle.on i { transform: translateX(-19px); }
   #dock       { grid-area: dock; justify-content: flex-start; padding: 4px 0 6px; }
 
   .title { font-size: .85rem; }
-  .title-sub { display: none; }
+  .title-sub, .title-row .title-sub { display: none; }
   #win-bar { display: none; }
   .strip { margin: 2px 0; padding: 5px 9px; flex-wrap: wrap; row-gap: 5px; }
   .borne { flex-basis: 100%; order: 3; height: 12px; }
@@ -2201,7 +2201,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 .daily-score span { font-size: 20px; font-weight: 500; opacity: .6; }
 
 /* אימוג'י מול חבר */
-#emoji-btn { flex: none; font-size: 22px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); margin-inline-start: 8px; }
+#emoji-btn { flex: none; font-size: 22px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); margin-inline-start: 8px; color: var(--text); }
 #emoji-btn[hidden] { display: none; }
 #emoji-bar { position: absolute; left: 8px; top: calc(100% + 6px); z-index: 58; transform: translateZ(0); display: grid; grid-template-columns: repeat(4, 44px); gap: 6px; padding: 8px; border-radius: 16px; background: rgba(20,22,28,.96); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 #emoji-bar[hidden] { display: none; }
@@ -2274,9 +2274,11 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 #strip-ai.net-off .avatar::after { background: #e2504c; animation: net-blink 1s steps(2) infinite; }
 @keyframes net-blink { 50% { opacity: .3; } }
 
+/* תוצאת המשחקון באותה שורה עם "מול חבר", כדי שלא תגלוש על כרטיס השחקן */
+.title-row { display: flex; justify-content: center; align-items: baseline; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
+.title-row .title-sub { display: inline; }
 .match-chip {
   display: inline-flex; align-items: baseline; gap: 3px;
-  margin-top: 2px;
   font-size: .72rem; font-weight: 700;
   font-variant-numeric: tabular-nums;
   direction: rtl;
