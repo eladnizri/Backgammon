@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.124";
+const APP_VERSION = "1.0.125";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -1761,7 +1761,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     /* המהלך הראשון של השחקן במשחק — שלב "התחיל לשחק" במשפך של הדשבורד */
     if (Game.gid && Game.move1 !== Game.gid) {
       Game.move1 = Game.gid;
-      Analytics.track("game_move1", { mode: Game.mode, level: Game.level, variant: Game.variant });
+      Analytics.track("game_first_move", { mode: Game.mode, level: Game.level, variant: Game.variant });
     }
 
     Stats.add("turns");
