@@ -2641,3 +2641,14 @@ html.big-text .row > .seg { max-width: 100%; }
 #board-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 html.big-text .seg > button { min-width: 0; }
 html.big-text .seg .lock-tag, html.big-text .avp-opt .lock-tag { white-space: normal; overflow-wrap: anywhere; }
+
+/* שורת אמון: מה שאין כאן */
+.trust-line { margin: 14px 0 0; text-align: center; font-size: max(.875rem, 14px); font-weight: 700; color: var(--text-dim); letter-spacing: .01em; }
+.about-hero .trust-line { margin-top: 6px; }
+
+/* הטעות שחוזרת אצלך */
+.stat-sec.recur .recur-head { margin: 4px 0 6px; font-size: 1rem; }
+.stat-sec.recur .recur-head b { font-size: 1.15rem; }
+.stat-sec.recur .recur-tip { margin: 0 0 12px; font-size: 1rem; line-height: 1.5; color: var(--text-dim); }
+.stat-sec.recur .recur-go { width: 100%; }
+.stat-sec.recur .recur-note { margin: 0 0 10px; font-size: max(.875rem, 14px); color: var(--text-dim); }

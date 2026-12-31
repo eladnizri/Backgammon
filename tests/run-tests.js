@@ -406,5 +406,24 @@ console.log("שש-בש טורקי — בחירות AI:");
   assert(w === 15 && b === 15, "המספר הכולל של החיילים נשמר");
 }
 
+console.log("סוג הטעות שכל שלב באקדמיה מתרגל:");
+{
+  /* ACADEMY_KINDS ב-js/app.js חייב להתאים לשלבים: אם השלבים משתנים,
+     מעדכנים את המחרוזת לפי מה שהבדיקה הזו מדפיסה */
+  const lvSrc = fs.readFileSync(path.join(__dirname, "..", "js/academy-levels.js"), "utf8");
+  vm.runInContext(lvSrc, ctx);
+  const levels = vm.runInContext("ACADEMY_LEVELS", ctx);
+  const classifyError = vm.runInContext("classifyError", ctx);
+  const got = levels.map(lv => {
+    const fin = uniqueFinalStates(generateTurns(lv.state, WHITE, lv.dice))
+      .map(f => ({ s: f.state, v: evaluate(f.state, WHITE) })).sort((a, b) => b.v - a.v);
+    return (fin.length < 2 ? "build" : classifyError(lv.state, WHITE, fin[1].s, fin[0].s, isRace(lv.state)))[0];
+  }).join("");
+  const app = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
+  const m = app.match(/const ACADEMY_KINDS = "([a-z]+)";/);
+  assert(m && m[1] === got, "ACADEMY_KINDS תואם לשלבים" + (m && m[1] === got ? "" : ` — צריך להיות: ${got}`));
+  for (const ch of "abdr") assert(got.includes(ch), `יש לפחות שלב אחד מסוג ${ch}`);
+}
+
 console.log(failed === 0 ? "\nכל הבדיקות עברו ✓" : `\n${failed} בדיקות נכשלו ✗`);
 process.exit(failed === 0 ? 0 : 1);

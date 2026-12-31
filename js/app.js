@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.130";
+const APP_VERSION = "1.0.131";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -2737,6 +2737,59 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* השורה התחתונה: הטעות היקרה ביותר במשחק, אם הייתה כזו */
   const KIND_NAME = { attack: "התקפה", build: "בנייה", defend: "הגנה", race: "מרוץ" };
 
+  /* ---------- הטעות שחוזרת אצלך ----------
+     מסכמים את סוגי הטעויות ב-10 המשחקים האחרונים, ומציעים שלב באקדמיה
+     שמתרגל בדיוק את זה. ACADEMY_KINDS: לכל שלב, סוג הטעות שהוא מתרגל
+     (a התקפה, b בנייה, d הגנה, r מרוץ) — מה שמפספסים אם בוחרים את המהלך
+     השני הכי טוב במקום הטוב ביותר. נבדק מול השלבים עצמם ב-tests/run-tests.js. */
+  const RECUR_GAMES = 10;
+  const ACADEMY_KINDS = "bbbbababbbabbbdbrbbbbbbdabbbbdbbdabbbbbdbdbrbrbbradbbbbdbbbbbbbabbdbbbaabdbbbbbbbbbabbdbbbbabbbbbaba";
+  const KIND_TIP = {
+    attack: "פספסת הכאות שהיו שוות את הסיכון. לפני כל מהלך, בדוק אם אפשר להכות חייל בודד של היריב.",
+    build: "פספסת נקודות שהיה אפשר לסגור. כשיש בחירה, סגור נקודה — במיוחד בבית שלך ומול חיילים של היריב.",
+    defend: "השארת חיילים בודדים במקומות שקל לפגוע בהם. כשאין סיבה טובה, צמצם את הזריקות שפוגעות בך.",
+    race: "במרוץ כל צעד חשוב: הכנס והורד חיילים בלי לבזבז פיפים.",
+  };
+  function recurringMistake() {
+    const rec = Array.isArray(Stats.d.kindsRecent) ? Stats.d.kindsRecent : [];
+    const src = rec.length >= 3 ? rec : null;
+    const tot = { n: 0, loss: 0 };
+    const by = {};
+    if (src) for (const g of src) for (const k of Object.keys(KIND_NAME)) {
+      if (!g[k]) continue;
+      by[k] = by[k] || { n: 0, loss: 0 };
+      by[k].n += g[k]; by[k].loss += g[k + "Loss"] || 0;
+      tot.n += g[k]; tot.loss += g[k + "Loss"] || 0;
+    }
+    if (!src || tot.n < 5 || tot.loss <= 0) return null;
+    const k = Object.keys(by).sort((a, b) => by[b].loss - by[a].loss)[0];
+    return { k, n: by[k].n, share: by[k].loss / tot.loss, games: src.length };
+  }
+  /* השלב הראשון מהסוג הזה שעוד לא קיבל 3 כוכבים. סדר האקדמיה נשמר:
+     אם השלב עוד נעול, מחזירים אותו עם locked כדי להגיד מתי ייפתח */
+  function practiceLevelFor(k) {
+    const ch = k[0];
+    for (let i = 0; i < ACADEMY_KINDS.length; i++) {
+      if (ACADEMY_KINDS[i] !== ch || academyStars(i) >= 3) continue;
+      return { i, locked: !academyUnlocked(i) };
+    }
+    return null;
+  }
+  function recurringHtml() {
+    const m = recurringMistake();
+    if (!m) return "";
+    const lv = practiceLevelFor(m.k);
+    return `<div class="stat-sec recur">
+        <h4>הטעות שחוזרת אצלך</h4>
+        <p class="recur-head"><b>${KIND_NAME[m.k]}</b> · ${Math.round(m.share * 100)}% מהסיכוי שאיבדת ב-${m.games} המשחקים האחרונים</p>
+        <p class="recur-tip">${KIND_TIP[m.k]}</p>
+        ${lv == null ? "" : !lv.locked
+          ? `<button class="pill-btn gold recur-go" data-practice="${lv.i}" data-k="${m.k}">תרגל באקדמיה · שלב ${lv.i + 1}</button>`
+          : `<p class="recur-note">שלב ${lv.i + 1} באקדמיה מתרגל בדיוק את זה. הוא נפתח כשתגיע אליו.</p>
+             <button class="pill-btn recur-go" data-academy data-k="${m.k}">המשך באקדמיה</button>`}
+      </div>`;
+  }
+
   function topMistakeHtml(sum) {
     const worst = sum.worst[0];
     if (!worst || worst.probLoss < 0.03) {
@@ -2890,6 +2943,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         kd[k + "Loss"] = (kd[k + "Loss"] || 0) + sum.kinds[k + "Loss"];
         kd.total = (kd.total || 0) + sum.kinds[k];
       }
+      const one = {};
+      for (const k of Object.keys(KIND_NAME)) if (sum.kinds[k]) { one[k] = sum.kinds[k]; one[k + "Loss"] = sum.kinds[k + "Loss"]; }
+      const rec = Array.isArray(Stats.d.kindsRecent) ? Stats.d.kindsRecent : [];
+      rec.push(one);
+      Stats.d.kindsRecent = rec.slice(-RECUR_GAMES);
     }
 
     /* רישום התוצאה לסטטיסטיקה המצטברת. הפילוח לפי רמת קושי נוגע רק
@@ -3791,6 +3849,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     x.fillText("מי מגיע לזה? 🎲", W / 2, 1120);
     x.direction = "ltr"; x.fillStyle = "#F3D27A"; x.font = "700 44px system-ui, sans-serif";
     x.fillText("6besh.site", W / 2, 1230);
+    x.direction = "rtl"; x.fillStyle = "#CDB48C"; x.font = "500 28px system-ui, sans-serif";
+    x.fillText("בלי פרסומות · בלי מטבעות · בלי קניות", W / 2, 1280);
     return cv;
   }
   async function shareRank() {
@@ -4353,7 +4413,10 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     x.fillStyle = "rgba(227,189,119,.75)";
     x.font = "700 30px system-ui, sans-serif";
-    x.fillText(r.online ? "שש-בש · 6besh.site" : "שש-בש · עם מאמן אישי", W / 2, H - 60);
+    x.fillText("שש-בש · 6besh.site", W / 2, H - 98);
+    x.fillStyle = "rgba(227,189,119,.55)";
+    x.font = "500 24px system-ui, sans-serif";
+    x.fillText("בלי פרסומות · בלי מטבעות · בלי קניות", W / 2, H - 56);
     return cv;
   }
 
@@ -7877,6 +7940,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         </div>
       </div>
 
+      ${recurringHtml()}
+
       ${!(d.kinds && d.kinds.total) ? "" : `<div class="stat-sec">
         <h4>איפה הלכו הנקודות</h4>
         ${kindsHtml(d.kinds, false, true)}
@@ -7972,6 +8037,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const me = Profiles.active();
     host.innerHTML = `<div class="stats-who"><span class="stats-av${AV[me.avatar] ? " drawn" : ""}">${avatarHtml(me.avatar)}</span><b>${escapeHtml(me.name)}</b>${infoBtn("pr", "מה זה PR")}</div>` +
       html;
+    host.querySelectorAll("[data-practice]").forEach(b => b.onclick = () => {
+      Analytics.track("mistake_practice", { k: b.dataset.k, level: +b.dataset.practice + 1 });
+      startAcademyLevel(+b.dataset.practice);
+    });
+    host.querySelectorAll("[data-academy]").forEach(b => b.onclick = () => {
+      Analytics.track("mistake_practice", { k: b.dataset.k, level: 0 });
+      showScreen("academy"); renderAcademyGrid();
+    });
     $("#stats-reset").onclick = () => {
       inlineConfirm($("#stats-reset"), "לאפס את כל הסטטיסטיקות?", () => {
         Stats.reset();
