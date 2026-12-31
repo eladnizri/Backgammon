@@ -97,15 +97,13 @@
       <button class="hm-ck dk" id="btn-academy"><span class="i" aria-hidden="true"><svg class="li" aria-hidden="true"><use href="#i-graduation-cap"/></svg></span>אקדמיה<small class="vh" id="academy-sub">100 שלבים עם קושי עולה</small></button>
     </div>
 
-    <div class="home-foot-row">
-      <button class="foot-link" id="btn-stats">סטטיסטיקות</button>
-      <span class="foot-sep" aria-hidden="true">·</span>
-      <button class="foot-link" id="btn-settings">הגדרות</button>
-      <span class="foot-sep" aria-hidden="true">·</span>
-      <button class="foot-link" id="btn-look">עיצוב</button>
-      <span class="foot-sep" aria-hidden="true">·</span>
-      <button class="foot-link" id="btn-about">אודות</button>
-    </div>
+    <!-- ארבעה כפתורים גדולים עם אייקון ושם, בהישג האגודל -->
+    <nav class="home-foot-row" aria-label="עוד">
+      <button class="foot-link" id="btn-stats"><svg class="li" aria-hidden="true"><use href="#i-chart-column"/></svg><span>סטטיסטיקות</span></button>
+      <button class="foot-link" id="btn-settings"><svg class="li" aria-hidden="true"><use href="#i-settings"/></svg><span>הגדרות</span></button>
+      <button class="foot-link" id="btn-look"><svg class="li" aria-hidden="true"><use href="#i-palette"/></svg><span>עיצוב</span></button>
+      <button class="foot-link" id="btn-about"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg><span>אודות</span></button>
+    </nav>
   </div>
 </div>
 
@@ -303,8 +301,10 @@
       <span class="about-version" id="about-version"></span>
     </div>
 
-    <div class="about-section">
-      <h3>מה יש פה?</h3>
+    <div class="about-section about-info">
+      <h3>מה יש פה? <button type="button" class="info-btn" data-info="features" aria-label="הסבר: מה יש באפליקציה">i</button></h3>
+      <p class="about-one">רגיל וטורקי, מאמן אישי, משחק מול חבר, 4 רמות, אקדמיה ואתגר יומי.</p>
+      <template id="info-features">
       <ul class="about-list">
         <li><b>שש-בש רגיל</b> — חוקים קלאסיים עם קוביית הכפלה, ומשחק עד 3, 5, 7 או 11 נקודות</li>
         <li><b>שש-בש טורקי</b> — חוקים מיוחדים לזריקות 1-2, 3-4, 5-6</li>
@@ -313,13 +313,16 @@
         <li><b>4 רמות קושי</b> — מקלה ועד מאסטר, ועוד אקדמיה של 100 שלבים ואתגר יומי</li>
         <li><b>9 ערכות לוח</b> — קפה, שנהב, מועדון ניאון, דמשקאי, מרצפות סבתא, חוף תל אביב, שקיעה במדבר, אצטדיון ושחור-לבן</li>
       </ul>
+      </template>
     </div>
 
-    <div class="about-section">
-      <h3>קרדיטים</h3>
+    <div class="about-section about-info">
+      <h3>קרדיטים <button type="button" class="info-btn" data-info="credits" aria-label="הסבר: קרדיטים">i</button></h3>
+      <template id="info-credits">
       <p>פותח ע"י <b>אלעד ניזרי</b></p>
       <p>מנוע המשחק, המאמן ו-AI נבנו מאפס.</p>
       <p>עיצוב: שולחן בקפה</p>
+      </template>
     </div>
 
     <div class="about-section about-info" id="about-privacy">
@@ -605,7 +608,14 @@
     </div>
 
     <div id="sheet-look">
-    <div class="row row-wrap">
+    <!-- קטגוריה אחת בכל פעם, כדי שהמגש לא יהיה ארוך -->
+    <div class="seg wide-seg look-tabs" id="look-tabs" role="tablist" aria-label="מה לעצב">
+      <button data-v="board" role="tab" class="on" aria-selected="true">לוח</button>
+      <button data-v="dice" role="tab" aria-selected="false">קוביות</button>
+      <button data-v="ck" role="tab" aria-selected="false">חיילים</button>
+      <button data-v="me" role="tab" aria-selected="false">פרופיל</button>
+    </div>
+    <div class="row row-wrap" data-look="board">
       <span class="row-lbl">ערכת לוח</span>
       <div class="seg" id="board-seg">
         <button data-v="cafe" class="on">קפה</button>
@@ -622,7 +632,7 @@
       </div>
     </div>
 
-    <div class="row row-wrap">
+    <div class="row row-wrap" data-look="dice">
       <span class="row-lbl">קוביות</span>
       <div class="dice-prev" id="dice-prev" aria-hidden="true"></div>
       <div class="seg" id="dice-seg">
@@ -645,22 +655,22 @@
       </div>
     </div>
 
-    <div class="row row-wrap">
+    <div class="row row-wrap" data-look="ck">
       <span class="row-lbl">חיילים</span>
       <div class="seg look-seg" id="ck-seg"></div>
     </div>
 
-    <div class="row row-wrap">
+    <div class="row row-wrap" data-look="me">
       <span class="row-lbl">מסגרת לאווטאר</span>
       <div class="seg look-seg" id="frame-seg"></div>
     </div>
 
-    <div class="row row-wrap">
+    <div class="row row-wrap" data-look="me">
       <span class="row-lbl">רקע לאווטאר</span>
       <div class="seg look-seg" id="avbg-seg"></div>
     </div>
 
-    <div class="row row-wrap">
+    <div class="row row-wrap" data-look="me">
       <span class="row-lbl">כיתוב השם</span>
       <div class="seg look-seg" id="name-seg"></div>
     </div>
@@ -681,6 +691,11 @@
         <button data-v="60">60ש׳</button>
         <button data-v="120">2ד׳</button>
       </div>
+    </div>
+
+    <div class="row">
+      <span class="row-lbl">טקסט גדול</span>
+      <button class="toggle" id="bigtext-toggle" role="switch" aria-label="טקסט גדול" aria-checked="false"><i></i></button>
     </div>
 
     <div class="row">
@@ -781,6 +796,9 @@
 <symbol id="i-party-popper" viewBox="0 0 24 24"><path d="M10 2.015a3 3 0 0 1 .836 3.216" /> <path d="M14.53 8.849c0-.798.37-1.596 1.755-1.596 1.126 0 1.855-.515 1.855-1.684C18.153 2.948 20.6 2 22 2" /> <path d="M15 2h.01" /> <path d="M21 16h.01" /> <path d="M22 11.764a3 3 0 0 0-4.246.247" /> <path d="M22 7h.01" /> <path d="M3.828 15.828 8.13 20.13" /> <path d="m5.46 11.462 7.001 7" /> <path d="M6 3h.01" /> <path d="M6.591 8.465a1 1 0 0 1 1.585-.249l7.595 7.454a1 1 0 0 1-.341 1.646l-12.134 4.68A1 1 0 0 1 2 20.713L6.54 8.579z" /></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol>
 <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /> <path d="M12 18h.01" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /> <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /> <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /> <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /> <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 11.979 2z" /></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></symbol>
 <symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></symbol>
 <symbol id="i-heart-handshake" viewBox="0 0 24 24"><path d="M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762" /></symbol>
 <symbol id="i-clapperboard" viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956" /> <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" /> <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> <path d="m6.18 5.276 3.1 3.899" /></symbol>

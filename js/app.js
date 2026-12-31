@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.127";
+const APP_VERSION = "1.0.128";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -2800,11 +2800,17 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       <p>${netConfigured() ? "המשחק עובר דרך האינטרנט, אז אפשר לשחק מכל מקום."
         : "מצב מקומי: עובד בין לשוניות באותו דפדפן. לחיבור דרך האינטרנט צריך חיבור רשת פעיל."}</p>` },
     variant: { t: "סוג משחק", h: () => `<p><b>רגיל:</b> ${VARIANT_NOTE.regular}</p><p><b>טורקי:</b> ${VARIANT_NOTE.turkish.replace(/^טורקי: /, "")}</p>` },
+    pr: { t: "מה זה PR", h: () => `<p>PR הוא הסולם התחרותי המקובל: סך הנקודות שאבדו בטעויות, לחלק למספר ההחלטות. ככל שנמוך יותר, טוב יותר.</p>
+      <ul><li>מתחת ל-2.5: רמה עולמית</li><li>2.5–5: מצוין</li><li>5–7.5: מומחה</li><li>7.5–12.5: מתקדם</li><li>12.5–17.5: בינוני</li><li>17.5–22.5: חובב</li><li>מעל 22.5: מתחיל</li></ul>
+      ${Stats.d.decisions ? `<p>נמדד אצלך על ${num(Stats.d.decisions)} החלטות, מהלכים וקוביה.</p>` : ""}` },
     timer: { t: "טיימר מול המחשב", h: () => `<p>הזמן לכל תור כשמשחקים מול המחשב. מול חבר יש תמיד 60 שניות לתור.</p>` },
     livecoach: { t: "מאמן מול חבר", h: () => `<p>ציון אחרי כל מהלך במשחק מול חבר. רק אתה רואה אותו.</p>` },
+    features: { t: "מה יש פה?" },
+    credits: { t: "קרדיטים" },
     privacy: { t: "פרטיות" },
     terms: { t: "תנאי שימוש" },
   };
+  const infoBtn = (k, label) => `<button type="button" class="info-btn" data-info="${k}" aria-label="הסבר: ${label}">i</button>`;
   let infoFrom = null;
   function openInfo(key, from) {
     const it = INFO[key];
@@ -3657,6 +3663,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   /* ההסבר המלא של הדרגות — נפתח מכפתור i בכותרת המסך */
   function rankHowHtml() {
     const R = Rank.cfg;
+    const caps = LEVEL_ORDER.map(l => `<li><span>${LEVEL_NAME[l]}</span><b>${R.levelCap[l] >= Rank.top() ? "בלי תקרה" : "עד " + Rank.divName(R.levelCap[l])}</b></li>`).join("")
+      + `<li><span>מול חבר</span><b>בלי תקרה · נקודות מלאות</b></li>`;
     return `<p>${R.placementGames} משחקי היכרות קובעים את הדרגה הראשונה. נספרים משחקים מול חבר או מול המחשב מהרמה הבינונית ומעלה.</p>
         <ul class="rk-how">
         <li>רוב הנקודות מגיעות מאיכות ההחלטות: ה-PR שלך במשחק מול היעד של הדרגה. משחק טוב מעלה גם בהפסד.</li>
@@ -3672,6 +3680,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <li>לא נספרים: טורקי, אקדמיה ואתגר יומי.</li>
       </ul>
         <p>PR נמוך יותר = משחק טוב יותר. ברונזה עד יהלום מתחלקים לשלוש דרגות: III, אחריה II ואז I.</p>
+        <h4 class="info-sub">תקרה לפי רמה</h4>
+        <ul class="rk-caps">${caps}</ul>
         <p>הדרגה נשמרת במכשיר הזה, ובשרת כדי שחברים יראו אותה.</p>`;
   }
 
@@ -3715,8 +3725,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           <span class="rk-l-pr">${range}</span></li>`;
     }).reverse().join("");
 
-    const caps = LEVEL_ORDER.map(l => `<li><span>${LEVEL_NAME[l]}</span><b>${R.levelCap[l] >= Rank.top() ? "בלי תקרה" : "עד " + Rank.divName(R.levelCap[l])}</b></li>`).join("")
-      + `<li><span>מול חבר</span><b>בלי תקרה · נקודות מלאות</b></li>`;
 
     $("#ranks-body").innerHTML = `
       <section class="rk-sec rk-mine">${me}
@@ -3729,10 +3737,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
       <section class="rk-sec">
         <h4>פרסים <small class="rk-h-sub">נשארים אצלך לתמיד</small></h4>
         ${rewardsHtml(st)}
-      </section>
-      <section class="rk-sec">
-        <h4>תקרה לפי רמה</h4>
-        <ul class="rk-caps">${caps}</ul>
       </section>
 `;
     setRankVars($("#ranks-body .rk-mine"), st);
@@ -7850,18 +7854,14 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         </div>
       </div>` : "";
 
+    /* מסך אחד: ארבעה מספרים עיקריים, הגרף והמאזן מול חברים. כל השאר ב"פירוט" */
     let html = `
       <div class="stat-sec">
-        <h4>סיכום</h4>
-        <div class="stat-grid">
+        <div class="stat-grid g4">
           ${card(d.games, "משחקים")}
-          ${card(Stats.winRate() + "%", "אחוז ניצחון", true)}
-          ${card(avg == null ? "—" : avg, "ציון ממוצע", true)}
-          ${card(pr == null ? "—" : pr.toFixed(1), "PR · נמוך = טוב", true)}
-          ${card(d.wins, "ניצחונות")}
-          ${card(d.losses, "הפסדים")}
-          ${card(d.pointsWon || 0, "נקודות", true)}
-          ${d.draws ? card(d.draws, "תיקו") : card(d.streak, "רצף נוכחי")}
+          ${card(Stats.winRate() + "%", "ניצחון", true)}
+          ${card(pr == null ? "—" : pr.toFixed(1), pr == null ? "PR" : "PR · " + prLabel(pr).label, true)}
+          ${card(d.streak, "רצף נוכחי")}
         </div>
       </div>
 
@@ -7870,16 +7870,19 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         ${kindsHtml(d.kinds, false, true)}
       </div>`}
 
-      ${pr == null ? "" : `<div class="stat-sec">
-        <h4>רמה לפי PR</h4>
-        <div class="pr-box ${prLabel(pr).cls}">
-          <span class="pr-num">${pr.toFixed(1)}</span>
-          <span class="pr-lbl">${prLabel(pr).label}</span>
-          <span class="pr-note">PR הוא הסולם התחרותי המקובל: סך הנקודות שאבדו בטעויות, לחלק למספר ההחלטות. ככל שנמוך יותר — טוב יותר. מתחת ל-2.5 רמה עולמית, 2.5–5 מצוין, 5–7.5 מומחה, 7.5–12.5 מתקדם, 12.5–17.5 בינוני, 17.5–22.5 חובב, מעל 22.5 מתחיל. נמדד על ${d.decisions} החלטות, מהלכים וקוביה.</span>
-        </div>
-      </div>`}
-
       ${vsSection}
+
+      <details class="stat-more"><summary>פירוט מלא</summary>
+      <div class="stat-sec">
+        <h4>עוד מספרים</h4>
+        <div class="stat-grid">
+          ${card(d.wins, "ניצחונות")}
+          ${card(d.losses, "הפסדים")}
+          ${card(avg == null ? "—" : avg, "ציון ממוצע", true)}
+          ${card(d.pointsWon || 0, "נקודות", true)}
+          ${d.draws ? card(d.draws, "תיקו") : ""}
+        </div>
+      </div>
 
       <div class="stat-sec">
         <h4>תוצאות</h4>
@@ -7951,10 +7954,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         </div>
       </div>
 
-      <button class="pill-btn wide" id="stats-reset">איפוס הסטטיסטיקות</button>`;
+      <button class="pill-btn wide" id="stats-reset">איפוס הסטטיסטיקות</button>
+      </details>`;
 
     const me = Profiles.active();
-    host.innerHTML = `<div class="stats-who"><span class="stats-av${AV[me.avatar] ? " drawn" : ""}">${avatarHtml(me.avatar)}</span><b>${escapeHtml(me.name)}</b></div>` +
+    host.innerHTML = `<div class="stats-who"><span class="stats-av${AV[me.avatar] ? " drawn" : ""}">${avatarHtml(me.avatar)}</span><b>${escapeHtml(me.name)}</b>${infoBtn("pr", "מה זה PR")}</div>` +
       html;
     $("#stats-reset").onclick = () => {
       inlineConfirm($("#stats-reset"), "לאפס את כל הסטטיסטיקות?", () => {
@@ -8002,6 +8006,13 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   $("#menu-btn").onclick = () => showSheet("game");
   $("#sheet-prefs-btn").onclick = () => setSheetMode("prefs");
   $("#sheet-look-btn").onclick = () => setSheetMode("look");
+  /* לשוניות העיצוב: רואים רק קטגוריה אחת */
+  function setLookTab(v) {
+    document.querySelectorAll("#look-tabs button").forEach(b => { const on = b.dataset.v === v; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+    document.querySelectorAll("#sheet-look [data-look]").forEach(r => { r.hidden = r.dataset.look !== v; });
+  }
+  document.querySelectorAll("#look-tabs button").forEach(b => b.onclick = () => setLookTab(b.dataset.v));
+  setLookTab("board");
   $("#prefs-tabs").querySelectorAll("button").forEach(b => b.onclick = () => setSheetMode(b.dataset.v));
   $("#sheet-draw").onclick = offerDraw;
   $("#sheet-backdrop").onclick = e => { if (e.target.id === "sheet-backdrop") hideSheet(); };
@@ -8199,6 +8210,23 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     t.setAttribute("aria-checked", String(Game.autoRoll));
     updateButtons();
     armAutoRoll();
+  };
+
+  /* טקסט גדול: כל הטקסט שמוגדר ב-rem גדל ב-15%. הלוח עצמו נמדד בפיקסלים ולא משתנה */
+  const BIG_KEY = "shesh-besh-bigtext";
+  function setBigText(on) {
+    document.documentElement.classList.toggle("big-text", on);
+    const t = $("#bigtext-toggle");
+    t.classList.toggle("on", on);
+    t.setAttribute("aria-checked", String(on));
+  }
+  setBigText((() => { try { return localStorage.getItem(BIG_KEY) === "1"; } catch (_) { return false; } })());
+  $("#bigtext-toggle").onclick = () => {
+    const on = !document.documentElement.classList.contains("big-text");
+    setBigText(on);
+    try { localStorage.setItem(BIG_KEY, on ? "1" : "0"); } catch (_) {}
+    Analytics.track("big_text", { on: on ? 1 : 0 });
+    if (typeof fitBoard === "function") fitBoard();
   };
 
   $("#fx-toggle").classList.toggle("on", Fx.on);

@@ -2464,3 +2464,34 @@ body[data-screen="game"][data-board="stadium"] .strip::after, body[data-screen="
 svg.li { width: 1.1em; height: 1.1em; vertical-align: -0.17em; display: inline-block; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 svg.li.f { fill: #E2A72E; stroke: #E2A72E; }
 .fr-legend::before { content: ""; width: max(10px, 40%); aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23F6D36B' stroke='%23A8740F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z' /%3E %3Cpath d='M5 21h14' /%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* ==========================================================================
+   נגישות: גודל טקסט מינימלי 14 פיקסלים מחוץ ללוח, וטקסט רץ ב-16.
+   הכללים כאן אחרונים בכוונה, כדי לגבור על הגדלים הקטנים שהוגדרו קודם.
+   ========================================================================== */
+.hm-sub, #btn-play small, #screen-home .hm-card small,
+.rk-facts span, .rk-note, .rk-h-sub, .rk-l-pr, .rk-l-name small, .rw-next-cap,
+.rw-all summary small, .rw-div, .rw-items, .rk-me-txt span,
+.stat-card span, .stat-sec h4, .stat-row, .fr-title,
+.s-link, .sf-empty, .seg-lbl, .lvl-hint, .lvl-desc, .app-version,
+.lock-tag, .look-foot, .row-lbl, .row-txt small, .obj-txt small,
+.pill-btn, .seg button, .home-foot { font-size: max(.875rem, 14px); }
+.about-section p, .about-list li, .rk-how li, #info-body, #modal p.note { font-size: 1rem; }
+.info-btn { width: 24px; height: 24px; font-size: .85rem; }
+
+/* כפתורי התחתית במסך הבית: אייקון ושם, 56 פיקסלים גובה */
+.cafe-home .home-foot-row, .home-foot-row {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  width: 100%; max-width: 420px; margin-inline: auto;
+}
+.cafe-home .foot-link, .foot-link {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 56px; padding: 6px 2px; border-radius: 14px;
+  color: #3B2A1E; font-size: max(.8rem, 13px); font-weight: 700;
+  text-decoration: none;
+}
+.foot-link svg.li { width: 22px; height: 22px; }
+.foot-link:active { background: rgba(59, 42, 30, .08); }
+
+/* מצב טקסט גדול */
+html.big-text { font-size: 115%; }
