@@ -2495,3 +2495,134 @@ svg.li.f { fill: #E2A72E; stroke: #E2A72E; }
 
 /* מצב טקסט גדול */
 html.big-text { font-size: 115%; }
+
+/* ==========================================================================
+   מסך הבית: כרטיס קומפקטי — התמונה ליד השם, ופס ההתקדמות לדרגה הבאה במרכז
+   ========================================================================== */
+.hm-in { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "av who" "rk rk" "st st";
+  column-gap: 14px; align-items: center; text-align: start; padding: calc(14 * var(--u)) 16px calc(12 * var(--u)); }
+.hm-in .hm-av { grid-area: av; width: calc(72 * var(--u)); height: calc(72 * var(--u)); }
+.hm-av .who-av, .hm-av .who-av.drawn { font-size: calc(36 * var(--u)); }
+.hm-in .hm-who { grid-area: who; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 100%; }
+.hm-who .hm-name { margin: 0; font-size: calc(32 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-chev { flex: none; width: 18px; height: 18px; fill: none; stroke: #D7C3A2; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* כפתור הדרגה: התג והכיתוב בשורה אחת, והפס העבה מתחתיהם */
+.hm-in .hm-rkbtn { grid-area: rk; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "pill sub" "bar bar";
+  align-items: center; column-gap: 10px; width: 100%; padding-top: calc(12 * var(--u)); }
+.hm-rkbtn .hm-rk { grid-area: pill; }
+.hm-in .hm-sub { grid-area: sub; margin: 0; text-align: end; font-size: max(.875rem, 14px); font-weight: 700; color: #F4E6CB; line-height: 1.25; }
+.hm-in .hm-bar { grid-area: bar; margin: calc(10 * var(--u)) 0 0; height: calc(14 * var(--u)); min-height: 10px; border-radius: 99px; }
+.hm-in .hm-stats { grid-area: st; }
+
+/* שורת מצב מתחת לשלושת הכפתורים הכהים */
+.hm-acts { row-gap: calc(34 * var(--u)); }
+.hm-ck .hm-st { position: absolute; top: calc(100% + 9px); inset-inline: -14px; text-align: center;
+  font-size: max(.8rem, 13px); font-weight: 700; color: #4A3626; white-space: nowrap; }
+.hm-ck .hm-st svg { width: 13px; height: 13px; vertical-align: -2px; }
+#btn-daily .hm-st, #btn-daily.done .hm-st { opacity: 1; color: #4A3626; font-size: max(.8rem, 13px); font-weight: 700; }
+
+/* ==========================================================================
+   מסך המשחק: מספרים בפונט הגוף, מונה מגש, כותרת שקטה
+   ========================================================================== */
+/* ספרות בפונט הגוף ברוחב קבוע — הפונט המיוחד נשאר לכותרות */
+.hm-stats b, .stat-card b, #avg-chip .stat-num, .pipbox b, #modal .overall .num, #modal .rk-num,
+.sp-chip > b, #modal .sp-chip .rk-num, #gam-pct, .rk-facts b, #room-code, #s-code {
+  font-family: "Assistant", system-ui, sans-serif; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+}
+.hm-stats b { font-size: calc(19 * var(--u)); }
+.stat-card b { font-size: 1.55rem; line-height: 1.05; }
+#avg-chip .stat-num { font-size: 1.1rem; line-height: 1; }
+.pipbox b { font-size: 1.2rem; line-height: 1; }
+#modal .overall .num { font-size: 2.5rem; line-height: 1; }
+#modal .rk-num { font-size: 3.2rem; line-height: 1; }
+.sp-chip > b, #modal .sp-chip .rk-num { font-size: 1.55rem; line-height: 1; }
+#gam-pct { font-size: .92rem; }
+#room-code { font-size: 3rem; letter-spacing: .14em; }
+#s-code { font-size: 2rem; letter-spacing: .12em; }
+
+/* מונה ליד מגש החיילים שהורדו */
+.borne { overflow: visible; }
+.borne::after { content: attr(data-n) "/15"; flex: none; margin-inline-start: 4px; font-size: 12px; font-weight: 800;
+  font-variant-numeric: tabular-nums; color: var(--text-dim); direction: ltr; }
+.borne:not([data-n])::after { content: "0/15"; }
+
+/* כותרת שקטה בזמן משחק: רק "בינונית · רגיל", בלי שם האפליקציה */
+#topbar .title-brand { display: none; }
+#topbar .title-row .title-sub { font-size: 1rem; font-weight: 800; color: var(--text); letter-spacing: 0; }
+/* בטלפון לרוחב השורה המשנית מוסתרת — אז נשאר שם האפליקציה */
+@media (orientation: landscape) and (max-height: 560px) { #topbar .title-brand { display: inline; } }
+
+/* ==========================================================================
+   תנועה בסגנון אפל: קפיצים רכים, לחיצה שמתכווצת קלות, לשוניות שהרקע שלהן
+   מחליק, גיליונות שעולים בקפיץ. הכל כבוי כשמתג "אנימציות" כבוי (html.fx-off)
+   או כשהמכשיר מבקש פחות תנועה.
+   ========================================================================== */
+:root {
+  --spring: cubic-bezier(.32, .72, 0, 1);                 /* עקומת הגיליונות של iOS */
+  --spring-pop: cubic-bezier(.34, 1.56, .64, 1);          /* קפיץ עם קצת "קפיצה" בסוף */
+}
+
+/* כפתור ה-i: אייקון הקו של האפליקציה */
+.info-btn { border: 0; width: 26px; height: 26px; color: var(--text-dim); }
+.info-btn svg.li { width: 22px; height: 22px; }
+.info-head svg.li { width: 22px; height: 22px; }
+
+/* כפתורי ההזמנה: אייקון ושם בשורה */
+#room-share, #room-link { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#room-share svg.li, #room-link svg.li { width: 20px; height: 20px; }
+
+/* לשוניות מחליקות: הרקע הוא אלמנט אחד שזז */
+.seg.has-thumb { position: relative; isolation: isolate; }
+.seg.has-thumb > .seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 0; right: auto; z-index: 0;
+  border-radius: 9px; background: var(--btn-cream); box-shadow: 0 2px 0 #C2AE88, 0 4px 8px -3px rgba(40, 25, 10, .35); pointer-events: none; }
+.sheet .seg.has-thumb > .seg-thumb { box-shadow: 0 2px 0 #1E1208; }
+.seg.has-thumb > button { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; transition: color .25s; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.fx-off) .seg.has-thumb > .seg-thumb { transition: transform .45s var(--spring), width .45s var(--spring), opacity .2s; }
+
+  /* לחיצה: מתכווץ קלות וחוזר בקפיץ */
+  html:not(.fx-off) :is(.pill-btn, .ghost-btn, .foot-link, .home-btn, .lvl-card, .info-btn, .hm-who, .hm-av, .toggle, .stat-more > summary, .seg > button) {
+    transition: transform .4s var(--spring-pop), box-shadow .2s, background-color .2s, color .2s;
+  }
+  html:not(.fx-off) :is(.pill-btn, .ghost-btn, .foot-link, .home-btn, .lvl-card, .info-btn, .hm-who, .stat-more > summary, .seg > button):active {
+    transform: scale(.96); transition-duration: .12s;
+  }
+  html:not(.fx-off) .hm-av:active { transform: scale(.94); transition-duration: .12s; }
+  /* החיילים בבית: נלחצים פנימה ועולים בקפיץ */
+  html:not(.fx-off) .hm-ck { transition: transform .45s var(--spring-pop), box-shadow .3s var(--spring); }
+  html:not(.fx-off) .hm-ck:active { transition-duration: .1s; }
+
+  /* מתג: הכדור קופץ למקום */
+  html:not(.fx-off) .toggle i { transition: transform .45s var(--spring-pop), background .25s; }
+
+  /* מסכים: נכנסים בתנועה רכה */
+  html:not(.fx-off) .screen.on { animation: screen-in .5s var(--spring); }
+
+  /* גיליונות, חלונות וחלון ההסבר: עולים בקפיץ */
+  html:not(.fx-off) .sheet { animation: sheet-up .55s var(--spring); }
+  html:not(.fx-off) #modal { animation: modal-in .5s var(--spring-pop); }
+  html:not(.fx-off) #info-box { animation: info-in .45s var(--spring-pop); }
+  html:not(.fx-off) #info-backdrop.closing { animation: fade .2s ease-in reverse forwards; }
+  html:not(.fx-off) #info-backdrop.closing #info-box { animation: info-out .2s ease-in forwards; }
+
+  /* פסי הדרגה מתמלאים בעקומת קפיץ */
+  html:not(.fx-off) .hm-bar i { transition: width 1s var(--spring); }
+  html:not(.fx-off) #modal .rk-bar i { transition: width 1.1s var(--spring) .25s; }
+
+  /* כניסה ראשונה למסך הבית: הכרטיס והכפתורים מתיישבים אחד אחרי השני */
+  html:not(.fx-off) body.intro .hm-card { animation: rise .6s var(--spring) both; }
+  html:not(.fx-off) body.intro .hm-ck.play { animation: pop-in .6s var(--spring-pop) .08s both; }
+  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(2) { animation: pop-in .55s var(--spring-pop) .16s both; }
+  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(3) { animation: pop-in .55s var(--spring-pop) .22s both; }
+  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(4) { animation: pop-in .55s var(--spring-pop) .28s both; }
+  html:not(.fx-off) body.intro .home-foot-row { animation: rise .6s var(--spring) .34s both; }
+
+  /* מגש ההורדה: חייל שנוחת בו "קופץ" */
+  html:not(.fx-off) .borne i.on { animation: tray-pop .45s var(--spring-pop); }
+}
+@keyframes info-in { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
+@keyframes info-out { to { opacity: 0; transform: scale(.94); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes tray-pop { 0% { transform: scaleY(.3); } 100% { transform: none; } }

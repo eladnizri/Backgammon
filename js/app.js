@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.128";
+const APP_VERSION = "1.0.129";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -940,7 +940,11 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function renderHud(s) {
     for (const color of [WHITE, BLACK]) {
       const n = s.off[color];
-      borneOf(color).pips.forEach((b, i) => b.classList.toggle("on", i < n));
+      const bo = borneOf(color);
+      bo.pips.forEach((b, i) => b.classList.toggle("on", i < n));
+      /* מונה ליד המגש, כדי שיהיה ברור שזה מגש החיילים שהורדו ולא פס ריק */
+      bo.host.dataset.n = n;
+      bo.host.setAttribute("aria-label", `הורדו ${n} מתוך 15 חיילים`);
     }
     $("#pip-white").textContent = pipCount(s, Game.me);
     $("#pip-black").textContent = pipCount(s, -Game.me);
@@ -2236,6 +2240,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     },
   };
   try { if (localStorage.getItem(FX_KEY) === "0") Fx.on = false; } catch (_) {}
+  document.documentElement.classList.toggle("fx-off", !Fx.on);
 
   function flashHit(atIdx) {
     flapAlbatross();
@@ -2810,7 +2815,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     privacy: { t: "פרטיות" },
     terms: { t: "תנאי שימוש" },
   };
-  const infoBtn = (k, label) => `<button type="button" class="info-btn" data-info="${k}" aria-label="הסבר: ${label}">i</button>`;
+  const infoBtn = (k, label) => `<button type="button" class="info-btn" data-info="${k}" aria-label="הסבר: ${label}">${ic("info")}</button>`;
   let infoFrom = null;
   function openInfo(key, from) {
     const it = INFO[key];
@@ -2819,13 +2824,18 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#info-title").textContent = it.t;
     $("#info-body").innerHTML = it.h ? it.h() : tpl ? tpl.innerHTML : "";
     infoFrom = from || null;
+    $("#info-backdrop").classList.remove("closing");
     $("#info-backdrop").hidden = false;
     $("#info-box").scrollTop = 0;                     // חלון ארוך נפתח מההתחלה
     $("#info-close").focus({ preventScroll: true });
     Analytics.track("info_open", { k: key });
   }
   function closeInfo() {
-    $("#info-backdrop").hidden = true;
+    const bd = $("#info-backdrop");
+    if (Fx.ok() && !bd.hidden) {
+      bd.classList.add("closing");
+      setTimeout(() => { bd.classList.remove("closing"); bd.hidden = true; }, 200);
+    } else bd.hidden = true;
     if (infoFrom && infoFrom.isConnected) infoFrom.focus();
     infoFrom = null;
   }
@@ -3510,7 +3520,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     $("#rc-fill").style.width = (placed ? st.pts : st.pl.length / Rank.cfg.placementGames * 100) + "%";
     const top = placed && st.d >= Rank.top();
     $("#rc-sub").textContent = !placed ? `משחקי היכרות ${st.pl.length}/${Rank.cfg.placementGames}`
-      : top ? "הדרגה הגבוהה" : `${st.pts}/100 נקודות · עוד ${Math.max(0, 100 - st.pts)} ל${Rank.divName(st.d + 1)}`;
+      : top ? "הדרגה הגבוהה" : `עוד ${Math.max(0, 100 - st.pts)} נקודות ל${Rank.divName(st.d + 1)}`;
     $("#rank-chip").setAttribute("aria-label", `הדרגה שלי: ${$("#rc-name").textContent}, ${$("#rc-sub").textContent}. פתח את מסך הדרגות`);
   }
 
@@ -6078,16 +6088,16 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     if (navigator.share) {
       try { await navigator.share({ title: "שש-בש", text, url }); } catch (_) {}
     } else {
-      try { await navigator.clipboard.writeText(`${text}\n${url}`); $("#room-share").textContent = "הועתק ✓"; setTimeout(() => { $("#room-share").textContent = "📤 שלח קישור לחבר"; }, 1800); }
+      try { await navigator.clipboard.writeText(`${text}\n${url}`); $("#room-share span").textContent = "הועתק ✓"; setTimeout(() => { $("#room-share span").textContent = "שלח קישור לחבר"; }, 1800); }
       catch (_) {}
     }
   };
 
   $("#room-link").onclick = async () => {
     const url = inviteLink($("#room-code").textContent);
-    try { await navigator.clipboard.writeText(url); $("#room-link").textContent = "הועתק ✓"; }
-    catch (_) { $("#room-link").textContent = url; }
-    setTimeout(() => { $("#room-link").textContent = "🔗 העתק קישור"; }, 1800);
+    try { await navigator.clipboard.writeText(url); $("#room-link span").textContent = "הועתק ✓"; }
+    catch (_) { $("#room-link span").textContent = url; }
+    setTimeout(() => { $("#room-link span").textContent = "העתק קישור"; }, 1800);
   };
 
   let pendingJoin = normalizeRoomCode(new URLSearchParams(location.search).get("join") || "");
@@ -6170,6 +6180,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     badge.textContent = on.length;
     $("#btn-online").setAttribute("aria-label", on.length
       ? `עם חבר — מחוברים עכשיו: ${on.map(f => f.name).join(", ")}` : "עם חבר");
+    /* שורת מצב קצרה מתחת לכפתור */
+    $("#online-sub").textContent = on.length ? `${on.length} ${on.length === 1 ? "מחובר" : "מחוברים"}` : "הזמן חבר";
   }
   Social.on("inbox", onInbox);
   Social.on("pending", list => {
@@ -6815,9 +6827,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const total = academyTotalStars();
     const done = Object.keys(academyData().levels).length;
     if (done > 0) {
-      $("#academy-sub").innerHTML = `${ic("star", "f")} ${total}/300 · ${done}/100 שלבים`;
+      $("#academy-sub").innerHTML = `${ic("star", "f")} ${total} · שלב ${Math.min(done + 1, 100)}`;
     } else {
-      $("#academy-sub").textContent = "100 שלבים עם קושי עולה";
+      $("#academy-sub").textContent = "100 שלבים";
     }
   }
 
@@ -6975,9 +6987,9 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     const sub = $("#daily-sub");
     if (!sub) return;
     if (res) {
-      sub.innerHTML = `שיחקת היום · ${starsHtml(res.stars)}`;
+      sub.innerHTML = `היום ${starsHtml(res.stars)}`;
     } else {
-      sub.textContent = "פוזיציה חדשה כל יום";
+      sub.textContent = "חדש היום";
     }
   }
 
@@ -8006,6 +8018,35 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   $("#menu-btn").onclick = () => showSheet("game");
   $("#sheet-prefs-btn").onclick = () => setSheetMode("prefs");
   $("#sheet-look-btn").onclick = () => setSheetMode("look");
+  /* ---------- לשוניות מחליקות (segmented control) ----------
+     בכל .wide-seg רקע הבחירה הוא אלמנט אחד שזז מתחת לכפתורים. הוא עוקב
+     אחרי המחלקה on, שהקוד הקיים ממשיך לשים כרגיל, ומתעדכן גם כשהלשוניות
+     נעשות גלויות (גיליון שנפתח) או משנות רוחב. */
+  function initSegThumbs() {
+    document.querySelectorAll(".seg.wide-seg").forEach(seg => {
+      if (seg.querySelector(".seg-thumb")) return;
+      const th = document.createElement("span");
+      th.className = "seg-thumb";
+      th.setAttribute("aria-hidden", "true");
+      seg.prepend(th);
+      seg.classList.add("has-thumb");
+      const place = () => {
+        const on = seg.querySelector("button.on");
+        if (!on || !seg.offsetWidth) { th.style.opacity = "0"; return; }
+        th.style.opacity = "1";
+        th.style.width = on.offsetWidth + "px";
+        th.style.transform = `translateX(${on.offsetLeft}px)`;
+      };
+      new MutationObserver(place).observe(seg, { subtree: true, attributes: true, attributeFilter: ["class"] });
+      if (window.ResizeObserver) new ResizeObserver(place).observe(seg);
+      place();
+    });
+  }
+  initSegThumbs();
+  /* כניסה ראשונה: מסך הבית מתיישב בהדרגה, פעם אחת לפתיחה */
+  document.body.classList.add("intro");
+  setTimeout(() => document.body.classList.remove("intro"), 1400);
+
   /* לשוניות העיצוב: רואים רק קטגוריה אחת */
   function setLookTab(v) {
     document.querySelectorAll("#look-tabs button").forEach(b => { const on = b.dataset.v === v; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
@@ -8237,6 +8278,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     t.classList.toggle("on", Fx.on);
     t.setAttribute("aria-checked", String(Fx.on));
     try { localStorage.setItem(FX_KEY, Fx.on ? "1" : "0"); } catch (_) {}
+    document.documentElement.classList.toggle("fx-off", !Fx.on);
   };
 
   $("#sound-toggle").onclick = e => {

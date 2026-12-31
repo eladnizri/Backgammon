@@ -62,9 +62,6 @@
   <div class="home-scroll cafe-home">
     <div class="hm-top">
       <h1 class="home-title">שש-בש</h1>
-      <button class="hm-swap" id="who-chip" aria-label="החלף שחקן">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>החלף שחקן
-      </button>
     </div>
 
     <!-- כרטיס השחקן: המסגרת בצבע הדרגה. התמונה מחליפה תמונה, הדרגה פותחת את מסך הדרגות -->
@@ -74,11 +71,14 @@
           <span class="who-av" id="who-av">🙂</span>
           <span class="hm-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span>
         </button>
-        <b class="hm-name who-name" id="who-name">שחקן</b>
+        <button class="hm-who" id="who-chip" aria-label="החלף שחקן">
+          <b class="hm-name who-name" id="who-name">שחקן</b>
+          <svg class="hm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+        </button>
         <button class="hm-rkbtn" id="rank-chip" aria-label="הדרגה שלי">
           <span class="hm-rk"><span class="rc-badge" id="rc-badge" aria-hidden="true"></span><span id="rc-name">טרם דורגת</span></span>
-          <span class="hm-bar" aria-hidden="true"><i id="rc-fill"></i></span>
           <small class="hm-sub" id="rc-sub"></small>
+          <span class="hm-bar" aria-hidden="true"><i id="rc-fill"></i></span>
         </button>
         <span class="hm-stats" id="home-quick"></span>
       </div>
@@ -92,9 +92,9 @@
     <!-- חיילים: "שחק" לבן גדול, ומתחתיו שלושה כהים באותו גודל -->
     <div class="hm-acts">
       <button class="hm-ck play" id="btn-play"><b>שחק</b><small>נגד המחשב</small></button>
-      <button class="hm-ck dk" id="btn-online" aria-label="עם חבר"><span class="i" aria-hidden="true"><svg class="li" aria-hidden="true"><use href="#i-handshake"/></svg></span>עם חבר<span class="fab-badge" id="friends-badge" hidden></span></button>
-      <button class="hm-ck dk" id="btn-daily"><span class="i" aria-hidden="true"><svg class="li" aria-hidden="true"><use href="#i-coffee"/></svg></span>אתגר יומי<small class="vh" id="daily-sub">מצא את המהלך הטוב ביותר</small></button>
-      <button class="hm-ck dk" id="btn-academy"><span class="i" aria-hidden="true"><svg class="li" aria-hidden="true"><use href="#i-graduation-cap"/></svg></span>אקדמיה<small class="vh" id="academy-sub">100 שלבים עם קושי עולה</small></button>
+      <button class="hm-ck dk" id="btn-online" aria-label="עם חבר"><span class="i" aria-hidden="true"><svg class="li" aria-hidden="true"><use href="#i-handshake"/></svg></span>עם חבר<small class="hm-st" id="online-sub">הזמן חבר</small><span class="fab-badge" id="friends-badge" hidden></span></button>
+      <button class="hm-ck dk" id="btn-daily"><span class="i" aria-hidden="true"><svg class="li" aria-hidden="true"><use href="#i-coffee"/></svg></span>אתגר יומי<small class="hm-st" id="daily-sub">חדש היום</small></button>
+      <button class="hm-ck dk" id="btn-academy"><span class="i" aria-hidden="true"><svg class="li" aria-hidden="true"><use href="#i-graduation-cap"/></svg></span>אקדמיה<small class="hm-st" id="academy-sub">100 שלבים</small></button>
     </div>
 
     <!-- ארבעה כפתורים גדולים עם אייקון ושם, בהישג האגודל -->
@@ -115,7 +115,7 @@
       <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
 
-    <div class="title">שש-בש<span class="title-row"><span class="title-sub" id="title-level">מאמן אישי</span><span class="match-chip" id="match-chip" hidden></span></span></div>
+    <div class="title"><span class="title-brand">שש-בש</span><span class="title-row"><span class="title-sub" id="title-level">מאמן אישי</span><span class="match-chip" id="match-chip" hidden></span></span></div>
 
     <button id="avg-chip" class="stat-chip" aria-label="סיכום מהלכים">
       <span class="stat-num" id="avg-badge">—</span>
@@ -302,7 +302,7 @@
     </div>
 
     <div class="about-section about-info">
-      <h3>מה יש פה? <button type="button" class="info-btn" data-info="features" aria-label="הסבר: מה יש באפליקציה">i</button></h3>
+      <h3>מה יש פה? <button type="button" class="info-btn" data-info="features" aria-label="הסבר: מה יש באפליקציה"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button></h3>
       <p class="about-one">רגיל וטורקי, מאמן אישי, משחק מול חבר, 4 רמות, אקדמיה ואתגר יומי.</p>
       <template id="info-features">
       <ul class="about-list">
@@ -317,7 +317,7 @@
     </div>
 
     <div class="about-section about-info">
-      <h3>קרדיטים <button type="button" class="info-btn" data-info="credits" aria-label="הסבר: קרדיטים">i</button></h3>
+      <h3>קרדיטים <button type="button" class="info-btn" data-info="credits" aria-label="הסבר: קרדיטים"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button></h3>
       <template id="info-credits">
       <p>פותח ע"י <b>אלעד ניזרי</b></p>
       <p>מנוע המשחק, המאמן ו-AI נבנו מאפס.</p>
@@ -326,7 +326,7 @@
     </div>
 
     <div class="about-section about-info" id="about-privacy">
-      <h3>פרטיות <button type="button" class="info-btn" data-info="privacy" aria-label="הסבר: פרטיות">i</button></h3>
+      <h3>פרטיות <button type="button" class="info-btn" data-info="privacy" aria-label="הסבר: פרטיות"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button></h3>
       <template id="info-privacy">
       <p><b>במכשיר שלך בלבד:</b> הסטטיסטיקות, ההגדרות, הפרופילים, משחק שמור, נקודות הדרגה והיסטוריית המשחקים המלאה.</p>
       <p><b>בשרת, כדי שחברים יוכלו למצוא ולהזמין אותך:</b> השם והאווטאר שבחרת, קוד החבר, רשימת החברים ומתי היית מחובר לאחרונה. הזמנות למשחק נשמרות עד 7 ימים. אם הפעלת התראות — גם כתובת ההתראות של הדפדפן וסוג המכשיר. קוד להעברת חשבון למכשיר אחר נמחק אחרי 15 דקות או בשימוש.</p>
@@ -340,7 +340,7 @@
     </div>
 
     <div class="about-section about-info" id="about-terms">
-      <h3>תנאי שימוש <button type="button" class="info-btn" data-info="terms" aria-label="הסבר: תנאי שימוש">i</button></h3>
+      <h3>תנאי שימוש <button type="button" class="info-btn" data-info="terms" aria-label="הסבר: תנאי שימוש"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button></h3>
       <template id="info-terms">
       <ul class="about-list">
         <li>האפליקציה חינמית ומסופקת כמו שהיא, בלי התחייבות לזמינות רציפה או לשמירת נתונים.</li>
@@ -432,7 +432,7 @@
   <header class="sub-top">
     <button class="ghost-btn back" id="online-back" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="title">הזמנה למשחק</div>
-    <button type="button" class="ghost-btn info-head" data-info="lobby" aria-label="הסבר: איך מזמינים חבר">i</button>
+    <button type="button" class="ghost-btn info-head" data-info="lobby" aria-label="הסבר: איך מזמינים חבר"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button>
   </header>
 
   <div class="sub-scroll">
@@ -471,8 +471,8 @@
         <b id="room-code" dir="ltr">------</b>
         <button class="pill-btn" id="room-copy">העתק קוד</button>
       </div>
-      <button class="home-btn primary wide" id="room-share">📤 שלח קישור לחבר</button>
-      <button class="home-btn wide" id="room-link">🔗 העתק קישור</button>
+      <button class="home-btn primary wide" id="room-share"><svg class="li" aria-hidden="true"><use href="#i-share"/></svg> <span>שלח קישור לחבר</span></button>
+      <button class="home-btn wide" id="room-link"><svg class="li" aria-hidden="true"><use href="#i-link"/></svg> <span>העתק קישור</span></button>
       <div class="wait-box" aria-live="polite">
         <div class="wait-ring" aria-hidden="true"><span>🎲</span></div>
         <p class="lobby-status" id="host-status">ממתין…</p>
@@ -510,7 +510,7 @@
   <header class="sub-top">
     <button class="ghost-btn back" data-home aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="title">דרגות</div>
-    <button type="button" class="ghost-btn info-head" data-info="ranks" aria-label="הסבר: איך עולים בדרגה">i</button>
+    <button type="button" class="ghost-btn info-head" data-info="ranks" aria-label="הסבר: איך עולים בדרגה"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button>
   </header>
   <div class="sub-scroll" id="ranks-body"></div>
 </div>
@@ -542,7 +542,7 @@
 <div id="level-backdrop" class="sheet-backdrop" hidden>
   <div class="sheet">
     <div class="grabber"></div>
-    <h3>סוג משחק <button type="button" class="info-btn" data-info="variant" aria-label="הסבר: רגיל וטורקי">i</button></h3>
+    <h3>סוג משחק <button type="button" class="info-btn" data-info="variant" aria-label="הסבר: רגיל וטורקי"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button></h3>
     <div class="seg wide-seg" id="variant-seg">
       <button data-v="regular" class="on">רגיל</button>
       <button data-v="turkish">טורקי</button>
@@ -684,7 +684,7 @@
     </div>
 
     <div class="row">
-      <span class="row-lbl">טיימר מול המחשב <button type="button" class="info-btn" data-info="timer" aria-label="הסבר: טיימר">i</button></span>
+      <span class="row-lbl">טיימר מול המחשב <button type="button" class="info-btn" data-info="timer" aria-label="הסבר: טיימר"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button></span>
       <div class="seg" id="timer-seg">
         <button data-v="0" class="on">כבוי</button>
         <button data-v="30">30ש׳</button>
@@ -714,7 +714,7 @@
     </div>
 
     <div class="row">
-      <span class="row-lbl">מאמן מול חבר <button type="button" class="info-btn" data-info="livecoach" aria-label="הסבר: מאמן מול חבר">i</button></span>
+      <span class="row-lbl">מאמן מול חבר <button type="button" class="info-btn" data-info="livecoach" aria-label="הסבר: מאמן מול חבר"><svg class="li" aria-hidden="true"><use href="#i-info"/></svg></button></span>
       <button class="toggle" id="livecoach-toggle" role="switch" aria-label="ציון אחרי כל מהלך מול חבר" aria-checked="false"><i></i></button>
     </div>
 
@@ -798,6 +798,8 @@
 <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /> <path d="M12 18h.01" /></symbol>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /> <circle cx="12" cy="12" r="3" /></symbol>
 <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /> <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /> <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /> <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /> <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 11.979 2z" /></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 2v13" /> <path d="m16 6-4-4-4 4" /> <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></symbol>
 <symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></symbol>
 <symbol id="i-heart-handshake" viewBox="0 0 24 24"><path d="M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762" /></symbol>
