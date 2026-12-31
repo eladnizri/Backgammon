@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.129";
+const APP_VERSION = "1.0.130";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -8045,7 +8045,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   initSegThumbs();
   /* כניסה ראשונה: מסך הבית מתיישב בהדרגה, פעם אחת לפתיחה */
   document.body.classList.add("intro");
-  setTimeout(() => document.body.classList.remove("intro"), 1400);
+  setTimeout(() => document.body.classList.remove("intro"), 800);
 
   /* לשוניות העיצוב: רואים רק קטגוריה אחת */
   function setLookTab(v) {
@@ -8253,22 +8253,28 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     armAutoRoll();
   };
 
-  /* טקסט גדול: כל הטקסט שמוגדר ב-rem גדל ב-15%. הלוח עצמו נמדד בפיקסלים ולא משתנה */
+  /* גודל טקסט בשלוש דרגות: כל הטקסט שמוגדר ב-rem גדל ב-15% או ב-30%.
+     הלוח נמדד בפיקסלים ולא משתנה; במסך המשחק "גדול מאוד" נעצר על 15%
+     כדי שהלוח ישאר ברוחב מלא (ב-CSS). הערך "1" הישן ממשיך לעבוד. */
   const BIG_KEY = "shesh-besh-bigtext";
-  function setBigText(on) {
-    document.documentElement.classList.toggle("big-text", on);
-    const t = $("#bigtext-toggle");
-    t.classList.toggle("on", on);
-    t.setAttribute("aria-checked", String(on));
+  function setTextSize(n) {
+    const h = document.documentElement;
+    h.classList.toggle("big-text", n >= 1);
+    h.classList.toggle("bigger-text", n >= 2);
+    document.querySelectorAll("#textsize-seg button").forEach(b => {
+      const on = +b.dataset.t === n;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", String(on));
+    });
   }
-  setBigText((() => { try { return localStorage.getItem(BIG_KEY) === "1"; } catch (_) { return false; } })());
-  $("#bigtext-toggle").onclick = () => {
-    const on = !document.documentElement.classList.contains("big-text");
-    setBigText(on);
-    try { localStorage.setItem(BIG_KEY, on ? "1" : "0"); } catch (_) {}
-    Analytics.track("big_text", { on: on ? 1 : 0 });
+  setTextSize((() => { try { return Math.min(2, Math.max(0, +localStorage.getItem(BIG_KEY) || 0)); } catch (_) { return 0; } })());
+  document.querySelectorAll("#textsize-seg button").forEach(b => b.onclick = () => {
+    const n = +b.dataset.t;
+    setTextSize(n);
+    try { localStorage.setItem(BIG_KEY, String(n)); } catch (_) {}
+    Analytics.track("big_text", { on: n });
     if (typeof fitBoard === "function") fitBoard();
-  };
+  });
 
   $("#fx-toggle").classList.toggle("on", Fx.on);
   $("#fx-toggle").setAttribute("aria-checked", String(Fx.on));

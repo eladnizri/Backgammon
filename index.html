@@ -694,8 +694,12 @@
     </div>
 
     <div class="row">
-      <span class="row-lbl">טקסט גדול</span>
-      <button class="toggle" id="bigtext-toggle" role="switch" aria-label="טקסט גדול" aria-checked="false"><i></i></button>
+      <span class="row-lbl">גודל טקסט</span>
+      <div class="seg" id="textsize-seg" role="radiogroup" aria-label="גודל טקסט">
+        <button data-t="0" class="on" role="radio" aria-checked="true">רגיל</button>
+        <button data-t="1" role="radio" aria-checked="false">גדול</button>
+        <button data-t="2" role="radio" aria-checked="false">גדול מאוד</button>
+      </div>
     </div>
 
     <div class="row">

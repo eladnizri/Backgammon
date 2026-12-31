@@ -1295,7 +1295,7 @@ body {
 html[dir="rtl"] .toggle.on i { transform: translateX(-19px); }
 
 .sheet-actions { display: flex; gap: 10px; margin-top: 18px; }
-.app-version { text-align: center; font-size: 11px; color: var(--muted); margin: 10px 0 2px; }
+.app-version { text-align: center; font-size: 0.6875rem; color: var(--muted); margin: 10px 0 2px; }
 
 /* ---------- מודאל סיכום ---------- */
 
@@ -2084,7 +2084,7 @@ body { background: var(--bg-0); }
   background: var(--bg-1); border-top: 1px solid rgba(255,255,255,.08);
   text-align: center; color: var(--text);
 }
-.cube-offer p { margin: 0; font-size: 16px; }
+.cube-offer p { margin: 0; font-size: 1rem; }
 .cube-offer b { color: var(--gold); }
 .cube-offer-actions { display: flex; gap: 10px; }
 
@@ -2100,8 +2100,8 @@ body { background: var(--bg-0); }
   padding: 28px 22px 20px; max-width: 340px; width: 100%;
   text-align: center; color: var(--text);
 }
-.coach-onboard-card h3 { margin: 0 0 10px; font-size: 20px; color: var(--gold); }
-.coach-onboard-card p { margin: 0 0 16px; font-size: 15px; line-height: 1.5; opacity: .88; }
+.coach-onboard-card h3 { margin: 0 0 10px; font-size: 1.25rem; color: var(--gold); }
+.coach-onboard-card p { margin: 0 0 16px; font-size: 0.9375rem; line-height: 1.5; opacity: .88; }
 #cob-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 16px; }
 #cob-dots i { display: block; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.2); }
 #cob-dots i.on { background: var(--gold); }
@@ -2141,8 +2141,8 @@ body { background: var(--bg-0); }
   animation: slide-up .25s ease;
 }
 .update-icon { font-size: 48px; line-height: 1; }
-#update-card h2 { font-size: 22px; font-weight: 800; margin: 0; }
-#update-card p  { font-size: 15px; opacity: .8; margin: 0; line-height: 1.5; }
+#update-card h2 { font-size: 1.375rem; font-weight: 800; margin: 0; }
+#update-card p  { font-size: 0.9375rem; opacity: .8; margin: 0; line-height: 1.5; }
 #update-btn {
   margin-top: 6px;
   padding: 14px;
@@ -2150,7 +2150,7 @@ body { background: var(--bg-0); }
   color: #0d1117;
   border: none;
   border-radius: 14px;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 800;
   cursor: pointer;
   width: 100%;
@@ -2161,7 +2161,7 @@ body { background: var(--bg-0); }
   background: transparent;
   color: var(--fg, #c0c8d8);
   border: none;
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
   opacity: .6;
   width: 100%;
@@ -2177,28 +2177,28 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 #btn-daily .daily-ico { font-size: 26px; }
 /* גם כפתור האקדמיה משתמש במחלקה הזו — בלי זה הכותרת והתיאור נדבקים */
 .daily-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
-#btn-daily small { font-size: 12px; font-weight: 500; opacity: .7; }
+#btn-daily small { font-size: 0.75rem; font-weight: 500; opacity: .7; }
 #btn-daily.done small { color: #34d399; opacity: 1; }
 .daily-score { font-size: 64px; font-weight: 900; text-align: center; color: #e8a25c; margin: 4px 0; }
-.daily-score span { font-size: 22px; opacity: .6; }
-.daily-streak { text-align: center; font-size: 17px; margin-bottom: 6px; }
+.daily-score span { font-size: 1.375rem; opacity: .6; }
+.daily-streak { text-align: center; font-size: 1.0625rem; margin-bottom: 6px; }
 
 /* אקדמיה */
 #btn-academy { justify-content: flex-start; gap: 12px; }
-.acad-stars-total { font-size: 14px; color: #e8a25c; white-space: nowrap; }
+.acad-stars-total { font-size: 0.875rem; color: #e8a25c; white-space: nowrap; }
 .acad-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 16px; }
 .acad-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 14px; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); font-size: 13px; gap: 2px; cursor: pointer; transition: transform .15s, background .15s; }
 .acad-cell:active { transform: scale(.93); }
 .acad-cell.locked { opacity: .35; cursor: default; }
 .acad-cell.done { border-color: #34d399; background: rgba(52,211,153,.1); }
 .acad-cell.perfect { border-color: #fbbf24; background: rgba(251,191,36,.12); }
-.acad-num { font-size: 18px; font-weight: 800; }
-.acad-star-row { font-size: 10px; letter-spacing: -1px; }
+.acad-num { font-size: 1.125rem; font-weight: 800; }
+.acad-star-row { font-size: 0.625rem; letter-spacing: -1px; }
 .acad-lock { font-size: 14px; opacity: .6; }
-.acad-result-stars { text-align: center; font-size: 32px; letter-spacing: 4px; margin: 4px 0; }
-.acad-result-info { text-align: center; font-size: 14px; opacity: .7; margin-bottom: 6px; }
+.acad-result-stars { text-align: center; font-size: 2rem; letter-spacing: 4px; margin: 4px 0; }
+.acad-result-info { text-align: center; font-size: 0.875rem; opacity: .7; margin-bottom: 6px; }
 .daily-score { text-align: center; font-size: 56px; font-weight: 900; margin: 4px 0; line-height: 1; }
-.daily-score span { font-size: 20px; font-weight: 500; opacity: .6; }
+.daily-score span { font-size: 1.25rem; font-weight: 500; opacity: .6; }
 
 /* אימוג'י מול חבר */
 #emoji-btn { flex: none; font-size: 22px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); margin-inline-start: 8px; color: var(--text); }

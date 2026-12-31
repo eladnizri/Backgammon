@@ -558,7 +558,7 @@ body::after {
 .acad-cell.locked .acad-num { background: rgba(43, 29, 20, .14); box-shadow: inset 0 0 0 2px rgba(43, 29, 20, .14); color: rgba(46, 33, 23, .5); }
 .acad-cell.done, .acad-cell.perfect { background: none; border: 0; }
 .acad-cell.perfect .acad-num { box-shadow: 0 0 0 3px #E2B95A, 0 4px 0 #B9A17A; }
-.acad-star-row { font-size: 11px; letter-spacing: 0; color: #B8892F; }
+.acad-star-row { font-size: 0.6875rem; letter-spacing: 0; color: #B8892F; }
 .acad-lock { display: none; }
 
 /* אודות */
@@ -863,7 +863,7 @@ body[data-board="cafe"] .checker.b .cnt { color: #F4E6CB; }
 #home-quick span { font-size: .8rem; }
 .pipbox span { font-size: .75rem; letter-spacing: .04em; }
 #avg-chip .stat-cap { font-size: .75rem; }
-.app-version { font-size: 12px; }
+.app-version { font-size: 0.75rem; }
 .sheet .app-version { color: #D7C3A2; }
 
 body[data-board="cafe"] { --pnum: rgba(246, 238, 223, .92); }
@@ -1869,7 +1869,8 @@ body[data-board="mono"] #board{border-radius:14px} body[data-board="mono"] .poin
 }
 
 /* ---------- דרגה בבחירת רמה ---------- */
-.lvl-rank { grid-column: 2; font-size: .76rem; font-weight: 700; color: #E7C677; }
+/* זהב שמור לכפתורים ולפרסים; התקרה היא מידע, ולכן בצבע הטקסט המשני */
+.lvl-rank { grid-column: 2; font-size: .76rem; font-weight: 700; color: #D7C3A2; }
 .lvl-rank.dim { color: #BCA685; font-weight: 600; }
 
 /* ---------- מסך הדרגות ---------- */
@@ -1996,8 +1997,8 @@ body[data-dice="orange"], [data-dice="orange"] {
 
 /* כפתורים נעולים */
 .seg button.locked :is(.dice-sw, .board-sw, .ck-sw, .fr-sw, .avbg-sw, [class^="nm-"]), .avp-opt.locked .avp-face { opacity: .45; filter: grayscale(.6); }
-.lock-tag { display: block; font-size: 12px; font-weight: 700; line-height: 1.25; opacity: 1 !important; }
-.look-cap { display: block; font-size: 12px; font-weight: 600; opacity: .85; }
+.lock-tag { display: block; font-size: 0.75rem; font-weight: 700; line-height: 1.25; opacity: 1 !important; }
+.look-cap { display: block; font-size: 0.75rem; font-weight: 600; opacity: .85; }
 #board-seg button .lock-tag, #dice-seg button .lock-tag { width: 100%; text-align: center; }
 #dice-seg button.locked { flex-direction: column; }
 .look-seg { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
@@ -2495,6 +2496,9 @@ svg.li.f { fill: #E2A72E; stroke: #E2A72E; }
 
 /* מצב טקסט גדול */
 html.big-text { font-size: 115%; }
+html.bigger-text { font-size: 130%; }
+/* במסך המשחק הלוח קודם: "גדול מאוד" נשאר שם על 115% */
+html.bigger-text:has(> body[data-screen="game"]) { font-size: 115%; }
 
 /* ==========================================================================
    מסך הבית: כרטיס קומפקטי — התמונה ליד השם, ופס ההתקדמות לדרגה הבאה במרכז
@@ -2541,8 +2545,10 @@ html.big-text { font-size: 115%; }
 #s-code { font-size: 2rem; letter-spacing: .12em; }
 
 /* מונה ליד מגש החיילים שהורדו */
-.borne { overflow: visible; }
-.borne::after { content: attr(data-n) "/15"; flex: none; margin-inline-start: 4px; font-size: 12px; font-weight: 800;
+.borne { overflow: visible; position: relative; }
+/* המגש נשאר דק, אבל אזור הלחיצה בגובה 44 בערך — הורדת חייל בלחיצה אחת */
+.borne::before { content: ""; position: absolute; inset: -14px -4px; }
+.borne::after { content: attr(data-n) "/15"; flex: none; margin-inline-start: 4px; font-size: 0.75rem; font-weight: 800;
   font-variant-numeric: tabular-nums; color: var(--text-dim); direction: ltr; }
 .borne:not([data-n])::after { content: "0/15"; }
 
@@ -2559,7 +2565,8 @@ html.big-text { font-size: 115%; }
    ========================================================================== */
 :root {
   --spring: cubic-bezier(.32, .72, 0, 1);                 /* עקומת הגיליונות של iOS */
-  --spring-pop: cubic-bezier(.34, 1.56, .64, 1);          /* קפיץ עם קצת "קפיצה" בסוף */
+  --spring-pop: cubic-bezier(.34, 1.56, .64, 1);          /* קפיץ עם "קפיצה" — רק לתגובה קצרה ללחיצה */
+  --spring-soft: cubic-bezier(.3, 1.2, .5, 1);            /* קפיץ מרוסן לחלונות שחוזרים בכל משחק */
 }
 
 /* כפתור ה-i: אייקון הקו של האפליקציה */
@@ -2597,12 +2604,12 @@ html.big-text { font-size: 115%; }
   html:not(.fx-off) .toggle i { transition: transform .45s var(--spring-pop), background .25s; }
 
   /* מסכים: נכנסים בתנועה רכה */
-  html:not(.fx-off) .screen.on { animation: screen-in .5s var(--spring); }
+  html:not(.fx-off) .screen.on { animation: fade .3s ease-out; }
 
   /* גיליונות, חלונות וחלון ההסבר: עולים בקפיץ */
   html:not(.fx-off) .sheet { animation: sheet-up .55s var(--spring); }
-  html:not(.fx-off) #modal { animation: modal-in .5s var(--spring-pop); }
-  html:not(.fx-off) #info-box { animation: info-in .45s var(--spring-pop); }
+  html:not(.fx-off) #modal { animation: modal-in .4s var(--spring-soft); }
+  html:not(.fx-off) #info-box { animation: info-in .35s var(--spring-soft); }
   html:not(.fx-off) #info-backdrop.closing { animation: fade .2s ease-in reverse forwards; }
   html:not(.fx-off) #info-backdrop.closing #info-box { animation: info-out .2s ease-in forwards; }
 
@@ -2611,12 +2618,13 @@ html.big-text { font-size: 115%; }
   html:not(.fx-off) #modal .rk-bar i { transition: width 1.1s var(--spring) .25s; }
 
   /* כניסה ראשונה למסך הבית: הכרטיס והכפתורים מתיישבים אחד אחרי השני */
-  html:not(.fx-off) body.intro .hm-card { animation: rise .6s var(--spring) both; }
-  html:not(.fx-off) body.intro .hm-ck.play { animation: pop-in .6s var(--spring-pop) .08s both; }
-  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(2) { animation: pop-in .55s var(--spring-pop) .16s both; }
-  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(3) { animation: pop-in .55s var(--spring-pop) .22s both; }
-  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(4) { animation: pop-in .55s var(--spring-pop) .28s both; }
-  html:not(.fx-off) body.intro .home-foot-row { animation: rise .6s var(--spring) .34s both; }
+  /* כל הרצף נגמר תוך חצי שנייה */
+  html:not(.fx-off) body.intro .hm-card { animation: rise .4s var(--spring) both; }
+  html:not(.fx-off) body.intro .hm-ck.play { animation: pop-in .4s var(--spring-soft) .04s both; }
+  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(2) { animation: pop-in .38s var(--spring-soft) .07s both; }
+  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(3) { animation: pop-in .38s var(--spring-soft) .09s both; }
+  html:not(.fx-off) body.intro .hm-ck.dk:nth-child(4) { animation: pop-in .38s var(--spring-soft) .11s both; }
+  html:not(.fx-off) body.intro .home-foot-row { animation: rise .38s var(--spring) .12s both; }
 
   /* מגש ההורדה: חייל שנוחת בו "קופץ" */
   html:not(.fx-off) .borne i.on { animation: tray-pop .45s var(--spring-pop); }
@@ -2626,3 +2634,10 @@ html.big-text { font-size: 115%; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
 @keyframes tray-pop { 0% { transform: scaleY(.3); } 100% { transform: none; } }
+/* בטקסט מוגדל שורות הגדרה עם בורר רחב יורדות לשורה שנייה במקום להיחתך */
+html.big-text .row { flex-wrap: wrap; row-gap: 8px; }
+html.big-text .row > .seg { max-width: 100%; }
+/* בטקסט מוגדל תווית "נפתח ב..." ארוכה לא מרחיבה את הבורר מעבר למסך */
+#board-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.big-text .seg > button { min-width: 0; }
+html.big-text .seg .lock-tag, html.big-text .avp-opt .lock-tag { white-space: normal; overflow-wrap: anywhere; }
