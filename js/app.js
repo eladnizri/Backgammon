@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "1.0.126";
+const APP_VERSION = "1.0.127";
 const ACADEMY_VERSION = "2026-12-02-selfplay";
 
 /* ==========================================================================
@@ -2791,6 +2791,49 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   function showModal(html) { $("#modal-backdrop").classList.remove("end", "solo", "duel", "draw"); $("#modal").innerHTML = html; $("#modal-backdrop").hidden = false; }
   function hideModal() { $("#modal-backdrop").hidden = true; }
 
+  /* ---------- כפתורי i: הסבר שנפתח רק כשמבקשים ----------
+     כל כפתור עם data-info פותח חלון קטן מעל כל השאר (גם מעל גיליון או מודאל).
+     תוכן קבוע יושב ב-<template id="info-KEY"> ב-HTML, ותוכן שתלוי בנתונים — כאן. */
+  const INFO = {
+    ranks: { t: "איך עולים בדרגה", h: () => rankHowHtml() },
+    lobby: { t: "הזמנה למשחק", h: () => `<p>בחרו סוג ואורך משחק ושלחו לחבר את הקישור. מי שנכנס דרכו נשמר אצלכם בחברים.</p>
+      <p>${netConfigured() ? "המשחק עובר דרך האינטרנט, אז אפשר לשחק מכל מקום."
+        : "מצב מקומי: עובד בין לשוניות באותו דפדפן. לחיבור דרך האינטרנט צריך חיבור רשת פעיל."}</p>` },
+    variant: { t: "סוג משחק", h: () => `<p><b>רגיל:</b> ${VARIANT_NOTE.regular}</p><p><b>טורקי:</b> ${VARIANT_NOTE.turkish.replace(/^טורקי: /, "")}</p>` },
+    timer: { t: "טיימר מול המחשב", h: () => `<p>הזמן לכל תור כשמשחקים מול המחשב. מול חבר יש תמיד 60 שניות לתור.</p>` },
+    livecoach: { t: "מאמן מול חבר", h: () => `<p>ציון אחרי כל מהלך במשחק מול חבר. רק אתה רואה אותו.</p>` },
+    privacy: { t: "פרטיות" },
+    terms: { t: "תנאי שימוש" },
+  };
+  let infoFrom = null;
+  function openInfo(key, from) {
+    const it = INFO[key];
+    if (!it) return;
+    const tpl = document.getElementById("info-" + key);
+    $("#info-title").textContent = it.t;
+    $("#info-body").innerHTML = it.h ? it.h() : tpl ? tpl.innerHTML : "";
+    infoFrom = from || null;
+    $("#info-backdrop").hidden = false;
+    $("#info-box").scrollTop = 0;                     // חלון ארוך נפתח מההתחלה
+    $("#info-close").focus({ preventScroll: true });
+    Analytics.track("info_open", { k: key });
+  }
+  function closeInfo() {
+    $("#info-backdrop").hidden = true;
+    if (infoFrom && infoFrom.isConnected) infoFrom.focus();
+    infoFrom = null;
+  }
+  /* בשלב הלכידה: כפתור בתוך שורה או תווית לא מפעיל גם את מה שסביבו */
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-info]");
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    openInfo(b.dataset.info, b);
+  }, true);
+  $("#info-close").onclick = closeInfo;
+  $("#info-backdrop").addEventListener("click", e => { if (e.target.id === "info-backdrop") closeInfo(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#info-backdrop").hidden) { e.stopPropagation(); closeInfo(); } }, true);
+
   /* סיכום המשחק הנוכחי (להבדיל ממסך הסטטיסטיקות המצטברות) */
   function showStatsModal() {
     hideSheet(); hideToast();
@@ -3611,6 +3654,27 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           <ul class="rk-rewards">${rows}</ul></details>`;
   }
 
+  /* ההסבר המלא של הדרגות — נפתח מכפתור i בכותרת המסך */
+  function rankHowHtml() {
+    const R = Rank.cfg;
+    return `<p>${R.placementGames} משחקי היכרות קובעים את הדרגה הראשונה. נספרים משחקים מול חבר או מול המחשב מהרמה הבינונית ומעלה.</p>
+        <ul class="rk-how">
+        <li>רוב הנקודות מגיעות מאיכות ההחלטות: ה-PR שלך במשחק מול היעד של הדרגה. משחק טוב מעלה גם בהפסד.</li>
+        <li>ניצחון מוסיף בונוס. מול חבר הבונוס גדול יותר, ועוד יותר מול חבר שמדורג מעליך.</li>
+        <li>בניצחון אף פעם לא מפסידים נקודות. ניצחון במארס: לפחות ‎+${num(R.winFloor.friend.gammon)} מול חבר, ‎+${num(R.winFloor.cpu.gammon)} מול המחשב.</li>
+        <li>משחק ראשון השבוע מול כל חבר: ‎+10.</li>
+        <li>מול המחשב מקבלים חצי מהנקודות, ולכל רמה יש תקרה.</li>
+        <li>אחרי עלייה יש מגן ירידה ל-${num(R.shieldGames)} משחקים, ובאמצע עונה לא יורדים לראנק נמוך יותר (למשל מזהב לכסף).</li>
+        <li>במשחק קצר (פחות מ-${num(R.minDecisions)} החלטות) איכות המשחק נספרת באופן חלקי.</li>
+        <li>פרישה או עזיבה: ${signed(R.quitPenalty.friend)} מול חבר, ${signed(R.quitPenalty.cpu)} מול המחשב, בכל שלב במשחק. גם משחק חדש באמצע משחק מול המחשב נחשב פרישה.</li>
+        <li>ויתור על הכפלה הוא הפסד רגיל. לפעמים זו ההחלטה הנכונה.</li>
+        <li>משחק מול חבר מדורג כשהקוביות מוגרלות בשרת, ושני הצדדים מחוברים.</li>
+        <li>לא נספרים: טורקי, אקדמיה ואתגר יומי.</li>
+      </ul>
+        <p>PR נמוך יותר = משחק טוב יותר. ברונזה עד יהלום מתחלקים לשלוש דרגות: III, אחריה II ואז I.</p>
+        <p>הדרגה נשמרת במכשיר הזה, ובשרת כדי שחברים יראו אותה.</p>`;
+  }
+
   function renderRanksScreen() {
     const st = rankSt();
     const R = Rank.cfg;
@@ -3638,7 +3702,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
           <div class="rk-me-txt"><b>טרם דורגת</b><span>${R.placementGames} משחקי היכרות קובעים את הדרגה הראשונה</span></div>
         </div>
         <div class="rk-dots" aria-hidden="true">${Array.from({ length: R.placementGames }, (_, i) => `<i class="${i < st.pl.length ? "on" : ""}"></i>`).join("")}</div>
-        <p class="rk-note">שוחקו ${num(st.pl.length + "/" + R.placementGames)}${roll != null ? ` · PR מתגלגל ${num(roll)}` : ""}. נספרים משחקים מול חבר או מול המחשב מהרמה הבינונית ומעלה.</p>`;
+        <p class="rk-note">שוחקו ${num(st.pl.length + "/" + R.placementGames)}${roll != null ? ` · PR מתגלגל ${num(roll)}` : ""}</p>`;
 
     /* הסולם: כל ראנק עם טווח ה-PR שלו */
     let i = 0;
@@ -3659,25 +3723,8 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         ${pend ? `<p class="rk-note">${num(pend)} ${pend === 1 ? "משחק מול חבר ממתין" : "משחקים מול חברים ממתינים"} לאישור</p>` : ""}
       </section>
       <section class="rk-sec">
-        <h4>איך עולים בדרגה</h4>
-        <ul class="rk-how">
-          <li>רוב הנקודות מגיעות מאיכות ההחלטות: ה-PR שלך במשחק מול היעד של הדרגה. משחק טוב מעלה גם בהפסד.</li>
-          <li>ניצחון מוסיף בונוס. מול חבר הבונוס גדול יותר, ועוד יותר מול חבר שמדורג מעליך.</li>
-          <li>בניצחון אף פעם לא מפסידים נקודות. ניצחון במארס: לפחות ‎+${num(R.winFloor.friend.gammon)} מול חבר, ‎+${num(R.winFloor.cpu.gammon)} מול המחשב.</li>
-          <li>משחק ראשון השבוע מול כל חבר: ‎+10.</li>
-          <li>מול המחשב מקבלים חצי מהנקודות, ולכל רמה יש תקרה.</li>
-          <li>אחרי עלייה יש מגן ירידה ל-${num(R.shieldGames)} משחקים, ובאמצע עונה לא יורדים לראנק נמוך יותר (למשל מזהב לכסף).</li>
-          <li>במשחק קצר (פחות מ-${num(R.minDecisions)} החלטות) איכות המשחק נספרת באופן חלקי.</li>
-          <li>פרישה או עזיבה: ${signed(R.quitPenalty.friend)} מול חבר, ${signed(R.quitPenalty.cpu)} מול המחשב, בכל שלב במשחק. גם משחק חדש באמצע משחק מול המחשב נחשב פרישה.</li>
-          <li>ויתור על הכפלה הוא הפסד רגיל. לפעמים זו ההחלטה הנכונה.</li>
-          <li>משחק מול חבר מדורג כשהקוביות מוגרלות בשרת, ושני הצדדים מחוברים.</li>
-          <li>לא נספרים: טורקי, אקדמיה ואתגר יומי.</li>
-        </ul>
-      </section>
-      <section class="rk-sec">
         <h4>הסולם <small class="rk-h-sub">טווח PR</small></h4>
         <ul class="rk-ladder">${ladder}</ul>
-        <p class="rk-foot">PR נמוך יותר = משחק טוב יותר. ברונזה עד יהלום מתחלקים לשלוש דרגות: III, אחריה II ואז I.</p>
       </section>
       <section class="rk-sec">
         <h4>פרסים <small class="rk-h-sub">נשארים אצלך לתמיד</small></h4>
@@ -3687,7 +3734,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         <h4>תקרה לפי רמה</h4>
         <ul class="rk-caps">${caps}</ul>
       </section>
-      <p class="rk-foot">הדרגה נשמרת במכשיר הזה, ובשרת כדי שחברים יראו אותה.</p>`;
+`;
     setRankVars($("#ranks-body .rk-mine"), st);
   }
 
@@ -5860,9 +5907,6 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   let lobbyFromFriends = false;   // החדר נפתח מהזמנה לחבר מסוים — "ביטול" מחזיר למסך החברים
   function openLobby() {
     lobbyFromFriends = false;
-    $("#lobby-mode-note").textContent = netConfigured()
-      ? "משחק דרך האינטרנט — אפשר לשחק מכל מקום"
-      : "מצב מקומי: עובד בין לשוניות באותו דפדפן. לחיבור דרך האינטרנט צריך חיבור רשת פעיל";
     lobbyState("choose");
     showScreen("online");
   }
@@ -7264,7 +7308,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
   };
 
   function syncVariantNote() {
-    $("#variant-note").textContent = VARIANT_NOTE[pendingVariant];
+
     for (const [lvl, range] of Object.entries(LEVEL_DESC[pendingVariant]))
       $(`#lvl-cards .lvl-card[data-v="${lvl}"] .lvl-q`).textContent = range;
     renderLevelRanks();

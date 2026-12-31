@@ -2494,3 +2494,42 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   #screen-game.on { grid-template-rows: auto auto auto auto 1fr; grid-template-areas: "board top" "board ai" "board me" "board gam" "board dock"; }
   #gam-strip { grid-area: gam; width: 100%; margin: 2px 0; padding: 4px 8px; font-size: .72rem; }
 }
+
+/* ---------- כפתור i וחלון ההסבר ---------- */
+.info-btn {
+  display: inline-grid; place-items: center;
+  width: 22px; height: 22px; padding: 0;
+  margin-inline-start: 6px; vertical-align: middle;
+  border: 1.5px solid currentColor; border-radius: 50%;
+  background: transparent; color: var(--text-dim);
+  font: italic 700 .78rem/1 Georgia, "Times New Roman", serif;
+  cursor: pointer; flex: none;
+  position: relative;
+}
+.info-btn::after { content: ""; position: absolute; inset: -11px; }   /* אזור לחיצה של 44 פיקסלים */
+.info-btn:active { transform: scale(.9); }
+.info-head { font: italic 700 1.15rem/1 Georgia, "Times New Roman", serif; color: var(--text); }
+.about-info h3 { display: flex; align-items: center; margin-bottom: 0; }
+
+#info-backdrop {
+  position: fixed; inset: 0; z-index: 320;
+  display: flex; align-items: center; justify-content: center; padding: 18px;
+  background: rgba(4, 7, 10, .68);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: fade .2s ease-out;
+}
+#info-backdrop[hidden] { display: none; }
+#info-box {
+  width: 100%; max-width: 400px; max-height: 80dvh; overflow-y: auto;
+  padding: 22px 22px 18px; border-radius: 22px;
+  background: var(--surface); box-shadow: var(--nm-up), 0 30px 70px -20px rgba(0, 0, 0, .9);
+  color: var(--text); text-align: start;
+  animation: modal-in 220ms var(--ease);
+}
+#info-title { margin: 0 0 10px; font-size: 1.1rem; font-weight: 800; }
+#info-body { font-size: .92rem; line-height: 1.55; }
+#info-body p { margin: 0 0 10px; }
+#info-body ul { margin: 0 0 10px; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; }
+#info-body b { color: var(--text); }
+#info-close { margin-top: 8px; }
+.row-lbl:has(> .info-btn) { display: inline-flex; align-items: center; white-space: nowrap; }
