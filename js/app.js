@@ -740,7 +740,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     /* מגש ההורדה יושב מחוץ ללוח, ולכן צריך מאזין משלו כדי שאפשר יהיה
        להוריד חייל בלחיצה ולא רק בגרירה. */
     borneEls.mine.host.addEventListener("pointerdown", e => {
-      if ((Game.phase !== "playerMove" && Game.phase !== "relocate") || !Game.selected) return;
+      if ((Game.phase !== "playerMove" && Game.phase !== "relocate") || !Game.selected || Game.stepping) return;
       const chain = Game.selected.chains.find(c => c.dest === "off");
       if (!chain) return;
       e.preventDefault();
@@ -895,7 +895,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
         p.cnt.textContent = showCount ? sl.n : "";
 
         /* רק החייל העליון בערימה נחשב "ניתן להזזה" */
-        const movable = (Game.phase === "playerMove" || Game.phase === "relocate") && isMine(color) &&
+        const movable = (Game.phase === "playerMove" || Game.phase === "relocate") && !Game.stepping && isMine(color) &&
           isTopOfStack && Game.sources.has(sl.loc);
         p.el.classList.toggle("movable", !!(movable && Game.hints));
         p.el.classList.remove("selected");
@@ -1166,6 +1166,13 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     return `<bdi dir="ltr">${m.from + 1}→${m.to + 1}</bdi>${hit}`;
   }
   const movesHtml = ms => ms.map(moveHtml).join(" · ");
+  /* מסלול של חייל אחד במהלך משולב, בקצרה: 13→8→5, או 6→4 ואז הורדה */
+  function chainHtml(ms) {
+    const stops = [ms[0].from === "bar" ? "בר" : ms[0].from + 1];
+    for (const m of ms) if (m.to !== "off") stops.push(m.to + 1);
+    const hit = ms.some(m => m.hit) ? " " + ic("x") : "";
+    return `<bdi dir="ltr">${stops.join("→")}</bdi>${ms[ms.length - 1].to === "off" ? " ואז הורדה" : ""}${hit}`;
+  }
 
   /* האם ההכפלה חוקית כרגע מבחינת השחקן — מול המחשב וגם מול חבר */
   function canDoubleNow() {
@@ -1182,7 +1189,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     rollBtn.hidden = !(Game.phase === "playerRoll") || (Game.autoRoll && !Game.cubeWindow);
     confirmBtn.hidden = Game.phase !== "confirm";
     /* ביטול זמין כל עוד התור לא אושר, כולל בשלב האישור וההעברה */
-    undoBtn.hidden = !(Game.prefix.length > 0 &&
+    undoBtn.hidden = !!Game.stepping || !(Game.prefix.length > 0 &&
       (Game.phase === "playerMove" || Game.phase === "confirm" || Game.phase === "relocate"));
     /* קוביית הכפלה — מוצגת תמיד במשחק רגיל כדי שהמקום בסרגל לא יזוז,
        ופעילה רק לפני ההטלה כשזכות ההכפלה בידי השחקן */
@@ -1698,38 +1705,49 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
     refreshOptions();
   }
 
-  function applyChain(chain) {
+  async function applyChain(chain) {
     const relocating = Game.phase === "relocate";
-    for (const m of chain.moves) commitMove(m);
-    Game.chunks.push(chain.moves.length);
+    const phase = Game.phase, g = Game.gen;
+    const n = chain.moves.length;
     Game.selected = null;
-    if (relocating) Game.relocLeft -= chain.moves.length;
-
-    const hit = chain.moves.some(m => m.hit);
-    const bore = chain.moves.some(m => m.to === "off");
-    if (relocating) refreshRelocate();
+    /* מהלך משולב (למשל 6→4 ואז הורדה ב-2+5) מוצג צעד אחר צעד. בלי זה
+       החייל קופץ ישר ליעד ונראה כמו מהלך לא חוקי, בלי לראות איפה עצר
+       ובאיזו קובייה שימש כל צעד. בזמן הצעדים הקלט חסום. */
+    if (n > 1) { Game.stepping = true; clearMarks(); updateButtons(); status(chainHtml(chain.moves)); }
+    for (let i = 0; i < n; i++) {
+      const m = chain.moves[i];
+      if (i > 0) {
+        await delay(T.aiStep);
+        /* הזמן נגמר, פרישה או יציאה מהמשחק באמצע — מי שהפסיק כבר סידר את הלוח */
+        if (stale(g) || Game.phase !== phase) { Game.stepping = false; return; }
+      }
+      commitMove(m);
+      render();
+      if (m.hit) { Sfx.hit(); flashHit(m.to); }
+      else if (m.to === "off") Sfx.off(); else Sfx.place();
+    }
+    Game.stepping = false;
+    Game.chunks.push(n);
+    if (relocating) { Game.relocLeft -= n; refreshRelocate(); }
     updateButtons();
     render();
-    if (hit) {
-      Sfx.hit();
-      const h = chain.moves.find(m => m.hit);
-      flashHit(h && h.to);
-    } else if (bore) Sfx.off(); else Sfx.place();
 
+    /* במהלך משולב המסלול נשאר כתוב, כדי שיהיה ברור מה שוחק */
+    const path = n > 1 ? chainHtml(chain.moves) + " — " : "";
     if (Game.options.length === 0) {
       /* התור לא נסגר מעצמו — נותנים הזדמנות אחרונה לבטל ולחשוב מחדש */
       Game.phase = "confirm";
       updateButtons();
-      status("סיימת את המהלכים — <b>סיים תור</b> לאישור");
+      status(path ? `${path}<b>סיים תור</b> לאישור` : "סיימת את המהלכים — <b>סיים תור</b> לאישור");
     } else if (relocating) {
       status(`נותר חייל אחד — ${relocateHint()}`);
     } else {
-      status(`נותרו מהלכים — ${Game.options.length === 1 ? "מהלך אחד" : "בחר חייל"}`);
+      status(`${path}נותרו מהלכים — ${Game.options.length === 1 ? "מהלך אחד" : "בחר חייל"}`);
     }
   }
 
   function undoChunk() {
-    if (!Game.chunks.length) return;
+    if (!Game.chunks.length || Game.stepping) return;
     const reloc = Game.turkishAction === "relocate";
     Game.prefix.length -= Game.chunks.pop();
     let s = Game.turnStart;
@@ -2402,6 +2420,7 @@ const ACADEMY_VERSION = "2026-12-02-selfplay";
 
     if (Game.phase === "playerRoll") { playerRoll(); return; }
     if (Game.phase !== "playerMove" && Game.phase !== "relocate") return;
+    if (Game.stepping) return;          // מהלך משולב עדיין מוצג
 
     const p = pct(e);
     const ht = hitTest(p.x, p.y);
